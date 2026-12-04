@@ -298,6 +298,7 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
                 <FormField label={t('supportPage.approvalRefLabel')} hint={t('supportPage.approvalRefHint')}>
                   <TextInput value={approvalRef} onChange={setApprovalRef} disabled={create.isPending} inputProps={{ 'aria-label': t('supportPage.approvalRefAria') }} />
                 </FormField>
+                {import.meta.env.DEV ? <Text variant="caption" color="text.secondary">{t('supportPage.demoApprovalHint')}</Text> : null}
                 <DetailList dense columns={2} items={[
                   { label: t('supportPage.scope'), value: domainLabel('ReadOnly') },
                   { label: t('supportPage.expires'), value: format.duration(30, 'minute') }

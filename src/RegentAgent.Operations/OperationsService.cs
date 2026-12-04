@@ -24,6 +24,7 @@ public sealed class OperationsService(
     JsonDocumentStore<SupportGrantApprovalRecord>? supportApprovals = null)
 {
     private const string BackupStateGatePrefix = "backup-state:";
+    public const string DemoApprovalReference = "demo-tenant-approval";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public async Task SeedAsync(CancellationToken cancellationToken)
@@ -38,6 +39,15 @@ public sealed class OperationsService(
         }
         if ((await backups.GetAllAsync(cancellationToken)).Count == 0)
             await backups.PutAsync("default", DefaultProfile(), cancellationToken);
+        if (supportApprovals is not null)
+        {
+            var now = clock.GetUtcNow();
+            var existing = await supportApprovals.GetAsync(DemoApprovalReference, cancellationToken);
+            if (existing is null || existing.ExpiresAt <= now)
+                await supportApprovals.PutAsync(DemoApprovalReference, new SupportGrantApprovalRecord(
+                    DemoApprovalReference, "demo", "read-only", now.AddMinutes(30), "demo-tenant-owner", now),
+                    cancellationToken);
+        }
     }
 
     public Task<TenantPage> TenantsAsync(OpsListQuery query, string operatorId, CancellationToken cancellationToken) =>

@@ -168,6 +168,8 @@ Break-glass 授权除角色 claim 外还必须引用持久化的 active emergenc
 
 `SupportGrant` 保留 `createdAt`、`approvedAt`、`revokedAt`、`revokedBy` 生命周期字段，旧记录缺少字段时按空值读取。Pending/Active 记录在 `expiresAt` 后按 Expired 展示和处理；过期记录不能批准。Active 或 Effective Expired 可撤销，重复撤销保持幂等；其他终态转换返回 `409 INVALID_TRANSITION`。申请者自批准返回 `409 SELF_APPROVAL_FORBIDDEN`，过期批准返回 `409 GRANT_EXPIRED`。自批准和到期检查始终作用于当前 grant 与审批，不能被幂等重放绕过。
 
+本地 Development 启动时为 demo 租户种入只读审批引用 `demo-tenant-approval`（30 分钟有效，过期后重启刷新），仅用于本地演示和 E2E；生产租户审批仍由线下支持流程签发。
+
 ### 7.2 紧急访问
 
 - 仅在服务中断、安全事件或数据恢复场景使用。
