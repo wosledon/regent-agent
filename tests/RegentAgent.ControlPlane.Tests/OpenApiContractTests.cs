@@ -70,6 +70,7 @@ public sealed class OpenApiContractTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             Directory.CreateDirectory(Path.Combine(root, "source"));
+            builder.UseContentRoot(Path.Combine(PostgresTestSupport.RepositoryRoot, "src", "RegentAgent.Operations"));
             builder.UseEnvironment("Development");
             builder.UseSetting("Data:OperationsPath", Path.Combine(root, "ops"));
             builder.UseSetting("Backup:SourceRoot", Path.Combine(root, "source"));
@@ -93,6 +94,7 @@ public sealed class OpenApiContractTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             Directory.CreateDirectory(root);
+            builder.UseContentRoot(Path.Combine(PostgresTestSupport.RepositoryRoot, "src", "RegentAgent.Gateway"));
             builder.UseEnvironment("Development");
             builder.UseSetting("Gateway:UsagePath", Path.Combine(root, "usage.jsonl"));
             builder.UseSetting("Gateway:UsageProjectionPath", Path.Combine(root, "usage-projections.json"));
