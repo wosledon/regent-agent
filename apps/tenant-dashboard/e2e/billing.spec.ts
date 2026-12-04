@@ -16,6 +16,7 @@ test('owner manages local billing and validates a tenant export package', async 
   await expect(page.getByText('Invoices and ledger')).toBeVisible();
 
   await page.goto('/settings');
+  await page.getByRole('button', { name: 'Data & export' }).click();
   await expect(page.getByText('Tenant data export and migration package')).toBeVisible();
   const exportCreated = page.waitForResponse(response =>
     new URL(response.url()).pathname === '/v1/exports' && response.request().method() === 'POST');

@@ -109,6 +109,7 @@ test('organization, delivery, security, lifecycle and runtime pages work end to 
 
   await page.goto('/governance/security');
   await expect(page.getByRole('heading', { name: 'Security & governance' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tool supply chain' }).click();
   await page.screenshot({ path: '/tmp/regent-governance.png', fullPage: true });
   await page.getByPlaceholder('research.search').fill('e2e.research');
   await page.getByPlaceholder('research.execute').fill('research.execute');
@@ -165,6 +166,7 @@ test('password registration issues recovery codes and session controls', async (
   await page.getByRole('checkbox', { name: 'I saved these recovery codes in a secure location.' }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.goto('/settings');
+  await page.getByRole('button', { name: 'Sessions & access' }).click();
   await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Revoke' }).first()).toBeVisible();
 });
