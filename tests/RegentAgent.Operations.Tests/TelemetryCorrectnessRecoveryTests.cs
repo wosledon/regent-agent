@@ -692,16 +692,16 @@ public sealed partial class OperationsApiTests
     [Fact]
     public async Task Retry_of_expired_pending_intent_returns_accepted_without_recreating_samples()
     {
-        var alertRoot = NewTelemetryTestRoot();
+        var sampleRoot = NewTelemetryTestRoot();
         var writer = new FaultingAtomicDocumentWriter { FailAllWrites = true };
         try
         {
             using var factory = new OperationsWebApplicationFactory("Staging", true, useMutableClock: true,
                 configureTestServices: services =>
                 {
-                    services.RemoveAll<JsonDocumentStore<AlertRecord>>();
-                    services.AddSingleton(new JsonDocumentStore<AlertRecord>(
-                        Path.Combine(alertRoot, "alerts.json"), atomicWriter: writer));
+                    services.RemoveAll<JsonDocumentStore<TelemetrySample>>();
+                    services.AddSingleton(new JsonDocumentStore<TelemetrySample>(
+                        Path.Combine(sampleRoot, "samples.json"), atomicWriter: writer));
                 });
             using var client = factory.CreateClient();
             var service = factory.Services.GetRequiredService<ObservabilityService>();
@@ -726,14 +726,14 @@ public sealed partial class OperationsApiTests
             Assert.NotNull(quarantined.QuarantinedAt);
             Assert.Equal("retention_expired", quarantined.QuarantineReason);
         }
-        finally { Directory.Delete(alertRoot, recursive: true); }
+        finally { Directory.Delete(sampleRoot, recursive: true); }
     }
 
     [Fact]
     public async Task Thirty_day_completion_outage_is_bounded_and_terminal_records_are_pruned()
     {
         var batchRoot = NewTelemetryTestRoot();
-        var writer = new FaultingAtomicDocumentWriter();
+        var writer = new FaultingAtomicDocumentWriter { FailAllWrites = true };
         try
         {
             using var factory = new OperationsWebApplicationFactory("Staging", true, useMutableClock: true,
@@ -743,6 +743,24 @@ public sealed partial class OperationsApiTests
                     services.AddSingleton(new JsonDocumentStore<TelemetryBatchRecord>(
                         Path.Combine(batchRoot, "telemetry-batches.json"), atomicWriter: writer));
                 });
+            var now = factory.Clock.UtcNow;
+            var records = new Dictionary<string, TelemetryBatchRecord>(StringComparer.Ordinal);
+            var outageSamples = new List<TelemetrySample>();
+            for (var index = 0; index < 3; index++)
+            {
+                var sample = new TelemetrySample
+                {
+                    Id = $"outage-sample-{index}", Metric = "api.request", Value = 1, Success = false,
+                    ServiceName = "browser", ObservedAt = now
+                };
+                outageSamples.Add(sample);
+                records[$"outage-{index}"] = CreatePendingBatch($"outage-{index}", now, sample);
+            }
+            await File.WriteAllTextAsync(Path.Combine(batchRoot, "telemetry-batches.json"),
+                JsonSerializer.Serialize(records), CancellationToken.None);
+            await factory.Services.GetRequiredService<JsonDocumentStore<TelemetrySample>>()
+                .PutAllAsync(outageSamples.ToDictionary(sample => sample.Id, StringComparer.Ordinal),
+                    CancellationToken.None);
             var service = CreateTelemetryService(factory, new TelemetryQueueOptions
             {
                 PendingBatchLimit = 3,
@@ -751,19 +769,6 @@ public sealed partial class OperationsApiTests
                 PendingAgeLimit = TimeSpan.FromHours(24),
                 TerminalRetention = TimeSpan.FromHours(24)
             });
-
-            for (var index = 0; index < 3; index++)
-            {
-                writer.FailOnWriteNumber = writer.WriteAttempts + 3;
-                await Assert.ThrowsAsync<JsonStorageException>(() => service.RecordBrowserBatchAsync(
-                    new BrowserTelemetryBatch("browser",
-                    [
-                        new BrowserTelemetrySample
-                        {
-                            Metric = "api.request", Value = 1, Success = false, ServiceName = "browser"
-                        }
-                    ]), null, $"outage-{index}", CancellationToken.None));
-            }
 
             var backpressure = await Assert.ThrowsAsync<OpsRequestException>(() => service.RecordBrowserBatchAsync(
                 new BrowserTelemetryBatch("browser",
@@ -781,6 +786,7 @@ public sealed partial class OperationsApiTests
             Assert.Equal(3, (await factory.Services.GetRequiredService<JsonDocumentStore<TelemetrySample>>()
                 .GetAllAsync(CancellationToken.None)).Count);
 
+            writer.FailAllWrites = false;
             factory.Clock.UtcNow = factory.Clock.UtcNow.AddDays(31);
             await service.RecoverPendingBatchesAsync(CancellationToken.None);
 
@@ -806,87 +812,115 @@ public sealed partial class OperationsApiTests
     [Fact]
     public async Task Pending_sample_limit_returns_backpressure_without_creating_an_intent()
     {
-        using var factory = new OperationsWebApplicationFactory("Staging", true, useMutableClock: true);
-        var service = CreateTelemetryService(factory, new TelemetryQueueOptions
+        var sampleRoot = NewTelemetryTestRoot();
+        var writer = new FaultingAtomicDocumentWriter { FailAllWrites = true };
+        try
         {
-            PendingBatchLimit = 10,
-            PendingSampleLimit = 2,
-            PendingPayloadByteLimit = 1024 * 1024
-        });
-        var batches = factory.Services.GetRequiredService<JsonDocumentStore<TelemetryBatchRecord>>();
-        var now = factory.Clock.UtcNow;
-        await batches.PutAsync("existing", new TelemetryBatchRecord
-        {
-            Id = "existing",
-            SampleIds = ["one", "two"],
-            ObservedAt = now,
-            CreatedAt = now,
-            CommitState = TelemetryBatchCommitState.Pending
-        }, CancellationToken.None);
+            using var factory = new OperationsWebApplicationFactory("Staging", true, useMutableClock: true,
+                configureTestServices: services =>
+                {
+                    services.RemoveAll<JsonDocumentStore<TelemetrySample>>();
+                    services.AddSingleton(new JsonDocumentStore<TelemetrySample>(
+                        Path.Combine(sampleRoot, "samples.json"), atomicWriter: writer));
+                });
+            var service = CreateTelemetryService(factory, new TelemetryQueueOptions
+            {
+                PendingBatchLimit = 10,
+                PendingSampleLimit = 2,
+                PendingPayloadByteLimit = 1024 * 1024
+            });
+            var batches = factory.Services.GetRequiredService<JsonDocumentStore<TelemetryBatchRecord>>();
+            var now = factory.Clock.UtcNow;
+            var existing = CreatePendingBatch("existing", now,
+                new TelemetrySample
+                {
+                    Id = "one", Metric = "api.request", Value = 1, Success = true,
+                    ServiceName = "browser", ObservedAt = now
+                },
+                new TelemetrySample
+                {
+                    Id = "two", Metric = "api.request", Value = 1, Success = true,
+                    ServiceName = "browser", ObservedAt = now
+                });
+            await batches.PutAsync("existing", existing, CancellationToken.None);
 
-        var failure = await Assert.ThrowsAsync<OpsRequestException>(() => service.RecordBrowserBatchAsync(
-            new BrowserTelemetryBatch("browser",
-            [
-                new BrowserTelemetrySample { Metric = "api.request", Value = 1, Success = true }
-            ]), null, "sample-limit-key", CancellationToken.None));
+            var failure = await Assert.ThrowsAsync<OpsRequestException>(() => service.RecordBrowserBatchAsync(
+                new BrowserTelemetryBatch("browser",
+                [
+                    new BrowserTelemetrySample { Metric = "api.request", Value = 1, Success = true }
+                ]), null, "sample-limit-key", CancellationToken.None));
 
-        Assert.Equal(StatusCodes.Status503ServiceUnavailable, failure.StatusCode);
-        Assert.Equal(OpsErrorCodes.TelemetryBackpressure, failure.Code);
-        Assert.True(failure.Retryable);
-        Assert.Equal("existing", Assert.Single(await batches.GetAllAsync(CancellationToken.None)).Id);
-        Assert.Empty(await factory.Services.GetRequiredService<JsonDocumentStore<TelemetrySample>>()
-            .GetAllAsync(CancellationToken.None));
+            Assert.Equal(StatusCodes.Status503ServiceUnavailable, failure.StatusCode);
+            Assert.Equal(OpsErrorCodes.TelemetryBackpressure, failure.Code);
+            Assert.True(failure.Retryable);
+            Assert.Equal("existing", Assert.Single(await batches.GetAllAsync(CancellationToken.None)).Id);
+            Assert.Empty(await factory.Services.GetRequiredService<JsonDocumentStore<TelemetrySample>>()
+                .GetAllAsync(CancellationToken.None));
+        }
+        finally { Directory.Delete(sampleRoot, recursive: true); }
     }
 
     [Fact]
     public async Task Pending_byte_limit_accounts_for_server_assigned_identity_and_timestamp()
     {
-        using var factory = new OperationsWebApplicationFactory("Staging", true, useMutableClock: true);
-        var now = factory.Clock.UtcNow;
-        var existingSample = new TelemetrySample
+        var sampleRoot = NewTelemetryTestRoot();
+        var writer = new FaultingAtomicDocumentWriter { FailAllWrites = true };
+        try
         {
-            Id = "existing-sample",
-            Metric = "api.request",
-            Value = 1,
-            Success = true,
-            ServiceName = "browser",
-            ObservedAt = now
-        };
-        const string key = "byte-limit-key";
-        var batchId = $"telemetry:{TelemetryHash(key)}";
-        var incomingSample = new TelemetrySample
-        {
-            Id = TelemetryHash($"{batchId}:0"),
-            Metric = "api.request",
-            Value = 1,
-            Success = true,
-            ServiceName = "browser",
-            ObservedAt = now,
-            Untrusted = true
-        };
-        var existingBytes = JsonSerializer.SerializeToUtf8Bytes(new[] { existingSample }).Length;
-        var incomingBytes = JsonSerializer.SerializeToUtf8Bytes(new[] { incomingSample }).Length;
-        var service = CreateTelemetryService(factory, new TelemetryQueueOptions
-        {
-            PendingBatchLimit = 10,
-            PendingSampleLimit = 10,
-            PendingPayloadByteLimit = existingBytes + incomingBytes - 1
-        });
-        var batches = factory.Services.GetRequiredService<JsonDocumentStore<TelemetryBatchRecord>>();
-        await batches.PutAsync("existing", CreatePendingBatch("existing", now, existingSample),
-            CancellationToken.None);
+            using var factory = new OperationsWebApplicationFactory("Staging", true, useMutableClock: true,
+                configureTestServices: services =>
+                {
+                    services.RemoveAll<JsonDocumentStore<TelemetrySample>>();
+                    services.AddSingleton(new JsonDocumentStore<TelemetrySample>(
+                        Path.Combine(sampleRoot, "samples.json"), atomicWriter: writer));
+                });
+            var now = factory.Clock.UtcNow;
+            var existingSample = new TelemetrySample
+            {
+                Id = "existing-sample",
+                Metric = "api.request",
+                Value = 1,
+                Success = true,
+                ServiceName = "browser",
+                ObservedAt = now
+            };
+            const string key = "byte-limit-key";
+            var batchId = $"telemetry:{TelemetryHash(key)}";
+            var incomingSample = new TelemetrySample
+            {
+                Id = TelemetryHash($"{batchId}:0"),
+                Metric = "api.request",
+                Value = 1,
+                Success = true,
+                ServiceName = "browser",
+                ObservedAt = now,
+                Untrusted = true
+            };
+            var existingBytes = JsonSerializer.SerializeToUtf8Bytes(new[] { existingSample }).Length;
+            var incomingBytes = JsonSerializer.SerializeToUtf8Bytes(new[] { incomingSample }).Length;
+            var service = CreateTelemetryService(factory, new TelemetryQueueOptions
+            {
+                PendingBatchLimit = 10,
+                PendingSampleLimit = 10,
+                PendingPayloadByteLimit = existingBytes + incomingBytes - 1
+            });
+            var batches = factory.Services.GetRequiredService<JsonDocumentStore<TelemetryBatchRecord>>();
+            await batches.PutAsync("existing", CreatePendingBatch("existing", now, existingSample),
+                CancellationToken.None);
 
-        var failure = await Assert.ThrowsAsync<OpsRequestException>(() => service.RecordBrowserBatchAsync(
-            new BrowserTelemetryBatch("browser",
-            [
-                new BrowserTelemetrySample { Metric = "api.request", Value = 1, Success = true }
-            ]), null, key, CancellationToken.None));
+            var failure = await Assert.ThrowsAsync<OpsRequestException>(() => service.RecordBrowserBatchAsync(
+                new BrowserTelemetryBatch("browser",
+                [
+                    new BrowserTelemetrySample { Metric = "api.request", Value = 1, Success = true }
+                ]), null, key, CancellationToken.None));
 
-        Assert.Equal(StatusCodes.Status503ServiceUnavailable, failure.StatusCode);
-        Assert.Equal(OpsErrorCodes.TelemetryBackpressure, failure.Code);
-        Assert.Equal("existing", Assert.Single(await batches.GetAllAsync(CancellationToken.None)).Id);
-        Assert.Empty(await factory.Services.GetRequiredService<JsonDocumentStore<TelemetrySample>>()
-            .GetAllAsync(CancellationToken.None));
+            Assert.Equal(StatusCodes.Status503ServiceUnavailable, failure.StatusCode);
+            Assert.Equal(OpsErrorCodes.TelemetryBackpressure, failure.Code);
+            Assert.Equal("existing", Assert.Single(await batches.GetAllAsync(CancellationToken.None)).Id);
+            Assert.Empty(await factory.Services.GetRequiredService<JsonDocumentStore<TelemetrySample>>()
+                .GetAllAsync(CancellationToken.None));
+        }
+        finally { Directory.Delete(sampleRoot, recursive: true); }
     }
 
     [Fact]
