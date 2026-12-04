@@ -478,10 +478,22 @@ if (args.Length >= 2 && args[0] == "--purge-tenants")
     var rlsScope = scope.ServiceProvider.GetRequiredService<TenantRlsScope>();
     foreach (var tenantId in tenantIds.Select(Guid.Parse).Distinct())
     {
-        var proof = await rlsScope.ExecuteAsync(tenantId, null,
-            token => lifecycleService.PurgeTenantNowAsync(tenantId, "Controlled admin smoke tenant cleanup", token),
-            CancellationToken.None);
-        Console.WriteLine($"purged tenant={tenantId} proof={proof.Id}");
+        try
+        {
+            var proof = await rlsScope.ExecuteAsync(tenantId, null,
+                token => lifecycleService.PurgeTenantNowAsync(tenantId, "Controlled admin smoke tenant cleanup", token),
+                CancellationToken.None);
+            Console.WriteLine($"purged tenant={tenantId} proof={proof.Id}");
+        }
+        catch (KeyNotFoundException)
+        {
+            Console.WriteLine($"already-absent tenant={tenantId}");
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"purge failed tenant={tenantId} type={exception.GetType().Name}");
+            Environment.ExitCode = 1;
+        }
     }
     return;
 }
