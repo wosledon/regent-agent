@@ -1,8 +1,56 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace RegentAgent.Contracts.Projects;
 
 public sealed record EvidenceRef(string Id, string Kind, string Location, string? Sha256 = null);
 
+[JsonConverter(typeof(DeliveryCheckResultConverter))]
 public sealed record DeliveryCheckResult(string Name, bool Passed, string? EvidenceRef = null);
+
+// Older local delivery files stored check results as plain strings.
+public sealed class DeliveryCheckResultConverter : JsonConverter<DeliveryCheckResult>
+{
+    public override DeliveryCheckResult Read(ref Utf8JsonReader reader, Type typeToConvert,
+        JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+            return new DeliveryCheckResult(reader.GetString() ?? string.Empty, true);
+        using var document = JsonDocument.ParseValue(ref reader);
+        var root = document.RootElement;
+        return new DeliveryCheckResult(ReadString(root, "Name") ?? string.Empty,
+            ReadBoolean(root, "Passed"), ReadString(root, "EvidenceRef"));
+    }
+
+    public override void Write(Utf8JsonWriter writer, DeliveryCheckResult value,
+        JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        writer.WriteString(PropertyName(options, nameof(value.Name)), value.Name);
+        writer.WriteBoolean(PropertyName(options, nameof(value.Passed)), value.Passed);
+        if (value.EvidenceRef is not null)
+            writer.WriteString(PropertyName(options, nameof(value.EvidenceRef)), value.EvidenceRef);
+        writer.WriteEndObject();
+    }
+
+    private static string PropertyName(JsonSerializerOptions options, string name) =>
+        options.PropertyNamingPolicy?.ConvertName(name) ?? name;
+
+    private static bool TryGet(JsonElement root, string name, out JsonElement value)
+    {
+        if (root.TryGetProperty(name, out value)) return true;
+        var camelCase = char.ToLowerInvariant(name[0]) + name[1..];
+        return root.TryGetProperty(camelCase, out value);
+    }
+
+    private static string? ReadString(JsonElement root, string name) =>
+        TryGet(root, name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static bool ReadBoolean(JsonElement root, string name) =>
+        TryGet(root, name, out var value) && value.ValueKind == JsonValueKind.True;
+}
 
 public sealed class ResearchFinding
 {
