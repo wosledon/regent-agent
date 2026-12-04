@@ -6,6 +6,7 @@ import {
   Divider,
   Drawer,
   List,
+  ListItem,
   ListItemButton,
   ListItemText,
   Stack,
@@ -117,6 +118,7 @@ export function WorkspaceShell({
                 {group.items.map(item => {
                   const selected = item.path === activePath;
                   return (
+                    <ListItem key={item.key} disablePadding sx={{ display: 'block' }}>
                     <ListItemButton
                       key={item.key}
                       component="a"
@@ -143,6 +145,7 @@ export function WorkspaceShell({
                       <ListItemText primary={item.label} />
                       {item.badge}
                     </ListItemButton>
+                    </ListItem>
                   );
                 })}
               </List>

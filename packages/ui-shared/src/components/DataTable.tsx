@@ -5,6 +5,13 @@ import { ErrorState } from './ErrorState';
 import { designTokens } from '../theme/theme';
 import { visuallyHidden } from '../utils/visuallyHidden';
 
+const tableContainerFocus = {
+  '&:focus-visible': {
+    outline: `2px solid ${designTokens.color.primary}`,
+    outlineOffset: -2
+  }
+} as const;
+
 export interface DataColumn<T> {
   id: string;
   header: string;
@@ -61,7 +68,7 @@ export function DataTable<T>({
       {error ? <Stack sx={{ p: 2 }}><ErrorState message={error} onRetry={onRetry} compact /></Stack> : loading ? (
         <>
           <span role="status" aria-live="polite" aria-atomic="true" style={visuallyHidden}>{loadingLabel}</span>
-          <TableContainer>
+          <TableContainer tabIndex={0} role="region" aria-label={ariaLabel} sx={tableContainerFocus}>
             <Table size={size} aria-label={ariaLabel} aria-busy="true">
               <TableHead>
                 <TableRow>{columns.map(column => <TableCell key={column.id} style={{ width: column.width }} align={column.align}>{column.header}</TableCell>)}</TableRow>
@@ -79,7 +86,7 @@ export function DataTable<T>({
       ) : rows.length === 0 ? (
         <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} compact />
       ) : (
-        <TableContainer>
+        <TableContainer tabIndex={0} role="region" aria-label={ariaLabel} sx={tableContainerFocus}>
           <Table size={size} stickyHeader={stickyHeader} aria-label={ariaLabel} sx={{ minWidth }}>
             <TableHead>
               <TableRow>{columns.map(column => <TableCell key={column.id} style={{ width: column.width }} align={column.align ?? (column.numeric ? 'right' : 'left')}>{column.header}</TableCell>)}</TableRow>
