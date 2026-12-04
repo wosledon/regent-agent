@@ -115,7 +115,7 @@ export function MemorySafetyPanel({ onChanged }: MemorySafetyPanelProps) {
             minWidth={980}
             emptyTitle={t('memoryPage.noMemoryFindings')}
             columns={[
-              { id: 'rule', header: t('memoryPage.rule'), render: row => <Stack spacing={0.25}><Text variant="mono">{row.ruleId}</Text><Text variant="caption">{row.claimId}</Text></Stack> },
+              { id: 'rule', header: t('memoryPage.rule'), render: row => <Stack spacing={0.25}><Text variant="mono">{domainLabel(row.ruleId)}</Text><Text variant="caption">{row.claimId}</Text></Stack> },
               { id: 'risk', header: t('memoryPage.risk'), render: row => <StatusChip label={domainLabel(row.riskLevel)} tone={row.riskLevel === 'High' ? 'error' : 'warning'} /> },
               { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone={row.status === 'Released' || row.status === 'Corrected' ? 'success' : 'warning'} /> },
               { id: 'evidence', header: t('common.evidence'), render: row => <Stack spacing={0.25}><Text variant="secondary">{row.reason || t('common.notAvailable')}</Text><Text variant="mono">{(row.evidenceRefs ?? []).join(' · ') || t('common.notAvailable')}</Text></Stack> },

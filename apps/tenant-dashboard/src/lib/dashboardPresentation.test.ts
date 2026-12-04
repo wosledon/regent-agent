@@ -59,6 +59,19 @@ describe('dashboard presentation resolver', () => {
     expect(resolveDashboardCardPresentation(organization, context('en-US')).summary).toBe('Available employees: 3 / 4 employees');
   });
 
+  it('localizes known audit event types while preserving unknown domain values', () => {
+    const known = card({
+      summaryKey: 'dashboardPage.card.decisions.summary', summaryValues: { eventType: 'tenant.seeded' },
+      metricPresentation: { kind: 'text', text: 'Active' }
+    });
+    expect(resolveDashboardCardPresentation(known, context('en-US')).summary).toBe('Decision: Tenant created');
+    const unknown = card({
+      summaryKey: 'dashboardPage.card.decisions.summary', summaryValues: { eventType: 'custom.event' },
+      metricPresentation: { kind: 'text', text: 'Active' }
+    });
+    expect(resolveDashboardCardPresentation(unknown, context('en-US')).summary).toBe('Decision: custom.event');
+  });
+
   it('uses tenant time zone and active locale for decision timestamps while preserving domain data', async () => {
     const decision = card({
       titleKey: 'dashboardPage.card.decisions.title', summaryKey: 'dashboardPage.card.decisions.summary',

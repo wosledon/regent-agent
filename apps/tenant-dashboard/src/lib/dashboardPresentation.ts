@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { components } from './api-client/schema';
 import { toFiniteNumber, type TenantFormatter } from './formatting';
 import { localizedCount } from './localizedCount';
+import { domainLabelKey } from './domainLabels';
 
 type DashboardCardData = components['schemas']['DashboardCard'];
 type ActionCenterItemData = components['schemas']['ActionCenterItem'];
@@ -74,10 +75,13 @@ function summaryCopy(card: DashboardCardData, context: DashboardPresentationCont
       const count = toFiniteNumber(values?.count);
       return count === null ? null : localizedCount(t, format, key, count) || card.summary;
     }
-    case 'dashboardPage.card.decisions.summary':
-      return values?.eventType
-        ? translateWithFallback(t, key, card.summary, { eventType: values.eventType })
-        : null;
+    case 'dashboardPage.card.decisions.summary': {
+      if (!values?.eventType) return null;
+      const eventType = domainLabelKey(values.eventType)
+        ? context.domainLabel(values.eventType)
+        : values.eventType;
+      return translateWithFallback(t, key, card.summary, { eventType });
+    }
     default:
       return null;
   }
