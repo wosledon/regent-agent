@@ -501,6 +501,7 @@ $RECYCLE.BIN/
 # Local runtime data
 data/
 /backups/
+/artifacts/
 
 # Node / frontend
 node_modules/

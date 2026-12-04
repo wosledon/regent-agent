@@ -92,6 +92,32 @@ docker compose --env-file .env -f compose.yaml -f compose.production.yaml up -d
 
 `Observability__Signals__Metrics/Logs/Traces`、`Observability__Sampling`、`Observability__Redaction`、`Observability__Profile`、`Observability__MetricIntervalSeconds`、`Observability__OtlpEndpoint` 与 Elasticsearch 端点/凭据会转发到四个后端服务。`otlp` Profile 需要 OTLP endpoint；`elastic` Profile 还需要 Elasticsearch endpoint、用户名和密码。配置修改后需重启服务。
 
+### 容器复用编译产物（开发）
+
+不要每次重建镜像。`compose.dev.yaml` 把后端 `dotnet publish` 输出和前端 `dist` 以只读 bind mount 挂进长期容器，Runner 额外保留可写的 `/app/data` 卷。
+
+首次创建带挂载的容器（配置变化时 `up -d` 会重建一次）：
+
+```bash
+./scripts/dev-stack.sh up
+```
+
+之后每次编译并重启（复用同一批容器）：
+
+```bash
+./scripts/dev-stack.sh
+```
+
+只构建、只重启或查看日志：
+
+```bash
+./scripts/dev-stack.sh build
+./scripts/dev-stack.sh restart
+./scripts/dev-stack.sh logs
+```
+
+`docker compose restart` 复用容器；只有镜像或合并后的 compose 配置变化时 `up -d` 才会重建。后端产物在 `artifacts/`（已忽略），前端产物在 `apps/*/dist`。容器镜像的 .NET/Node 运行时必须与本地构建产物兼容。
+
 ### 测试
 
 ```bash

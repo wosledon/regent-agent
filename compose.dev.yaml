@@ -1,0 +1,26 @@
+# Reuses the long-running dev containers with host build artifacts.
+# First run: docker compose ... up -d (adds the mounts and may recreate once).
+# Later runs: docker compose ... restart (same containers, new artifacts).
+services:
+  controlplane:
+    volumes:
+      - ./artifacts/controlplane:/app:ro
+  gateway:
+    volumes:
+      - ./artifacts/gateway:/app:ro
+  runner:
+    volumes:
+      - ./artifacts/runner:/app:ro
+      - runner-data:/app/data
+  operations:
+    volumes:
+      - ./artifacts/operations:/app:ro
+  tenant-dashboard:
+    volumes:
+      - ./apps/tenant-dashboard/dist:/usr/share/nginx/html:ro
+  ops-console:
+    volumes:
+      - ./apps/ops-console/dist:/usr/share/nginx/html:ro
+
+volumes:
+  runner-data: {}
