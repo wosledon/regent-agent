@@ -135,6 +135,7 @@ test('organization, delivery, security, lifecycle and runtime pages work end to 
 
   await gotoAuthenticated(page, '/budget/runtime');
   await expect(page.getByRole('heading', { name: 'Budget, cost & scheduling' })).toBeVisible();
+  await page.getByRole('button', { name: 'Budget & ledger' }).click();
   await page.screenshot({ path: '/tmp/regent-runtime.png', fullPage: true });
   await page.getByPlaceholder('usage:unique-event').fill('e2e:usage');
   await page.getByRole('button', { name: 'Record cost once' }).click();

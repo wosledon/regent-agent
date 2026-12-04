@@ -36,6 +36,10 @@ beforeEach(() => {
   apiMocks.recordCost.mockResolvedValue({});
 });
 
+function openBudget() {
+  fireEvent.click(screen.getByRole('button', { name: 'Budget & ledger' }));
+}
+
 describe('RuntimePolicyPage drafts', () => {
   it('hydrates and submits the complete persisted schedule and capacity', async () => {
     renderPage(<RuntimePolicyPage />);
@@ -189,18 +193,19 @@ describe('RuntimePolicyPage drafts', () => {
   it('validates limits, capacity, timezone, windows and currency before writes', async () => {
     renderPage(<RuntimePolicyPage />);
     await screen.findByDisplayValue('America/New_York', {}, { timeout: 5000 });
-    fireEvent.change(field('Project ID'), { target: { value: 'project-1' } });
-    fireEvent.change(field('Soft limit'), { target: { value: '20' } });
-    fireEvent.change(field('Hard limit'), { target: { value: '10' } });
-    expect(screen.getByRole('button', { name: 'Save budget' })).toBeDisabled();
-    expect(screen.getByText('Hard limit must be greater than or equal to the soft limit.')).toBeInTheDocument();
-
     fireEvent.change(field('Max concurrent tasks'), { target: { value: '0' } });
     expect(screen.getByRole('button', { name: 'Save capacity policy' })).toBeDisabled();
     fireEvent.change(field('IANA time zone'), { target: { value: 'Invalid/Zone' } });
     expect(screen.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
     fireEvent.change(field('Window start'), { target: { value: '25:00' } });
     expect(screen.getByText('Time zone must be a valid IANA time zone.')).toBeInTheDocument();
+
+    openBudget();
+    fireEvent.change(field('Project ID'), { target: { value: 'project-1' } });
+    fireEvent.change(field('Soft limit'), { target: { value: '20' } });
+    fireEvent.change(field('Hard limit'), { target: { value: '10' } });
+    expect(screen.getByRole('button', { name: 'Save budget' })).toBeDisabled();
+    expect(screen.getByText('Hard limit must be greater than or equal to the soft limit.')).toBeInTheDocument();
 
     fireEvent.change(field('Currency'), { target: { value: 'US' } });
     expect(screen.getByRole('button', { name: 'Save budget' })).toBeDisabled();
@@ -253,25 +258,27 @@ describe('RuntimePolicyPage write permissions', () => {
     renderPage(<RuntimePolicyPage />);
 
     expect(await screen.findByDisplayValue('America/New_York', {}, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getAllByText('same warning').length).toBeGreaterThan(0);
     expect(screen.getByText(/Your current role can view this data but does not have permission to make changes/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Record cost once' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Save budget' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save capacity policy' })).toBeDisabled();
-    expect(field('Source event ID')).toBeDisabled();
     expect(field('IANA time zone')).toBeDisabled();
     expect(field('Max concurrent tasks')).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Record cost once' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
-    expect(apiMocks.recordCost).not.toHaveBeenCalled();
     expect(apiMocks.updateSchedule).not.toHaveBeenCalled();
+
+    openBudget();
+    expect(screen.getAllByText('same warning').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Record cost once' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save budget' })).toBeDisabled();
+    expect(field('Source event ID')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Record cost once' }));
+    expect(apiMocks.recordCost).not.toHaveBeenCalled();
   });
 
   it('allows a member with tenant.write to record cost', async () => {
     renderPage(<RuntimePolicyPage />);
-    await screen.findByDisplayValue('America/New_York', {}, { timeout: 5000 });
+    await screen.findByRole('button', { name: 'Budget & ledger' });
+    openBudget();
     fireEvent.change(field('Source event ID'), { target: { value: 'event-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record cost once' }));
 
@@ -286,10 +293,11 @@ describe('RuntimePolicyPage write permissions', () => {
     renderPage(<RuntimePolicyPage />);
 
     expect(await screen.findByDisplayValue('America/New_York', {}, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Record cost once' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Save budget' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save capacity policy' })).toBeDisabled();
+    openBudget();
+    expect(screen.getByRole('button', { name: 'Record cost once' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save budget' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Save budget' }));
     expect(apiMocks.setBudget).not.toHaveBeenCalled();
     expect(apiMocks.updateCapacity).not.toHaveBeenCalled();

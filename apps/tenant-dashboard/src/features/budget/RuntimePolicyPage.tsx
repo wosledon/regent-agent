@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button, Card, ContentContainer, DetailList, EmptyState, FormField, Grid,
-  MetricCard, PageHeader, Select, Stack, StatusChip, Text, TextInput, createUuidV4
+  MetricCard, PageHeader, SegmentedControl, Select, Stack, StatusChip, Text, TextInput, createUuidV4
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { useTranslation } from 'react-i18next';
@@ -69,6 +69,7 @@ export function RuntimePolicyPage() {
   const [softLimit, setSoftLimit] = useState('1000');
   const [hardLimit, setHardLimit] = useState('1200');
   const [currency, setCurrency] = useState('CNY');
+  const [view, setView] = useState<'budget' | 'schedule'>('schedule');
   const [sourceEventId, setSourceEventId] = useState('');
   const [amount, setAmount] = useState('10');
   const [category, setCategory] = useState('Model');
@@ -225,6 +226,18 @@ export function RuntimePolicyPage() {
           />
         </Grid>
 
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          ariaLabel={t('runtimePolicyPage.workspaceSections')}
+          options={[
+            { value: 'budget', label: t('runtimePolicyPage.budgetAndLedger') },
+            { value: 'schedule', label: t('runtimePolicyPage.scheduleAndCapacity') }
+          ]}
+        />
+
+        {view === 'budget' ? (
+        <>
         <Stack direction="row" spacing={3} wrap alignItems="flex-start">
           <Stack sx={{ flex: '2 1 620px', minWidth: 0 }}>
             <Card title={t('runtimePolicyPage.costLedger')} padding="small">
@@ -311,7 +324,10 @@ export function RuntimePolicyPage() {
             ]}
           />
         </Card>
+        </>
+        ) : null}
 
+        {view === 'schedule' ? (
         <Grid columns={2}>
           <Card
             title={t('runtimePolicyPage.workSchedule')}
@@ -370,6 +386,7 @@ export function RuntimePolicyPage() {
             })}</Text>
           </Card>
         </Grid>
+        ) : null}
       </Stack>
     </ContentContainer>
   );
