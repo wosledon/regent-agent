@@ -55,6 +55,10 @@ function renderDeliveryPage() {
   );
 }
 
+async function openAcceptance() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Acceptance & release' }));
+}
+
 async function selectRequirement() {
   const selects = screen.getAllByRole('combobox', { name: 'Requirement' });
   fireEvent.change(selects[selects.length - 1], { target: { value: 'req-1' } });
@@ -92,12 +96,13 @@ describe('DeliveryPage write permissions', () => {
     expect(field('Claim')).toBeDisabled();
     expect(field('Source A')).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Key claim' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add finding' }));
+    expect(apiMocks.addFinding).not.toHaveBeenCalled();
+
+    await openAcceptance();
     expect(screen.getByRole('button', { name: 'Submit acceptance report' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Run release gate' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Terminate and save retrospective' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add finding' }));
-    expect(apiMocks.addFinding).not.toHaveBeenCalled();
   });
 
   it('allows a member with tenant.write to submit a delivery mutation', async () => {
@@ -135,6 +140,7 @@ describe('DeliveryPage acceptance lifecycle', () => {
       .mockReturnValueOnce(new Promise(resolve => { resolveSecond = resolve; }));
 
     renderDeliveryPage();
+    await openAcceptance();
     await screen.findByRole('heading', { name: 'Independent acceptance' });
     expect(screen.queryByLabelText('Reviewer')).not.toBeInTheDocument();
     await selectRequirement();

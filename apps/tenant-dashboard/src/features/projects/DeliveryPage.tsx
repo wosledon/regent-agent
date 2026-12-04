@@ -11,6 +11,7 @@ import {
   FormField,
   Grid,
   PageHeader,
+  SegmentedControl,
   SectionHeader,
   Select,
   Stack,
@@ -76,6 +77,7 @@ export function DeliveryPage() {
     queryKey: ['delivery', projectId],
     queryFn: () => api.delivery(projectId)
   });
+  const [view, setView] = useState<'research' | 'plan' | 'acceptance'>('research');
   const [claim, setClaim] = useState('');
   const [sourceA, setSourceA] = useState('');
   const [sourceB, setSourceB] = useState('');
@@ -423,6 +425,18 @@ export function DeliveryPage() {
             ]}
           />
         </Card>
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          ariaLabel={t('deliveryPage.workspaceSections')}
+          options={[
+            { value: 'research', label: t('deliveryPage.researchBrief') },
+            { value: 'plan', label: t('deliveryPage.planDelivery') },
+            { value: 'acceptance', label: t('deliveryPage.acceptanceRelease') }
+          ]}
+        />
+        {view === 'research' ? (
+        <>
         <SectionHeader title={t('deliveryPage.researchFinding')} />
         <Stack direction="row" spacing={2} wrap sx={{ alignItems: 'stretch' }}>
           <Stack sx={{ flex: '1 1 420px' }}>
@@ -642,6 +656,10 @@ export function DeliveryPage() {
           <LocalizedMutationFeedback mutation={makeReady} successMessage={t('deliveryPage.requirementReady')} />
           <LocalizedMutationFeedback mutation={createPlan} successMessage={t('deliveryPage.planProposed')} />
         </Card>
+        </>
+        ) : null}
+        {view === 'plan' ? (
+        <>
         <SectionHeader title={t('deliveryPage.plan')} />
         <Card>
           <LocalizedDataTable
@@ -767,6 +785,10 @@ export function DeliveryPage() {
           {fixTarget === null ? fixDefectFeedback : null}
           <LocalizedMutationFeedback mutation={retest} successMessage={t('deliveryPage.defectRetested')} />
         </Card>
+        </>
+        ) : null}
+        {view === 'acceptance' ? (
+        <>
         <SectionHeader title={t('deliveryPage.independentAcceptance')} />
         <Card>
           <Select
@@ -913,6 +935,8 @@ export function DeliveryPage() {
           </Button>
           {terminateConfirmOpen ? null : terminateFeedback}
         </Card>
+        </>
+        ) : null}
         <ConfirmDialog
           open={canWriteTenant && releaseConfirmOpen}
           onClose={() => setReleaseConfirmOpen(false)}
