@@ -102,5 +102,5 @@
 ## 本地验收结论与生产后续
 
 - 当前用户约束的本地模式已完成 FR-001～FR-090 的 API、页面与自动化验收；真实支付、跨环境导入、托管退出、生产发布与升级回滚和真实远程组件保持生产边界。
-- 2026-12-04 本地验证：.NET 构建 0 警告/0 错误；Contracts 14、Gateway 77（含本地假上游的 OpenAI/Anthropic 原生 JSON/SSE 管线）、ControlPlane 526 通过；另以一次性 PostgreSQL 18 + pgvector 执行 149 项 Postgres 集成测试全部通过（原 50 项环境门控跳过）、Operations 3,986 个 xUnit 用例通过（public-status 参数矩阵合并为循环，仍覆盖原 6,641 组输入，套件约 3 分 43 秒）；前端 typecheck、ESLint、667 项单测、32+8 路由页面审计（0 页面错误/0 失败请求/0 溢出）和 38 页 WCAG 2.2 AA + best-practice axe 扫描（0 违规）通过；`scripts/test-production-compose.py` 29 项、脚本单测 33 项、迁移 checksum 校验通过；6 个生产镜像构建、镜像密钥扫描与镜像冒烟通过。未执行 live 或生产 PostgreSQL 迁移、生产发布、升级回滚与异地组件验证。
+- 2026-12-04 本地验证：.NET 构建 0 警告/0 错误；Contracts 15、Gateway 77（含本地假上游的 OpenAI/Anthropic 原生 JSON/SSE 管线）、ControlPlane 526 通过；另以一次性 PostgreSQL 18 + pgvector 执行 149 项 Postgres 集成测试全部通过（原 50 项环境门控跳过）、Operations 3,986 个 xUnit 用例通过（public-status 参数矩阵合并为循环，仍覆盖原 6,641 组输入，套件约 3 分 52 秒）；前端 typecheck、ESLint、667 项单测、32+8 路由页面审计（0 页面错误/0 失败请求/0 溢出）和 38 页 WCAG 2.2 AA + best-practice axe 扫描（0 违规）通过；`scripts/test-production-compose.py` 29 项、脚本单测 33 项、迁移 checksum 校验通过；6 个生产镜像构建、镜像密钥扫描与镜像冒烟通过。未执行 live 或生产 PostgreSQL 迁移、生产发布、升级回滚与异地组件验证。
 - 生产化后续包括真实远程 Provider/IdP、生产 Postgres 并发/迁移/回滚、RustFS 生产备份、OTLP/Elastic、生产 WORM/异地备份、真实支付、跨环境导入和容器发布验证；这些内容不改变当前本地验收范围，也不表述为已具备生产能力。
