@@ -157,6 +157,7 @@ services:
       args:
         APP: "@regent/tenant-dashboard"
         HTML_DIR: apps/tenant-dashboard/dist
+    command: ["nginx", "-g", "daemon off;"]
     environment:
       REGENT_TELEMETRY_INGEST_TOKEN: "${Telemetry__IngestToken:-}"
     ports:
@@ -172,6 +173,7 @@ services:
         APP: "@regent/ops-console"
         HTML_DIR: apps/ops-console/dist
         NGINX_CONF: deploy/nginx-ops-spa.conf
+    command: ["nginx", "-g", "daemon off;"]
     environment:
       REGENT_TELEMETRY_INGEST_TOKEN: "${Telemetry__IngestToken:-}"
     ports:
