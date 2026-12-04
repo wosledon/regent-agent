@@ -6,8 +6,11 @@ const environment = (globalThis as typeof globalThis & {
 }).process?.env ?? {};
 
 export const externalStack = Boolean(environment.TENANT_URL && environment.OPS_URL);
-export const tenantUrl = environment.TENANT_URL ?? 'http://127.0.0.1:5273';
-export const opsUrl = environment.OPS_URL ?? 'http://127.0.0.1:4273';
+export const reuseDevServers = environment.E2E_USE_EXISTING_DEV_SERVERS === 'true';
+export const tenantUrl = environment.TENANT_URL
+  ?? (reuseDevServers ? 'http://127.0.0.1:5173' : 'http://127.0.0.1:5273');
+export const opsUrl = environment.OPS_URL
+  ?? (reuseDevServers ? 'http://127.0.0.1:4173' : 'http://127.0.0.1:4273');
 export const externalPreviewUrl = environment.TENANT_PREVIEW_URL;
 export const tenantPreviewUrl = externalPreviewUrl ?? 'http://127.0.0.1:5274';
 

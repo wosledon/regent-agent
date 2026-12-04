@@ -143,6 +143,7 @@ jobs:
             -d '{"email":"owner@example.test"}'
       - run: corepack pnpm test:e2e
         env:
+          E2E_USE_EXISTING_DEV_SERVERS: 'true'
           TENANT_BACKEND_URL: http://127.0.0.1:5080
           TENANT_TELEMETRY_URL: http://127.0.0.1:5082
           OPS_BACKEND_URL: http://127.0.0.1:5082
