@@ -254,6 +254,8 @@ public sealed class ChatObserverAccessTests
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.False(document.RootElement.GetProperty("restricted").GetBoolean());
+        Assert.Empty(document.RootElement.GetProperty("allowed_actions").EnumerateArray());
         var access = document.RootElement.GetProperty("effective_access");
         Assert.Equal(canReadChat, access.GetProperty("can_read_chat").GetBoolean());
         Assert.Equal(canReadCollaboration, access.GetProperty("can_read_collaboration").GetBoolean());
@@ -266,6 +268,7 @@ public sealed class ChatObserverAccessTests
     [Theory]
     [InlineData("Owner", "Emergency")]
     [InlineData("CoOwner", "Emergency")]
+    [InlineData("Owner", "Standard")]
     [InlineData("Owner", "Restricted")]
     public async Task Auth_me_returns_no_observer_access_for_restricted_owner_sessions(string role, string sessionKind)
     {
@@ -282,6 +285,9 @@ public sealed class ChatObserverAccessTests
         Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
         using var document = JsonDocument.Parse(await meResponse.Content.ReadAsStringAsync());
         Assert.Equal(sessionKind, document.RootElement.GetProperty("session_kind").GetString());
+        Assert.True(document.RootElement.GetProperty("restricted").GetBoolean());
+        Assert.Equal(["sso.restore", "account.access"],
+            document.RootElement.GetProperty("allowed_actions").EnumerateArray().Select(action => action.GetString()));
         var access = document.RootElement.GetProperty("effective_access");
         Assert.False(access.GetProperty("can_read_chat").GetBoolean());
         Assert.False(access.GetProperty("can_read_collaboration").GetBoolean());

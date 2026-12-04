@@ -62,12 +62,14 @@ public sealed class IdentityServiceTests
             Assert.Equal("Owner", summary.Role);
             Assert.Equal("Password", summary.AuthMethod);
             Assert.Equal("Standard", summary.SessionKind);
+            Assert.False(summary.Restricted);
+            Assert.Empty(summary.AllowedActions);
             Assert.Empty(summary.Capabilities);
             Assert.True(summary.EffectiveAccess.CanReadChat);
             Assert.True(summary.EffectiveAccess.CanReadCollaboration);
             Assert.Equal(CollaborationAccessScope.Observer, summary.EffectiveAccess.CollaborationScope);
             using var document = JsonDocument.Parse(JsonSerializer.Serialize(summary, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
-            Assert.Equal(new[] { "email", "display_name", "tenant_id", "role", "auth_method", "session_kind", "capabilities", "effective_access" },
+            Assert.Equal(new[] { "email", "display_name", "tenant_id", "role", "auth_method", "session_kind", "restricted", "allowed_actions", "capabilities", "effective_access" },
                 document.RootElement.EnumerateObject().Select(property => property.Name));
             Assert.False(document.RootElement.TryGetProperty("employee_id", out _));
             Assert.False(document.RootElement.TryGetProperty("user_id", out _));
@@ -222,6 +224,8 @@ public sealed class IdentityServiceTests
             Assert.NotNull(summary);
             Assert.Equal("Emergency", summary.AuthMethod);
             Assert.Equal("Emergency", summary.SessionKind);
+            Assert.True(summary.Restricted);
+            Assert.Equal(new[] { "sso.restore", "account.access" }, summary.AllowedActions);
             Assert.Equal(emergency.Capabilities, summary.Capabilities);
             Assert.False(summary.EffectiveAccess.CanReadChat);
             Assert.False(summary.EffectiveAccess.CanReadCollaboration);
@@ -229,6 +233,43 @@ public sealed class IdentityServiceTests
             ITenantSessionValidator validator = service;
             Assert.False(await validator.ValidateAsync(emergency.SessionId, emergency.UserId,
                 emergency.TenantId, null, null, CancellationToken.None));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task Standard_session_with_allowed_actions_bootstraps_as_restricted()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"identity-bootstrap-scoped-{Guid.NewGuid():N}");
+        try
+        {
+            await using var db = CreateDb();
+            var service = CreateService(db, root);
+            var registered = await service.RegisterAsync(new RegisterRequest(
+                "owner@bootstrap-scoped.test", "strong-password-123", "Owner", "Scoped Co"), CancellationToken.None);
+            var store = new JsonDocumentStore<AuthSessionRecord>(Path.Combine(root, "sessions.json"));
+            var session = await store.GetAsync(registered.SessionId.ToString(), CancellationToken.None);
+            session!.AllowedActionsJson = """["account.access","sso.restore"]""";
+            await store.PutAsync(session.Id.ToString(), session, CancellationToken.None);
+
+            var summary = await service.GetSessionSummaryAsync(session.Id, registered.UserId,
+                registered.TenantId, CancellationToken.None);
+
+            Assert.NotNull(summary);
+            Assert.Equal("Standard", summary.SessionKind);
+            Assert.True(TenantSessionAccessPolicy.IsRestricted(session));
+            Assert.True(summary.Restricted);
+            Assert.Equal(new[] { "account.access", "sso.restore" }, summary.AllowedActions);
+            Assert.False(summary.EffectiveAccess.CanReadChat);
+            Assert.False(summary.EffectiveAccess.CanReadCollaboration);
+            Assert.Equal(CollaborationAccessScope.None, summary.EffectiveAccess.CollaborationScope);
+            using var document = JsonDocument.Parse(JsonSerializer.Serialize(summary, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            Assert.True(document.RootElement.GetProperty("restricted").GetBoolean());
+            Assert.Equal(["account.access", "sso.restore"],
+                document.RootElement.GetProperty("allowed_actions").EnumerateArray().Select(action => action.GetString()));
         }
         finally
         {

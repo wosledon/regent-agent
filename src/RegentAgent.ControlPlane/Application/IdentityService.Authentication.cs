@@ -138,7 +138,8 @@ public sealed partial class IdentityService
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Purpose)) throw new InvalidOperationException("Emergency access purpose is required.");
-        if (!rateLimiter.TryAcquire($"emergency:{request.TenantId}")) throw new LoginRateExceededException();
+        if (!rateLimiter.TryAcquire($"emergency:{request.TenantId}", out var retryAfterSeconds))
+            throw new LoginRateExceededException(retryAfterSeconds);
         await EmergencyAccessGate.WaitAsync(cancellationToken);
         try
         {

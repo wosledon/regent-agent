@@ -19,6 +19,9 @@ public static class TenantSessionAccessPolicy
 
     public static bool CanUseRealtime(AuthSessionRecord session) => !IsRestricted(session);
 
+    public static IReadOnlyList<string> GetAllowedActions(AuthSessionRecord session) =>
+        TryGetAllowedActions(session, out var actions) ? actions : [];
+
     public static bool RequestAllowed(AuthSessionRecord session, PathString path, string method, Guid tenantId)
     {
         if (!IsRestricted(session)) return true;
@@ -26,7 +29,7 @@ public static class TenantSessionAccessPolicy
         var action = ResolveAction(path, tenantId);
         return action is not null
             && TryGetAllowedActions(session, out var actions)
-            && actions.Contains(action);
+            && actions.Contains(action, StringComparer.Ordinal);
     }
 
     private static string? ResolveAction(PathString path, Guid tenantId)
@@ -48,15 +51,17 @@ public static class TenantSessionAccessPolicy
         return null;
     }
 
-    private static bool TryGetAllowedActions(AuthSessionRecord session, out IReadOnlySet<string> actions)
+    private static bool TryGetAllowedActions(AuthSessionRecord session, out IReadOnlyList<string> actions)
     {
-        actions = new HashSet<string>(StringComparer.Ordinal);
+        actions = [];
         if (string.IsNullOrWhiteSpace(session.AllowedActionsJson)) return false;
         try
         {
-            var values = JsonSerializer.Deserialize<string[]>(session.AllowedActionsJson) ?? [];
-            if (values.Any(string.IsNullOrWhiteSpace)) return false;
-            actions = values.ToHashSet(StringComparer.Ordinal);
+            using var document = JsonDocument.Parse(session.AllowedActionsJson);
+            if (document.RootElement.ValueKind != JsonValueKind.Array) return false;
+            var values = document.RootElement.Deserialize<string[]>();
+            if (values is null || values.Any(string.IsNullOrWhiteSpace)) return false;
+            actions = values.Distinct(StringComparer.Ordinal).ToArray();
             return true;
         }
         catch (JsonException)

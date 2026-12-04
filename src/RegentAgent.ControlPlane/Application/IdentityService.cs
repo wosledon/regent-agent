@@ -67,7 +67,8 @@ public sealed partial class IdentityService(
     public async Task<AuthResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         var email = request.Email.Trim().ToLowerInvariant();
-        if (!rateLimiter.TryAcquire($"login:{email}")) throw new LoginRateExceededException();
+        if (!rateLimiter.TryAcquire($"login:{email}", out var retryAfterSeconds))
+            throw new LoginRateExceededException(retryAfterSeconds);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Email == email, cancellationToken)
             ?? throw new UnauthorizedAccessException("Invalid email or password.");
         var credential = await credentials.GetAsync(user.Id.ToString(), cancellationToken);
@@ -284,7 +285,8 @@ public sealed partial class IdentityService(
     public async Task RecoverAsync(RecoveryRequest request, CancellationToken cancellationToken)
     {
         var email = request.Email.Trim().ToLowerInvariant();
-        if (!rateLimiter.TryAcquire($"recovery:{email}")) throw new LoginRateExceededException();
+        if (!rateLimiter.TryAcquire($"recovery:{email}", out var retryAfterSeconds))
+            throw new LoginRateExceededException(retryAfterSeconds);
         if (request.NewPassword.Length < 10) throw new InvalidOperationException("Password must contain at least 10 characters.");
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Email == email, cancellationToken)
             ?? throw new UnauthorizedAccessException("Invalid recovery code.");
@@ -342,8 +344,10 @@ public sealed partial class IdentityService(
         if (user is null) return null;
         var membership = await membershipAuthority.FindAsync(active.TenantId, active.UserId, cancellationToken);
         if (membership is null) return null;
+        var restricted = TenantSessionAccessPolicy.IsRestricted(active);
+        var allowedActions = TenantSessionAccessPolicy.GetAllowedActions(active);
         EffectiveAccessDto effectiveAccess;
-        if (TenantSessionAccessPolicy.IsRestricted(active))
+        if (restricted)
         {
             effectiveAccess = new EffectiveAccessDto(false, false, CollaborationAccessScope.None);
         }
@@ -365,7 +369,7 @@ public sealed partial class IdentityService(
         return new TenantSessionSummaryDto(user.Email,
             await DisplayNameAsync(user.Id, active.TenantId, user.DisplayName, cancellationToken),
             active.TenantId, membership.Role, active.AuthMethod, active.SessionKind,
-            membership.Capabilities.ToArray(), effectiveAccess);
+            restricted, allowedActions, membership.Capabilities.ToArray(), effectiveAccess);
     }
 
     public async Task RevokeSessionAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken)
@@ -510,5 +514,11 @@ public sealed partial class IdentityService(
 
 public sealed class LoginRateExceededException : Exception
 {
-    public LoginRateExceededException() : base("Too many authentication attempts. Try again later.") { }
+    public LoginRateExceededException(int retryAfterSeconds)
+        : base("Too many authentication attempts. Try again later.")
+    {
+        RetryAfterSeconds = retryAfterSeconds;
+    }
+
+    public int RetryAfterSeconds { get; }
 }

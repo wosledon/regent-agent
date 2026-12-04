@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -45,9 +46,13 @@ using RegentAgent.Contracts.Primitives;
 using RegentAgent.Contracts.Projects;
 using RegentAgent.Contracts.Runtime;
 using RegentAgent.Storage;
+using RegentAgent.Storage.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 var allowDemoLogin = builder.Configuration.GetValue<bool>("Identity:AllowDemoLogin");
+var allowedOrigins = builder.Configuration.GetSection("Frontend:Origins").Get<string[]>() ?? [];
+FrontendOriginPolicy.ValidateExactOrigins(allowedOrigins, builder.Environment.IsProduction(),
+    "Frontend:Origins", "http://localhost:4173", "https://localhost:4173");
 var storageProvider = (builder.Configuration["Storage:Provider"] ?? "Sqlite").Trim().ToLowerInvariant();
 if (storageProvider is not ("sqlite" or "postgres" or "inmemory"))
     throw new InvalidOperationException("Storage provider must be Sqlite, Postgres, or InMemory.");
@@ -57,6 +62,8 @@ var usePostgresStorage = !useInMemoryStorage && storageProvider.Equals("Postgres
 var postgresConnectionString = usePostgresStorage ? builder.Configuration.GetConnectionString("Postgres") : null;
 if (usePostgresStorage && string.IsNullOrWhiteSpace(postgresConnectionString))
     throw new InvalidOperationException("Postgres connection string is required.");
+if (usePostgresStorage)
+    PostgresConnectionStringValidator.Validate(postgresConnectionString, "ConnectionStrings:Postgres");
 builder.Services.AddRegentObservability(builder.Configuration);
 builder.Services.AddAgentIdentity(builder.Configuration);
 var runnerToken = builder.Configuration["Runner:Token"];
@@ -405,7 +412,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.Name = "regent.session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Cookie.SecurePolicy = builder.Environment.IsProduction()
+            ? CookieSecurePolicy.Always
+            : CookieSecurePolicy.SameAsRequest;
         options.Events.OnRedirectToLogin = context =>
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -442,8 +451,9 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("frontend", policy => policy
-        .WithOrigins(builder.Configuration.GetSection("Frontend:Origins").Get<string[]>() ?? ["http://localhost:5173"])
-        .AllowAnyHeader().AllowAnyMethod().AllowCredentials());
+        .WithOrigins(allowedOrigins)
+        .AllowAnyHeader().AllowAnyMethod().AllowCredentials()
+        .WithExposedHeaders("Retry-After"));
 });
 
 var app = builder.Build();
@@ -492,6 +502,8 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     };
     context.Response.StatusCode = status;
     context.Response.Headers["X-Request-Id"] = context.TraceIdentifier;
+    if (exception is LoginRateExceededException rateLimited)
+        context.Response.Headers["Retry-After"] = rateLimited.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
     await context.Response.WriteAsJsonAsync(new { request_id = context.TraceIdentifier, error = new { code, message, retryable = false } });
 }));
 
@@ -529,6 +541,7 @@ else
 }
 
 app.UseCors("frontend");
+app.UseMiddleware<ControlPlaneOriginValidator>();
 app.UseAuthentication();
 app.Use(async (context, next) =>
 {
@@ -700,7 +713,8 @@ app.MapGet("/auth/{provider}/start", async (string provider, Guid tenantId, stri
     var authorization = await identity.StartExternalLoginAsync(tenantId, provider, redirectUri, cancellationToken);
     context.Response.Cookies.Append("regent.external.tx", authorization.TransactionId.ToString(), new CookieOptions
     {
-        HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = context.Request.IsHttps,
+        HttpOnly = true, SameSite = SameSiteMode.Lax,
+        Secure = context.Request.IsHttps || app.Environment.IsProduction(),
         Expires = authorization.ExpiresAt
     });
     return Results.Ok(authorization);
@@ -712,10 +726,16 @@ app.MapGet("/auth/{provider}/callback", async (string provider, string code, str
         || !Guid.TryParse(transactionId, out var id))
         throw new UnauthorizedAccessException("External login transaction cookie is missing.");
     var result = await identity.CompleteExternalLoginAsync(provider, id, new ExternalCallbackRequest(code, state), cancellationToken);
-    context.Response.Cookies.Delete("regent.external.tx");
+    context.Response.Cookies.Delete("regent.external.tx", new CookieOptions
+    {
+        HttpOnly = true,
+        SameSite = SameSiteMode.Lax,
+        Secure = context.Request.IsHttps || app.Environment.IsProduction()
+    });
     await SignInTenantAsync(context, result.UserId, result.TenantId, result.DisplayName, result.Role, result.SessionId);
-    return Results.Redirect(context.RequestServices.GetRequiredService<IConfiguration>()["Frontend:TenantUrl"]
-        ?? "http://localhost:5173");
+    return Results.Redirect(FrontendCallbackRedirect.Resolve(
+        context.RequestServices.GetRequiredService<IConfiguration>()["Frontend:TenantUrl"],
+        app.Environment.IsProduction()));
 }).AllowAnonymous();
 
 app.MapGet("/auth/me", async (HttpContext context, IdentityService identity,

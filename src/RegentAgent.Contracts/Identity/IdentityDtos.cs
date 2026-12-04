@@ -32,15 +32,29 @@ public sealed record TenantSessionSummaryDto(
     [property: JsonPropertyName("role")] string Role,
     [property: JsonPropertyName("auth_method")] string AuthMethod,
     [property: JsonPropertyName("session_kind")] string SessionKind,
+    [property: JsonPropertyName("restricted")] bool Restricted,
+    [property: JsonPropertyName("allowed_actions")] IReadOnlyList<string> AllowedActions,
     [property: JsonPropertyName("capabilities")] IReadOnlyList<string> Capabilities,
     [property: JsonPropertyName("effective_access")] EffectiveAccessDto EffectiveAccess);
+public sealed record OperatorDevLoginResponse(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("display_name")] string DisplayName);
 public sealed record OperatorSessionSummaryDto(
     [property: JsonPropertyName("email")] string Email,
     [property: JsonPropertyName("display_name")] string DisplayName,
     [property: JsonPropertyName("role")] string Role,
     [property: JsonPropertyName("auth_method")] string AuthMethod,
     [property: JsonPropertyName("session_kind")] string SessionKind,
-    [property: JsonPropertyName("capabilities")] IReadOnlyList<string> Capabilities);
+    [property: JsonPropertyName("capabilities")] IReadOnlyList<string> Capabilities,
+    [property: JsonPropertyName("operator_id")] string OperatorId,
+    [property: JsonPropertyName("roles")] IReadOnlyList<string> Roles,
+    [property: JsonPropertyName("can_write")] bool CanWrite,
+    [property: JsonPropertyName("can_read_audit")] bool CanReadAudit,
+    [property: JsonPropertyName("emergency")] OperatorEmergencySessionDto? Emergency);
+public sealed record OperatorEmergencySessionDto(
+    [property: JsonPropertyName("expires_at")] DateTimeOffset ExpiresAt,
+    [property: JsonPropertyName("reason")] string Reason,
+    [property: JsonPropertyName("approved_by")] IReadOnlyList<string> ApprovedBy);
 public sealed record ExternalLoginRequest(Guid TenantId, string Issuer, string Subject, string Email, string DisplayName,
     string? Code = null, string? IdToken = null, string? CodeVerifier = null, string? Nonce = null);
 public sealed record StartExternalLoginRequest(Guid TenantId, string? RedirectUri = null);
