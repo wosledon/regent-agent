@@ -105,15 +105,18 @@ builder.Services.AddHostedService<UsageProjectionWorker>();
 var keyVaultProvider = builder.Configuration["Gateway:KeyVault:Provider"] ?? "local";
 if (keyVaultProvider.Trim().ToLowerInvariant() is not ("local" or "postgres"))
     throw new InvalidOperationException("Gateway keyvault provider must be local or postgres.");
+if (keyVaultProvider.Equals("postgres", StringComparison.OrdinalIgnoreCase)
+    && string.IsNullOrWhiteSpace(builder.Configuration["Gateway:MasterKey"]))
+    throw new InvalidOperationException("Postgres keyvault requires Gateway:MasterKey from the secret provider.");
+var masterKeyProvider = new LocalMasterKeyProvider(
+    builder.Configuration["Gateway:MasterKeyPath"] ?? "data/secrets/master.key",
+    builder.Configuration["Gateway:MasterKey"]);
+_ = masterKeyProvider.GetMasterKey();
+builder.Services.AddSingleton<IMasterKeyProvider>(masterKeyProvider);
 if (keyVaultProvider.Equals("local", StringComparison.OrdinalIgnoreCase))
 {
-    builder.Services.AddSingleton<IKeyVault>(sp =>
-    {
-        var config = sp.GetRequiredService<IConfiguration>();
-        var master = new LocalMasterKeyProvider(config["Gateway:MasterKeyPath"] ?? "data/secrets/master.key",
-            config["Gateway:MasterKey"]);
-        return new LocalFileKeyVault(config["Gateway:KeyVaultPath"] ?? "data/keyvault.json", master);
-    });
+    builder.Services.AddSingleton<IKeyVault>(sp => new LocalFileKeyVault(
+        sp.GetRequiredService<IConfiguration>()["Gateway:KeyVaultPath"] ?? "data/keyvault.json", masterKeyProvider));
 }
 else
 {
@@ -123,16 +126,14 @@ else
         Schema = builder.Configuration["Gateway:KeyVault:Schema"] ?? "keyvault",
         Table = builder.Configuration["Gateway:KeyVault:Table"] ?? "model_keys",
         CommandTimeoutSeconds = builder.Configuration.GetValue("Gateway:KeyVault:CommandTimeoutSeconds", 15),
-        RequireTls = builder.Configuration.GetValue("Gateway:KeyVault:RequireTls", true)
+        RequireTls = builder.Environment.IsProduction()
+            || builder.Configuration.GetValue("Gateway:KeyVault:RequireTls", true)
     };
     keyVaultOptions.Validate();
-    if (string.IsNullOrWhiteSpace(builder.Configuration["Gateway:MasterKey"]))
-        throw new InvalidOperationException("Postgres keyvault requires Gateway:MasterKey from the secret provider.");
     builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(keyVaultOptions.ConnectionString));
     builder.Services.AddSingleton(keyVaultOptions);
     builder.Services.AddSingleton<IKeyVault>(sp => new PostgresKeyVault(sp.GetRequiredService<NpgsqlDataSource>(),
-        new LocalMasterKeyProvider(builder.Configuration["Gateway:MasterKeyPath"] ?? "data/secrets/master.key",
-            builder.Configuration["Gateway:MasterKey"]), sp.GetRequiredService<PostgresKeyVaultOptions>()));
+        masterKeyProvider, sp.GetRequiredService<PostgresKeyVaultOptions>()));
 }
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(ModelPriceBook.FromConfiguration(builder.Configuration));
@@ -489,3 +490,5 @@ static async Task<string?> ResolveKeyAsync(HttpContext context, string tenant, I
 }
 
 public sealed record SetKeyRequest(string ApiKey);
+
+public partial class Program { }

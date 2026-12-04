@@ -12,7 +12,7 @@ public sealed class LocalFileKeyVault : IKeyVault
     public LocalFileKeyVault(string path, IMasterKeyProvider masterKeyProvider)
     {
         this.path = path;
-        masterKey = masterKeyProvider.GetMasterKey();
+        masterKey = MasterKeyValidator.Validate(masterKeyProvider.GetMasterKey());
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
     }
 

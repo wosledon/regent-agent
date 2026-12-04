@@ -8,7 +8,7 @@ public sealed class PostgresKeyVault(NpgsqlDataSource dataSource, IMasterKeyProv
     PostgresKeyVaultOptions options) : IKeyVault
 {
     private readonly NpgsqlDataSource dataSource = dataSource;
-    private readonly byte[] masterKey = masterKeyProvider.GetMasterKey();
+    private readonly byte[] masterKey = MasterKeyValidator.Validate(masterKeyProvider.GetMasterKey());
     private readonly PostgresKeyVaultOptions options = options;
     private const string Columns = "key_ref, tenant_id, provider, model, version, state, created_at, encrypted_key, key_nonce, key_tag, wrapped_data_key, wrap_nonce, wrap_tag";
 

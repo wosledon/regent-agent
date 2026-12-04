@@ -3,10 +3,12 @@
   <ItemGroup>
     <ProjectReference Include="..\RegentAgent.Contracts\RegentAgent.Contracts.csproj" />
     <InternalsVisibleTo Include="RegentAgent.ControlPlane.Tests" />
+    <InternalsVisibleTo Include="RegentAgent.Gateway.Tests" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.S3" Version="4.1.2" />
+    <PackageReference Include="Npgsql" Version="10.0.0" />
   </ItemGroup>
 
   <PropertyGroup>

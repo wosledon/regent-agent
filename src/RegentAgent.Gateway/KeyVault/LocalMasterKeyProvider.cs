@@ -12,8 +12,7 @@ public sealed class LocalMasterKeyProvider : IMasterKeyProvider
         this.path = path;
         if (!string.IsNullOrWhiteSpace(configuredKey))
         {
-            this.configuredKey = Convert.FromBase64String(configuredKey);
-            if (this.configuredKey.Length != 32) throw new InvalidOperationException("REGENT_MASTER_KEY must be a 32-byte base64 key.");
+            this.configuredKey = MasterKeyValidator.DecodeConfiguredKey(configuredKey);
         }
     }
 
@@ -23,9 +22,7 @@ public sealed class LocalMasterKeyProvider : IMasterKeyProvider
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (File.Exists(path))
         {
-            var key = File.ReadAllBytes(path);
-            if (key.Length != 32) throw new InvalidOperationException("Invalid local master key.");
-            return key;
+            return MasterKeyValidator.Validate(File.ReadAllBytes(path));
         }
         var generated = RandomNumberGenerator.GetBytes(32);
         var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);

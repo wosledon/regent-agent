@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Npgsql;
+using RegentAgent.Storage.Configuration;
 
 namespace RegentAgent.Gateway.KeyVault;
 
@@ -21,9 +22,9 @@ public sealed class PostgresKeyVaultOptions
             throw new InvalidOperationException("Postgres keyvault schema and table must be SQL identifiers.");
         if (CommandTimeoutSeconds is < 1 or > 120)
             throw new InvalidOperationException("Postgres keyvault command timeout is invalid.");
-        var connection = new NpgsqlConnectionStringBuilder(ConnectionString);
-        if (RequireTls && connection.SslMode is not (SslMode.Require or SslMode.VerifyCA or SslMode.VerifyFull))
-            throw new InvalidOperationException("Postgres keyvault requires TLS.");
+        var connection = PostgresConnectionStringValidator.Validate(ConnectionString, "Gateway:KeyVault:ConnectionString");
+        if (RequireTls && connection.SslMode != SslMode.VerifyFull)
+            throw new InvalidOperationException("Postgres keyvault requires SslMode=VerifyFull.");
     }
 
     private static Regex IdentifierRegex() => new("^[a-z_][a-z0-9_]*$", RegexOptions.CultureInvariant);

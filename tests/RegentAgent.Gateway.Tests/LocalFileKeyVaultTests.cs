@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using RegentAgent.Gateway.KeyVault;
 using Xunit;
 
@@ -31,6 +33,6 @@ public sealed class LocalFileKeyVaultTests
 
     private sealed class FixedMasterKeyProvider : IMasterKeyProvider
     {
-        public byte[] GetMasterKey() => Enumerable.Repeat((byte)7, 32).ToArray();
+        public byte[] GetMasterKey() => SHA256.HashData(Encoding.UTF8.GetBytes("regent-vault-test-master-key-v1"));
     }
 }
