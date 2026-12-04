@@ -1,10 +1,10 @@
 # 实现覆盖清单
 
-- 更新日期：2026-11-25（全部剩余本地功能，含 OIDC、金额预算、API 契约、遥测、迁移备份、导出与本地计费；本轮补充 schema 9 里程碑租户隔离、checksum 中断恢复、迁移/启动加固、RLS 与最小权限验证）
+- 更新日期：2026-12-04（发布 v0.1.1；CI 与本地标准栈复核）
 - 范围：FR-001～FR-090
 - 状态口径：已实现 = 当前用户约束的本地模式已完整验收，具备 API、页面和测试证据；部分实现 = 本地验收仍有缺口；未实现 = 当前无有效实现；已延后 = 决策明确不在当前范围。
 - 生产适配边界：OpenAI/Anthropic（含 SSE）、models.dev、S3/RustFS、Postgres KeyVault、GitHub/OIDC（含 state/PKCE/nonce）、OTLP/Elastic、审计锚定和 S3 备份已实现可插拔适配但默认不启用；ControlPlane schema 9 包含 003–009 迁移、243 个业务用户列与 29 个基线 `p`/`f`/`u`/`c` 目录约束中文注释（27 PK + 2 FK，基线 UNIQUE/CHECK 为 0；合成 UNIQUE/CHECK 测试分母为 31；唯一索引只计入 `indexes`；PG18 `contype='n'` 排除）、checksum 中断恢复、强制 RLS/精确策略启动校验和最小权限运行角色，其余真实组件、生产 WORM/异地备份和容器发布不表述为生产能力。逐模块结论见 [设计一致性审计](./design-conformance-audit.md)。
-- 本地验收汇总：90 项已实现、0 项明确延后、0 项部分实现、0 项未实现；真实支付、跨环境导入、托管退出和真实远程组件仍为生产边界。2026-12-04 已在本机构建 6 个生产镜像，通过镜像密钥扫描与镜像冒烟，但未执行生产发布与升级回滚演练。
+- 本地验收汇总：90 项已实现、0 项明确延后、0 项部分实现、0 项未实现；真实支付、跨环境导入、托管退出和真实远程组件仍为生产边界。2026-12-04 发布 v0.1.1（tag `2bd118f`），GitHub CI 的 backend（PostgreSQL 17/18）、frontend、E2E、supply-chain 和 docs 全部通过；本地标准栈已用当前产物重新发布并重启，健康检查通过。
 
 | 编号 | 需求 | 状态 | 当前证据或缺口 |
 |---|---|---|---|
@@ -102,5 +102,5 @@
 ## 本地验收结论与生产后续
 
 - 当前用户约束的本地模式已完成 FR-001～FR-090 的 API、页面与自动化验收；真实支付、跨环境导入、托管退出、生产发布与升级回滚和真实远程组件保持生产边界。
-- 2026-12-04 本地验证：.NET 构建 0 警告/0 错误；Contracts 15、Gateway 77（含本地假上游的 OpenAI/Anthropic 原生 JSON/SSE 管线）、ControlPlane 526 通过；另以一次性 PostgreSQL 18 + pgvector 执行 149 项 Postgres 集成测试全部通过（原 50 项环境门控跳过）、Operations 3,986 个 xUnit 用例通过（public-status 参数矩阵合并为循环，仍覆盖原 6,641 组输入，套件约 3 分 52 秒）；前端 typecheck、ESLint、667 项单测、32+8 路由页面审计（0 页面错误/0 失败请求/0 溢出）和 38 页 WCAG 2.2 AA + best-practice axe 扫描（0 违规）通过；`scripts/test-production-compose.py` 29 项、脚本单测 33 项、迁移 checksum 校验通过；6 个生产镜像构建、镜像密钥扫描与镜像冒烟通过。未执行 live 或生产 PostgreSQL 迁移、生产发布、升级回滚与异地组件验证。
+- 2026-12-04 v0.1.1 CI 验证：.NET 构建 0 警告/0 错误；Contracts 15、Gateway 77、ControlPlane 631 在 PostgreSQL 17 与 18 服务容器矩阵中全部通过（PostgreSQL 门控全开），Operations 3,986 个 xUnit 用例通过；前端 OpenAPI schema 校验、ESLint、typecheck、877 项单测、生产构建、nginx 镜像校验和镜像密钥扫描通过；E2E 33 项 Playwright 用例以 SQLite 后端串行执行并通过，覆盖真实 Development 登录、租户导出和工具清单注册；supply-chain 的 LicenseInventory/SBOM、漏洞、迁移 checksum、source manifest、升级和发布演练通过；文档校验通过。本地标准栈已重新发布当前产物并复用容器重启，5080/5081/5082/5173/4173 健康。未执行真实远程 Provider/IdP、生产 HTTPS 发布、生产规模并发/混沌和异地组件验证。
 - 生产化后续包括真实远程 Provider/IdP、生产 Postgres 并发/迁移/回滚、RustFS 生产备份、OTLP/Elastic、生产 WORM/异地备份、真实支付、跨环境导入和容器发布验证；这些内容不改变当前本地验收范围，也不表述为已具备生产能力。

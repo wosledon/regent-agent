@@ -1,8 +1,8 @@
 # 设计一致性审计
 
-- 审计日期：2026-11-25
+- 审计日期：2026-12-04
 - 范围：`docs/design/01`～`50` 与已接受 ADR
-- 基线提交：`7754274`（本轮变更为当前工作树）
+- 基线提交：`2bd118f`（v0.1.1）
 - 口径：`符合（本地）` 表示当前本地模式有实现与自动化证据；`符合（适配）` 表示远程端口、协议和失败语义已实现但未连接真实组件；`部分（生产）` 表示本地闭环成立但生产设计仍有明确缺口。本文不把本地实现表述为生产就绪。
 
 ## 1. 本轮修复的设计偏差
@@ -49,7 +49,7 @@
 | 12 通信与路由 | `CommunicationRouter`、管理链/专业链、项目覆盖 | 符合（本地） | 无 |
 | 13 Agent 聊天协作 | Agent Token、群成员、回复/@、证据、委派/交接/求助/打断状态机、安全点租约、只读过程面板 | 符合（本地） | 无 |
 | 14 模型评测回归 | 版本化评测、密封/污染检测、回归计划 | 符合（本地） | 真实模型回归未执行 |
-| 15 数据 Schema 与事务 | SQLite/JSON/对象存储、Outbox、SchemaVersion 9、Npgsql 基线、27 表/243 个业务用户列/29 个基线 `p`/`f`/`u`/`c` 约束（27 PK + 2 FK，基线 UNIQUE/CHECK 为 0；合成 UNIQUE/CHECK 测试分母为 31；唯一索引只计入 `indexes`；PG18 `contype='n'` 排除）/56 索引中文注释、24 表强制 RLS、MemoryEmbeddings HNSW、Positions.Path ltree/GiST、精确列与策略启动校验、迁移 checksum 中断恢复和最小权限运行角色 | 符合（本地；真实 PG 已本地执行） | CI 一次性 PostgreSQL 17/18 服务容器集成测试通过；本地另以一次性 PostgreSQL 18 + pgvector 执行 149 项迁移/RLS/LTree/权限集成测试全部通过；生产/live 迁移及生产规模并发/混沌未验证 |
+| 15 数据 Schema 与事务 | SQLite/JSON/对象存储、Outbox、SchemaVersion 9、Npgsql 基线、27 表/243 个业务用户列/29 个基线 `p`/`f`/`u`/`c` 约束（27 PK + 2 FK，基线 UNIQUE/CHECK 为 0；合成 UNIQUE/CHECK 测试分母为 31；唯一索引只计入 `indexes`；PG18 `contype='n'` 排除）/56 索引中文注释、24 表强制 RLS、MemoryEmbeddings HNSW、Positions.Path ltree/GiST、精确列与策略启动校验、迁移 checksum 中断恢复和最小权限运行角色 | 符合（本地；真实 PG 已执行） | CI 一次性 PostgreSQL 17/18 服务容器执行全部 631 项 ControlPlane 测试；生产/live 迁移及生产规模并发/混沌未验证 |
 | 16 部署升级迁移 | Compose pgvector Profile、全环境 Postgres 启动校验、空数据库 003–009 bootstrap、单会话 advisory-lock runner、checksum 漂移失败关闭与中断恢复、006 `p`/`f`/`u`/`c` 注释覆盖/幂等/结构不变、007/008/009 行业务行保留、005 无效层级回滚与最小权限授权、PostgreSQL 17/18 一次性服务容器 CI 矩阵 | 部分（生产） | 本地 6 个生产镜像构建、镜像密钥扫描与镜像冒烟通过；Contract、不可变 Tag、混版本回滚与生产发布未演练 |
 | 17 可观测性与测试 | 四服务 OTel、严格脱敏、两个前端浏览器遥测、SLO/错误预算、L1～L3 告警确认/抑制/恢复、行动中心投影和 ES 状态展示 | 符合（本地真实 ES） | 生产 TLS/ILM、告警渠道与 24 小时 soak 未执行 |
 | 18 注入防御 | taint、TaskGrant、注入扫描、执行层鉴权 | 符合（本地） | 无 |
@@ -88,12 +88,12 @@
 
 ## 3. 验证结果
 
-- 使用精确 .NET 10 SDK 10.0.404 执行 `dotnet build RegentAgent.slnx --no-restore --configuration Release`：通过，0 警告、0 错误。
-- 在不配置 `REGENT_TEST_POSTGRES_DSN`/`REGENT_TEST_POSTGRES_MIGRATION_DSN` 的情况下执行完整 Release 测试：366 项总数、345 项通过、21 项跳过、0 失败。跳过项全部为 PostgreSQL 运行角色、临时 schema 迁移、RLS/权限和 runner 集成测试，不计为通过；CI 另在一次性 PostgreSQL 17/18 服务容器中执行这些真实集成测试。
+- v0.1.1（tag `2bd118f`）GitHub CI 全绿：backend 在一次性 PostgreSQL 17/18 服务容器中通过 Contracts 15、Gateway 77、ControlPlane 631 和 Operations 3,986 项测试（PostgreSQL 门控全开）；frontend 通过 OpenAPI schema 校验、ESLint、typecheck、877 项单测、生产构建、nginx 镜像校验和镜像密钥扫描；E2E 以 SQLite 后端串行执行 33 项 Playwright 用例并通过；supply-chain 与 docs 全部通过。
+- 本地标准栈已按当前产物重新发布并复用容器重启，ControlPlane、Gateway、Operations、Tenant Dashboard 和 Ops Console 健康检查全部通过。未执行真实远程 Provider/IdP、生产 HTTPS 发布、生产规模并发/混沌和异地组件验证。
 - `DeliveryServiceTests.Self_review_and_unverified_key_claims_are_rejected`：通过；测试先种子化项目任务，再分别断言关键结论双源错误和自评审守卫错误。
 - `python3 -m py_compile scripts/migrate-postgres.py`、Expand dry-run、Contract dry-run：通过；dry-run 列出 003–009 与 contract 文件、SHA-256、事务并统计 RLS 声明；精确 RLS/策略由 PostgreSQL 集成测试和启动只读校验执行。
 - `python3 scripts/check-workflow-pins.py`：通过，第三方 Action 均为完整 commit SHA。
-- Tenant Dashboard TypeScript schema 重新生成到临时文件并与 `apps/tenant-dashboard/src/lib/api-client/schema.d.ts` diff：通过。前端契约未改变，因此本轮未运行前端 typecheck/test/build。
+- Tenant Dashboard TypeScript schema 重新生成到临时文件并与 `apps/tenant-dashboard/src/lib/api-client/schema.d.ts` diff：通过。
 - `python3 scripts/validate-docs.py`：通过；文档链接、围栏、表格和 FR/BR/G/Q 编号有效。`.github/workflows/ci.yml` 与 `compose.yaml` YAML 解析通过。
 - `PostgresMigrationTests` 拥有 deparse、注释、PG18、UNIQUE/CHECK 和 RLS 回归：CI 的 PostgreSQL 17/18 一次性服务容器验证基线约束分母 29/29（27 PK + 2 FK，基线 UNIQUE/CHECK 为 0）、PG18 `contype='n'` 排除、合成 UNIQUE/CHECK 把分母提高到 31（唯一索引只计入 `indexes`）和真实约束注释缺失失败；`PostgresMigrationRunnerTests` 拥有 runner/checksum/恢复/tamper/lock 回归。CI 同时执行后端镜像 smoke build；未执行 live/生产迁移或生产规模并发/混沌演练。
 - `git diff --check`：通过。本轮未执行 live 或生产 PostgreSQL 迁移、生产发布或升级回滚；已执行本地生产镜像构建、密钥扫描与镜像冒烟。
