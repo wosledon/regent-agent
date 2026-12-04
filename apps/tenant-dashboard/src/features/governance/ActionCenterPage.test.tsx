@@ -33,11 +33,11 @@ describe('ActionCenterPage localized next actions', () => {
     renderPage(<ActionCenterPage />);
     expect(await screen.findByText('Review evidence and decide')).toBeInTheDocument();
     expect(screen.getByText('Future server action')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Production release approval' })).toBeInTheDocument();
+    expect(screen.getAllByText('Production release approval').length).toBeGreaterThan(0);
 
     await act(async () => { await i18n.changeLanguage('zh-CN'); });
     expect(screen.getByText('审核证据并作出决策')).toBeInTheDocument();
     expect(screen.getByText('Future server action')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Production release approval' })).toBeInTheDocument();
+    expect(screen.getAllByText('Production release approval').length).toBeGreaterThan(0);
   });
 });

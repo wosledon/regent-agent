@@ -34,7 +34,6 @@ export function AuthLayout({ audience, headline, description, highlights, footer
       gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.08fr) minmax(420px, 0.92fr)' },
       bgcolor: 'background.default'
     }}>
-      <Box component="h1" sx={visuallyHidden}>{headline}</Box>
       <Box component="aside" aria-labelledby={marketingTitleId} data-testid="auth-marketing" sx={{
         display: { xs: 'none', md: 'flex' },
         position: 'relative',
@@ -63,6 +62,7 @@ export function AuthLayout({ audience, headline, description, highlights, footer
           opacity: 0.35
         }
       }}>
+        <Box component="h1" sx={visuallyHidden}>{headline}</Box>
         <Stack spacing={5} sx={{ position: 'relative', zIndex: 1, maxWidth: 620, width: '100%' }}>
           <Stack direction="row" spacing={1.5} alignItems="center">
             <Box sx={{ width: 40, height: 40, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: designTokens.color.primary }}>

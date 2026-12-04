@@ -36,7 +36,7 @@ export function NotificationsPage() {
           ariaLabel={t('governancePage.notifications')}
           emptyTitle={t('governancePage.noNotifications')}
           columns={[
-            { id: 'title', header: t('common.title'), render: item => <Text variant="bodyStrong" component="h3">{item.title}</Text> },
+            { id: 'title', header: t('common.title'), render: item => <Text variant="bodyStrong">{item.title}</Text> },
             { id: 'level', header: t('common.severity'), render: item => <StatusChip label={domainLabel(item.level)} tone={governanceRiskTone(item.level)} /> },
             { id: 'status', header: t('common.status'), render: item => <StatusChip label={domainLabel(item.status)} tone={governanceStatusTone(item.status)} /> },
             { id: 'createdAt', header: t('common.created'), render: item => format.dateTime(item.createdAt) },

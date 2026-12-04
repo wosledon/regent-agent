@@ -33,7 +33,7 @@ export function ActionCenterPage() {
               id: 'title',
               header: t('common.action'),
               render: action => <Stack spacing={0.5}>
-                <Text variant="bodyStrong" component="h3">{action.title}</Text>
+                <Text variant="bodyStrong">{action.title}</Text>
                 {action.requiresBossDecision ? <StatusChip label={t('common.decision')} tone="info" sx={{ alignSelf: 'flex-start' }} /> : null}
               </Stack>
             },

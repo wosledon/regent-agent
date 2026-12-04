@@ -1,4 +1,4 @@
-import { Children, useId, type PropsWithChildren, type ReactNode } from 'react';
+import { Children, useId, type ElementType, type PropsWithChildren, type ReactNode } from 'react';
 import { Stack as MuiStack, Grid as MuiGrid, type SxProps, type Theme } from '@mui/material';
 import { Text } from './Text';
 import { FormFieldContext } from './formFieldContext';
@@ -32,13 +32,14 @@ export function Grid({ columns = 2, spacing = 2, children }: GridProps) {
 
 export interface ContentContainerProps extends PropsWithChildren {
   maxWidth?: number | string;
+  component?: ElementType;
   sx?: SxProps<Theme>;
 }
 
-export function ContentContainer({ maxWidth = designTokens.layout.contentMaxWidth, sx, children }: ContentContainerProps) {
+export function ContentContainer({ maxWidth = designTokens.layout.contentMaxWidth, component = 'div', sx, children }: ContentContainerProps) {
   return (
     <MuiStack
-      component="div"
+      component={component}
       spacing={3}
       sx={[{ width: '100%', maxWidth, mx: 'auto', minWidth: 0, px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 3, sm: 4 } }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
     >

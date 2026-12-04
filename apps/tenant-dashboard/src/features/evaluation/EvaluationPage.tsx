@@ -115,7 +115,7 @@ export function EvaluationPage() {
               emptyTitle={t('evaluationsPage.noEvaluationSuites')}
               emptyDescription={t('evaluationsPage.createAVersionedSuiteBeforeRunningAnEvaluation')}
               columns={[
-                { id: 'suite', header: t('evaluationsPage.suite'), render: suite => <Text variant="bodyStrong" component="h3">{t('evaluationsPage.v', { value0: suite.name, value1: format.number(toFiniteNumber(suite.version)) })}</Text> },
+                { id: 'suite', header: t('evaluationsPage.suite'), render: suite => <Text variant="bodyStrong">{t('evaluationsPage.v', { value0: suite.name, value1: format.number(toFiniteNumber(suite.version)) })}</Text> },
                 { id: 'cases', header: t('evaluationsPage.cases'), render: suite => localizedCount(t, format, 'evaluationsPage.cases', toFiniteNumber(suite.caseCount) ?? 0) },
                 { id: 'actions', header: t('common.actions'), align: 'right', render: suite => <Button size="small" tone="neutral" disabled={suite.id === suiteId} onClick={() => setSuiteId(suite.id)}>{t('common.select')}</Button> }
               ]}

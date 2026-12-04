@@ -99,7 +99,7 @@ export function WorkspaceShell({
   };
 
   const sidebar = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: designTokens.color.navBackground, color: designTokens.color.navText }}>
+    <Box component="nav" aria-label={navigationLabel} sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: designTokens.color.navBackground, color: designTokens.color.navText }}>
       <Toolbar sx={{ px: 2.5, height: topbarHeight, minHeight: `${topbarHeight}px !important` }}>
         <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
           <Box sx={{ width: 30, height: 30, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: designTokens.color.primary, flexShrink: 0 }}>
@@ -109,7 +109,7 @@ export function WorkspaceShell({
         </Stack>
       </Toolbar>
       <Divider sx={{ borderColor: designTokens.color.navBorder }} />
-      <Box component="nav" aria-label={navigationLabel} sx={{ flex: 1, overflowY: 'auto', px: 1.5, py: 2 }}>
+      <Box sx={{ flex: 1, overflowY: 'auto', px: 1.5, py: 2 }}>
         <Stack spacing={2.5}>
           {navigation.map(group => (
             <Stack key={group.key} spacing={0.5}>

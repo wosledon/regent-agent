@@ -52,5 +52,5 @@ export function Text({ variant = 'body', children, sx, ...props }: TextProps) {
           : variant === 'mono'
             ? { fontFamily: designTokens.font.mono, fontSize: '.75rem', fontVariantNumeric: 'tabular-nums' }
             : {};
-  return <Typography variant={mapped} sx={[variantStyles, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]} {...props}>{children}</Typography>;
+  return <Typography variant={mapped} component={variant === 'label' ? 'span' : undefined} sx={[variantStyles, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]} {...props}>{children}</Typography>;
 }

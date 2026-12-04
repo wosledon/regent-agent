@@ -7,7 +7,7 @@ export function PublicStatusLayout({ children }: PropsWithChildren) {
   const { t, i18n } = useTranslation();
   const locale = resolveLocale(i18n.resolvedLanguage ?? i18n.language);
   return (
-    <ContentContainer>
+    <ContentContainer component="main">
       <Stack direction="row" spacing={2} sx={{ py: 2, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <Text variant="h3" component="div">{t('common.productName')}</Text>
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
