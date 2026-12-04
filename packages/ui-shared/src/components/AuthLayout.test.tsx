@@ -33,6 +33,15 @@ describe('AuthLayout', () => {
     expect(screen.getByRole('contentinfo')).toHaveTextContent(props.footer);
   });
 
+  it('keeps one accessible h1 and demotes the visible marketing heading', () => {
+    render(<AppThemeProvider><AuthLayout {...props}><div>Form</div></AuthLayout></AppThemeProvider>);
+
+    const h1 = screen.getAllByRole('heading', { level: 1 });
+    expect(h1).toHaveLength(1);
+    expect(h1[0]).toHaveTextContent(props.headline);
+    expect(screen.getByRole('heading', { name: props.headline, level: 2 })).toBeInTheDocument();
+  });
+
   it('keeps separate mobile-brand and desktop-marketing structures with a responsive rule', () => {
     render(<AppThemeProvider><AuthLayout {...props}><div>Form</div></AuthLayout></AppThemeProvider>);
 

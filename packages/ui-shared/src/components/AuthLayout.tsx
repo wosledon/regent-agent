@@ -2,6 +2,7 @@ import { useId, type PropsWithChildren } from 'react';
 import { Box, Paper, Stack } from '@mui/material';
 import type { AppLocale } from '../locale';
 import { designTokens } from '../theme/theme';
+import { visuallyHidden } from '../utils/visuallyHidden';
 import { Icon, type IconName } from './Icon';
 import { LocaleSwitch } from './LocaleSwitch';
 import { Text } from './Text';
@@ -33,6 +34,7 @@ export function AuthLayout({ audience, headline, description, highlights, footer
       gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.08fr) minmax(420px, 0.92fr)' },
       bgcolor: 'background.default'
     }}>
+      <Box component="h1" sx={visuallyHidden}>{headline}</Box>
       <Box component="aside" aria-labelledby={marketingTitleId} data-testid="auth-marketing" sx={{
         display: { xs: 'none', md: 'flex' },
         position: 'relative',
@@ -70,7 +72,7 @@ export function AuthLayout({ audience, headline, description, highlights, footer
           </Stack>
           <Stack spacing={2}>
             <Text variant="overline" sx={{ color: designTokens.color.navIndicator }}>{audience}</Text>
-            <Text id={marketingTitleId} variant="display" component="h1" sx={{ color: 'common.white', maxWidth: '12ch' }}>{headline}</Text>
+            <Text id={marketingTitleId} variant="display" component="h2" sx={{ color: 'common.white', maxWidth: '12ch' }}>{headline}</Text>
             <Text sx={{ fontSize: '1rem', color: designTokens.color.navTextMuted, maxWidth: '54ch' }}>{description}</Text>
           </Stack>
           <Stack spacing={0} sx={{ maxWidth: 560 }}>

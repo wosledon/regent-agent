@@ -1,4 +1,4 @@
-import { useState, type PropsWithChildren, type ReactNode } from 'react';
+import { useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { useMediaQuery, useTheme } from '@mui/material';
 import {
   AppBar,
@@ -82,6 +82,8 @@ export function WorkspaceShell({
 }: WorkspaceShellProps) {
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up('lg'));
+  const topbarHeight = designTokens.layout.topbarHeight;
+  const mainRef = useRef<HTMLElement>(null);
   const [mobileNavigation, setMobileNavigation] = useState({ open: false, path: currentPath });
   const mobileOpen = mobileNavigation.open && mobileNavigation.path === currentPath;
   const setMobileOpen = (open: boolean) => setMobileNavigation({ open, path: currentPath });
@@ -97,7 +99,7 @@ export function WorkspaceShell({
 
   const sidebar = (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: designTokens.color.navBackground, color: designTokens.color.navText }}>
-      <Toolbar sx={{ px: 2.5, minHeight: `${designTokens.layout.topbarHeight}px !important` }}>
+      <Toolbar sx={{ px: 2.5, height: topbarHeight, minHeight: `${topbarHeight}px !important` }}>
         <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
           <Box sx={{ width: 30, height: 30, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: designTokens.color.primary, flexShrink: 0 }}>
             <Icon name="agent" sx={{ color: 'common.white', fontSize: 18 }} />
@@ -170,11 +172,31 @@ export function WorkspaceShell({
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
-      <Box component="a" href="#main-content" sx={{ position: 'fixed', left: 16, top: -80, zIndex: theme.zIndex.modal + 1, bgcolor: 'primary.main', color: 'primary.contrastText', px: 2, py: 1, borderRadius: 1, '&:focus': { top: 12 } }}>
+      <Box
+        component="a"
+        href="#main-content"
+        onClick={event => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
+        sx={{ position: 'fixed', left: 16, top: -80, zIndex: theme.zIndex.modal + 1, bgcolor: 'primary.main', color: 'primary.contrastText', px: 2, py: 1, borderRadius: 1, '&:focus': { top: 12 } }}
+      >
         {skipNavigationLabel}
       </Box>
       {desktop ? (
-        <Drawer variant="permanent" sx={{ width: designTokens.layout.sidebarWidth, flexShrink: 0, '& .MuiDrawer-paper': { width: designTokens.layout.sidebarWidth, boxSizing: 'border-box', borderRight: 0 } }}>
+        <Drawer
+          variant="permanent"
+          sx={{
+            width: designTokens.layout.sidebarWidth,
+            flexShrink: 0,
+            '& .MuiDrawer-paper': {
+              width: designTokens.layout.sidebarWidth,
+              boxSizing: 'border-box',
+              borderRight: 0,
+              '& .MuiButtonBase-root.Mui-focusVisible, & .MuiButtonBase-root:focus-visible': { outlineColor: designTokens.color.focusDark }
+            }
+          }}
+        >
           {sidebar}
         </Drawer>
       ) : (
@@ -183,7 +205,14 @@ export function WorkspaceShell({
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
           ModalProps={{ keepMounted: true }}
-          PaperProps={{ sx: { width: 280, bgcolor: designTokens.color.navBackground, borderRight: 0 } }}
+          PaperProps={{
+            sx: {
+              width: 280,
+              bgcolor: designTokens.color.navBackground,
+              borderRight: 0,
+              '& .MuiButtonBase-root.Mui-focusVisible, & .MuiButtonBase-root:focus-visible': { outlineColor: designTokens.color.focusDark }
+            }
+          }}
         >
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: 1 }}>
             <SemanticIconButton label={closeNavigationLabel} onClick={() => setMobileOpen(false)} sx={{ color: designTokens.color.navTextMuted, '&:hover': { bgcolor: designTokens.color.navSurface, color: designTokens.color.navText } }}>
@@ -193,21 +222,53 @@ export function WorkspaceShell({
           {sidebar}
         </Drawer>
       )}
-      <AppBar position="fixed" color="inherit" elevation={0} sx={{ left: { lg: designTokens.layout.sidebarWidth }, width: { lg: `calc(100% - ${designTokens.layout.sidebarWidth}px)` } }}>
-        <Toolbar sx={{ gap: 1.5 }}>
+      <AppBar
+        position="fixed"
+        color="inherit"
+        elevation={0}
+        sx={{
+          left: { lg: designTokens.layout.sidebarWidth },
+          width: { lg: `calc(100% - ${designTokens.layout.sidebarWidth}px)` },
+          height: topbarHeight
+        }}
+      >
+        <Toolbar sx={{ height: topbarHeight, minHeight: `${topbarHeight}px !important`, gap: 1, px: { xs: 1, sm: 2 }, overflow: 'hidden', flexWrap: 'nowrap' }}>
           {!desktop ? (
-            <SemanticIconButton label={openNavigationLabel} edge="start" onClick={() => setMobileOpen(true)}>
+            <SemanticIconButton label={openNavigationLabel} edge="start" onClick={() => setMobileOpen(true)} sx={{ flexShrink: 0 }}>
               <Icon name="menu" />
             </SemanticIconButton>
           ) : null}
-          {!desktop ? <Text sx={{ fontWeight: 700, fontSize: '.9375rem' }}>{brand}</Text> : null}
-          <Box sx={{ flexGrow: 1, minWidth: 0, display: { xs: 'none', sm: 'block' } }}>{context}</Box>
-          {connection ? <StatusChip tone={connection.tone} label={connection.label} sx={{ mr: 0.5, display: { xs: 'none', sm: 'inline-flex' } }} /> : null}
-          {headerActions ? <Stack direction="row" spacing={ 1} alignItems="center">{headerActions}</Stack> : null}
-          {userActions ? <Stack direction="row" spacing={1} alignItems="center">{userActions}</Stack> : null}
+          {!desktop ? (
+            <Text sx={{ minWidth: 0, flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 700, fontSize: '.9375rem' }}>
+              {brand}
+            </Text>
+          ) : null}
+          <Box sx={{ flex: '1 1 auto', minWidth: 0, display: { xs: 'none', sm: 'block' }, overflow: 'hidden', whiteSpace: 'nowrap' }}>{context}</Box>
+          {connection ? <StatusChip tone={connection.tone} label={connection.label} sx={{ mr: 0.5, flexShrink: 0, display: { xs: 'none', sm: 'inline-flex' } }} /> : null}
+          <Stack
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            sx={{
+              ml: 'auto',
+              minWidth: 0,
+              flexShrink: 1,
+              flexWrap: 'nowrap',
+              overflowX: 'auto',
+              px: 0.5,
+              mx: -0.5,
+              scrollbarWidth: 'none',
+              whiteSpace: 'nowrap',
+              '&::-webkit-scrollbar': { display: 'none' },
+              '& > *': { flexShrink: 0 }
+            }}
+          >
+            {headerActions ? <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>{headerActions}</Stack> : null}
+            {userActions ? <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>{userActions}</Stack> : null}
+          </Stack>
         </Toolbar>
       </AppBar>
-      <Box component="main" id="main-content" sx={{ flexGrow: 1, minWidth: 0, mt: `${designTokens.layout.topbarHeight}px`, ml: { lg: `${designTokens.layout.sidebarWidth}px` } }}>
+      <Box ref={mainRef} component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, mt: `${topbarHeight}px`, ml: { lg: `${designTokens.layout.sidebarWidth}px` } }}>
         <ContentContainer maxWidth={contentMaxWidth}>{children}</ContentContainer>
       </Box>
     </Box>

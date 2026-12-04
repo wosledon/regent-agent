@@ -14,8 +14,14 @@ export function getActiveRequestSignal(): AbortSignal | undefined {
   return activeRequestSignal;
 }
 
+function isRequestContext(value: unknown): value is AbortSignal | { signal: AbortSignal } {
+  if (isAbortSignal(value)) return true;
+  if (typeof value !== 'object' || value === null || !('signal' in value) || !isAbortSignal(value.signal)) return false;
+  return 'queryKey' in value || 'mutationKey' in value || ('client' in value && 'meta' in value);
+}
+
 function contextSignal(context: unknown): AbortSignal | undefined {
-  return isRequestSignalSource(context) ? sourceSignal(context) : undefined;
+  return isRequestContext(context) ? sourceSignal(context) : undefined;
 }
 
 export function createRequestScopedApi<T extends object>(methods: T): RequestScopedApi<T> {
@@ -24,8 +30,7 @@ export function createRequestScopedApi<T extends object>(methods: T): RequestSco
       const value = Reflect.get(target, property, receiver);
       if (typeof value !== 'function') return value;
       return (...args: unknown[]) => {
-        const context = args.at(-1);
-        const signal = args.length > value.length ? contextSignal(context) : undefined;
+        const signal = contextSignal(args.at(-1));
         const callArgs = signal ? args.slice(0, -1) : args;
         const previous = activeRequestSignal;
         activeRequestSignal = signal;
@@ -52,12 +57,6 @@ function sourceSignal(source: RequestSignalSource): AbortSignal | undefined {
 
 function isAbortSignal(value: unknown): value is AbortSignal {
   return typeof AbortSignal !== 'undefined' && value instanceof AbortSignal;
-}
-
-function isRequestSignalSource(value: unknown): value is RequestSignalSource {
-  return isAbortSignal(value)
-    || (typeof value === 'object' && value !== null && 'signal' in value
-      && isAbortSignal((value as { signal?: unknown }).signal));
 }
 
 export function createRequestSignal(

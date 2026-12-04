@@ -17,4 +17,33 @@ describe('ErrorState', () => {
     expect(retry).toHaveBeenCalledOnce();
     expect(screen.getByText('Service unavailable')).toBeInTheDocument();
   });
+
+  it('uses the explicit permission flag and localized labels instead of English message matching', () => {
+    const retry = vi.fn();
+    render(
+      <ErrorState
+        message="Forbidden internal detail"
+        permissionDenied
+        title="无访问权限"
+        retryLabel="重试"
+        onRetry={retry}
+      />
+    );
+
+    expect(screen.getByText('无访问权限')).toBeInTheDocument();
+    expect(screen.queryByText(/Forbidden internal detail/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('does not infer permission denial from English error copy alone', () => {
+    render(<ErrorState message="Forbidden internal detail" />);
+    expect(screen.getByText('Forbidden internal detail')).toBeInTheDocument();
+  });
+
+  it('keeps HTTP 403 authoritative when an explicit false flag is supplied', () => {
+    render(<ErrorState status={403} permissionDenied={false} message="Forbidden internal detail" />);
+    expect(screen.getByText('Permission denied')).toBeInTheDocument();
+    expect(screen.queryByText(/Forbidden internal detail/)).not.toBeInTheDocument();
+  });
 });

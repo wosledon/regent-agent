@@ -10,11 +10,11 @@ export interface TextInputProps extends Omit<OutlinedInputProps, 'value' | 'onCh
   inputProps?: InputHTMLAttributes<HTMLInputElement>;
 }
 
-export function TextInput({ value, onChange, startAdornment, endAdornment, inputProps, id, required, disabled, ...props }: TextInputProps) {
+export function TextInput({ value, onChange, error, startAdornment, endAdornment, inputProps, id, required, disabled, ...props }: TextInputProps) {
   const field = useFormFieldContext();
   const controlId = id ?? field?.controlId;
   const describedBy = field?.descriptionId ?? inputProps?.['aria-describedby'];
-  const invalid = field?.invalid ?? false;
+  const invalid = error ?? field?.invalid ?? false;
   const isRequired = required ?? field?.required ?? false;
   const isDisabled = disabled ?? field?.disabled ?? false;
   const explicitAriaLabel = inputProps?.['aria-label'];
@@ -22,7 +22,7 @@ export function TextInput({ value, onChange, startAdornment, endAdornment, input
     <OutlinedInput
       {...props}
       id={controlId}
-      value={value ?? ''}
+      {...(value !== undefined ? { value } : {})}
       onChange={event => onChange?.(event.target.value)}
       required={isRequired}
       disabled={isDisabled}

@@ -29,6 +29,9 @@ export const designTokens = {
     borderDefault: '#D8DEE9',
     borderStrong: '#B8C2D3',
     borderControl: '#7F8A9E',
+    borderControlHover: '#5F6B7F',
+    focusLight: '#3157D5',
+    focusDark: '#A9C0FF',
     navBackground: '#111A2E',
     navSurface: '#17223A',
     navText: '#F5F7FC',
@@ -60,33 +63,48 @@ export const designTokens = {
 
 export type AppKind = 'tenant' | 'ops';
 
+export const semanticShadows = {
+  none: 'none',
+  menu: '0 4px 12px rgba(16,24,40,.12)',
+  dialog: '0 12px 32px rgba(16,24,40,.18)',
+  drawer: '0 8px 24px rgba(16,24,40,.16)'
+} as const;
+
 const shadows: NonNullable<ThemeOptions['shadows']> = [
-  'none',
-  '0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.10)',
-  '0 12px 32px rgba(16,24,40,.18)',
-  '0 16px 48px rgba(16,24,40,.24)',
-  '0 20px 56px rgba(16,24,40,.28)',
-  '0 24px 64px rgba(16,24,40,.32)',
-  '0 32px 80px rgba(16,24,40,.36)',
-  '0 40px 96px rgba(16,24,40,.40)',
-  '0 48px 112px rgba(16,24,40,.44)',
-  '0 56px 128px rgba(16,24,40,.48)',
-  '0 64px 144px rgba(16,24,40,.52)',
-  '0 72px 160px rgba(16,24,40,.56)',
-  '0 80px 176px rgba(16,24,40,.60)',
-  '0 88px 192px rgba(16,24,40,.64)',
-  '0 96px 208px rgba(16,24,40,.68)',
-  '0 104px 224px rgba(16,24,40,.72)',
-  '0 112px 240px rgba(16,24,40,.76)',
-  '0 120px 256px rgba(16,24,40,.80)',
-  '0 128px 272px rgba(16,24,40,.84)',
-  '0 136px 288px rgba(16,24,40,.88)',
-  '0 144px 304px rgba(16,24,40,.92)',
-  '0 152px 320px rgba(16,24,40,.96)',
-  '0 160px 336px rgba(16,24,40,1)',
-  '0 168px 352px rgba(16,24,40,1)',
-  '0 176px 368px rgba(16,24,40,1)'
+  semanticShadows.none,
+  semanticShadows.menu,
+  semanticShadows.dialog,
+  semanticShadows.drawer,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog,
+  semanticShadows.dialog
 ];
+
+const coarseMobileTarget = '@media (pointer: coarse) and (max-width: 599px)';
+const focusVisibleRing = {
+  '&.Mui-focusVisible, &:focus-visible': {
+    outline: `2px solid ${designTokens.color.focusLight}`,
+    outlineOffset: 2
+  }
+};
 
 export function createAppTheme(appKind: AppKind = 'tenant') {
   const controlHeight = appKind === 'ops' ? 34 : 36;
@@ -150,6 +168,14 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
           }
         }
       },
+      MuiButtonBase: {
+        styleOverrides: {
+          root: {
+            ...focusVisibleRing,
+            [coarseMobileTarget]: { minWidth: 44, minHeight: 44 }
+          }
+        }
+      },
       MuiAppBar: {
         defaultProps: { elevation: 0, color: 'inherit' },
         styleOverrides: { root: { backgroundColor: designTokens.color.surface, color: designTokens.color.textPrimary, borderBottom: `1px solid ${designTokens.color.borderSubtle}`, boxShadow: 'none' } }
@@ -160,14 +186,14 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
-          root: { minHeight: controlHeight, padding: '6px 14px', borderRadius: designTokens.radius.sm, fontSize: '.8125rem', fontWeight: 600, boxShadow: 'none', transition: `background-color ${designTokens.motion.fast} ${designTokens.motion.easing}, border-color ${designTokens.motion.fast} ${designTokens.motion.easing}` },
+          root: { ...focusVisibleRing, minHeight: controlHeight, padding: '6px 14px', borderRadius: designTokens.radius.sm, fontSize: '.8125rem', fontWeight: 600, boxShadow: 'none', transition: `background-color ${designTokens.motion.fast} ${designTokens.motion.easing}, border-color ${designTokens.motion.fast} ${designTokens.motion.easing}`, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } },
           contained: { boxShadow: 'none', '&:hover': { boxShadow: 'none' } },
-          outlined: { borderColor: designTokens.color.borderDefault, backgroundColor: designTokens.color.surface, '&:hover': { borderColor: designTokens.color.borderStrong, backgroundColor: designTokens.color.surfaceHover } },
+          outlined: { borderColor: designTokens.color.borderControl, backgroundColor: designTokens.color.surface, '&:hover': { borderColor: designTokens.color.borderControlHover, backgroundColor: designTokens.color.surfaceHover } },
           text: { '&:hover': { backgroundColor: designTokens.color.surfaceHover } }
         }
       },
       MuiIconButton: {
-        styleOverrides: { root: { borderRadius: designTokens.radius.sm, width: 36, height: 36, '&:hover': { backgroundColor: designTokens.color.surfaceHover } } }
+        styleOverrides: { root: { ...focusVisibleRing, borderRadius: designTokens.radius.sm, width: 36, height: 36, '&:hover': { backgroundColor: designTokens.color.surfaceHover }, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } } }
       },
       MuiCard: {
         defaultProps: { variant: 'outlined' },
@@ -176,12 +202,21 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
       MuiPaper: {
         styleOverrides: { root: { backgroundImage: 'none' }, outlined: { borderColor: designTokens.color.borderDefault } }
       },
+      MuiMenu: {
+        styleOverrides: { paper: { boxShadow: semanticShadows.menu } }
+      },
+      MuiPopover: {
+        styleOverrides: { paper: { boxShadow: semanticShadows.menu } }
+      },
       MuiOutlinedInput: {
         styleOverrides: {
-          root: { minHeight: controlHeight, borderRadius: designTokens.radius.sm, backgroundColor: designTokens.color.surface, fontSize: '.875rem', '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: designTokens.color.borderStrong }, '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: designTokens.color.primary, borderWidth: 2 }, '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: designTokens.color.error } },
-          notchedOutline: { borderColor: designTokens.color.borderDefault },
-          input: { padding: '7px 12px', '&::placeholder': { color: designTokens.color.textDisabled, opacity: 1 } }
+          root: { minHeight: controlHeight, borderRadius: designTokens.radius.sm, backgroundColor: designTokens.color.surface, fontSize: '.875rem', '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: designTokens.color.borderControlHover }, '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: designTokens.color.primary, borderWidth: 2 }, '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: designTokens.color.error }, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } },
+          notchedOutline: { borderColor: designTokens.color.borderControl },
+          input: { padding: '7px 12px', '&::placeholder': { color: designTokens.color.textTertiary, opacity: 1 } }
         }
+      },
+      MuiInputBase: {
+        styleOverrides: { root: { [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } } }
       },
       MuiInputLabel: {
         styleOverrides: { root: { fontSize: '.8125rem', fontWeight: 500, color: designTokens.color.textSecondary, '&.Mui-focused': { color: designTokens.color.primary } } }
@@ -191,7 +226,7 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
       },
       MuiSelect: {
         defaultProps: { size: 'small' },
-        styleOverrides: { root: { borderRadius: designTokens.radius.sm } }
+        styleOverrides: { root: { borderRadius: designTokens.radius.sm, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } } }
       },
       MuiTableCell: {
         styleOverrides: {
@@ -205,25 +240,28 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
         styleOverrides: { root: { '&:last-of-type td': { borderBottom: 0 }, '&.MuiTableRow-hover:hover': { backgroundColor: designTokens.color.surfaceHover } }, head: { '&:hover': { backgroundColor: designTokens.color.canvas } } }
       },
       MuiChip: {
-        styleOverrides: { root: { borderRadius: designTokens.radius.xs, fontSize: '.75rem', lineHeight: 1, fontWeight: 600, height: 24 }, outlined: { borderColor: designTokens.color.borderDefault }, filled: { boxShadow: 'none' } }
+        styleOverrides: { root: { borderRadius: designTokens.radius.xs, fontSize: '.75rem', lineHeight: 1, fontWeight: 600, height: 24 }, outlined: { borderColor: designTokens.color.borderControl }, filled: { boxShadow: 'none' } }
       },
       MuiAlert: {
         styleOverrides: { root: { borderRadius: designTokens.radius.md, fontSize: '.8125rem', lineHeight: 1.5, border: '1px solid' }, standardError: { backgroundColor: designTokens.color.errorSoft, borderColor: '#FECDCA', color: designTokens.color.error }, standardWarning: { backgroundColor: designTokens.color.warningSoft, borderColor: '#E7C46A', color: designTokens.color.warning }, standardSuccess: { backgroundColor: designTokens.color.successSoft, borderColor: '#B7E1C8', color: designTokens.color.success }, standardInfo: { backgroundColor: designTokens.color.infoSoft, borderColor: '#B2DDFF', color: designTokens.color.info } }
       },
       MuiDialog: {
-        styleOverrides: { paper: { borderRadius: designTokens.radius.lg, border: `1px solid ${designTokens.color.borderDefault}`, boxShadow: shadows[2], backgroundImage: 'none' } }
+        styleOverrides: { paper: { borderRadius: designTokens.radius.lg, border: `1px solid ${designTokens.color.borderDefault}`, boxShadow: semanticShadows.dialog, backgroundImage: 'none' } }
+      },
+      MuiDialogTitle: {
+        styleOverrides: { root: { fontSize: '20px', lineHeight: '28px', fontWeight: 600, textTransform: 'none' } }
       },
       MuiDrawer: {
-        styleOverrides: { paper: { borderRight: `1px solid ${designTokens.color.borderSubtle}`, backgroundImage: 'none' } }
+        styleOverrides: { paper: { borderRight: `1px solid ${designTokens.color.borderSubtle}`, boxShadow: semanticShadows.drawer, backgroundImage: 'none' } }
       },
       MuiListItemButton: {
-        styleOverrides: { root: { minHeight: 36, borderRadius: designTokens.radius.sm, paddingTop: 6, paddingBottom: 6, '&.Mui-selected': { backgroundColor: designTokens.color.primarySoft }, '&.Mui-selected:hover': { backgroundColor: designTokens.color.primarySoft } } }
+        styleOverrides: { root: { ...focusVisibleRing, minHeight: 36, borderRadius: designTokens.radius.sm, paddingTop: 6, paddingBottom: 6, '&.Mui-selected': { backgroundColor: designTokens.color.primarySoft }, '&.Mui-selected:hover': { backgroundColor: designTokens.color.primarySoft }, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } } }
       },
       MuiListItemText: {
         styleOverrides: { root: { margin: 0 }, primary: { fontSize: '.8125rem', lineHeight: 1.25, fontWeight: 500 } }
       },
       MuiDivider: { styleOverrides: { root: { borderColor: designTokens.color.borderSubtle } } },
-      MuiLink: { styleOverrides: { root: { color: designTokens.color.primary, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } } } },
+      MuiLink: { styleOverrides: { root: { color: designTokens.color.primary, textDecoration: 'underline', '&:hover': { textDecoration: 'underline' } } } },
       MuiTooltip: { defaultProps: { arrow: true, enterDelay: 250 }, styleOverrides: { tooltip: { backgroundColor: designTokens.color.navBackground, fontSize: '.75rem', borderRadius: designTokens.radius.xs, padding: '6px 8px' }, arrow: { color: designTokens.color.navBackground } } },
       MuiSkeleton: { defaultProps: { animation: 'pulse' }, styleOverrides: { root: { backgroundColor: '#E9EDF3', borderRadius: designTokens.radius.xs } } }
     },

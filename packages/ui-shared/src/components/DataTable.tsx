@@ -3,6 +3,7 @@ import { Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, Ta
 import { EmptyState } from './EmptyState';
 import { ErrorState } from './ErrorState';
 import { designTokens } from '../theme/theme';
+import { visuallyHidden } from '../utils/visuallyHidden';
 
 export interface DataColumn<T> {
   id: string;
@@ -26,6 +27,7 @@ export interface DataTableProps<T> {
   footer?: ReactNode;
   density?: DataTableDensity;
   loading?: boolean;
+  loadingLabel?: string;
   error?: string;
   onRetry?: () => void;
   stickyHeader?: boolean;
@@ -44,11 +46,12 @@ export function DataTable<T>({
   footer,
   density = 'standard',
   loading = false,
+  loadingLabel = 'Loading data',
   error,
   onRetry,
   stickyHeader = true,
   minWidth = 720,
-  ariaLabel
+  ariaLabel = 'Data table'
 }: DataTableProps<T>) {
   const size = density === 'compact' ? 'small' : 'medium';
   const rowHeight = density === 'compact' ? 36 : density === 'comfortable' ? 52 : 44;
@@ -56,20 +59,23 @@ export function DataTable<T>({
     <Paper variant="outlined" sx={{ borderRadius: designTokens.radius.md, overflow: 'hidden' }}>
       {toolbar ? <Stack sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap', direction: 'row', gap: 1 }}>{toolbar}</Stack> : null}
       {error ? <Stack sx={{ p: 2 }}><ErrorState message={error} onRetry={onRetry} compact /></Stack> : loading ? (
-        <TableContainer>
-          <Table size={size} aria-label={ariaLabel} aria-busy="true">
-            <TableHead>
-              <TableRow>{columns.map(column => <TableCell key={column.id} style={{ width: column.width }} align={column.align}>{column.header}</TableCell>)}</TableRow>
-            </TableHead>
-            <TableBody>
-              {Array.from({ length: 5 }, (_, rowIndex) => (
-                <TableRow key={rowIndex} style={{ height: rowHeight }}>
-                  {columns.map(column => <TableCell key={column.id}><Skeleton variant="text" width={`${55 + ((rowIndex + column.id.length) % 4) * 10}%`} /></TableCell>)}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <>
+          <span role="status" aria-live="polite" aria-atomic="true" style={visuallyHidden}>{loadingLabel}</span>
+          <TableContainer>
+            <Table size={size} aria-label={ariaLabel} aria-busy="true">
+              <TableHead>
+                <TableRow>{columns.map(column => <TableCell key={column.id} style={{ width: column.width }} align={column.align}>{column.header}</TableCell>)}</TableRow>
+              </TableHead>
+              <TableBody>
+                {Array.from({ length: 5 }, (_, rowIndex) => (
+                  <TableRow key={rowIndex} style={{ height: rowHeight }}>
+                    {columns.map(column => <TableCell key={column.id}><Skeleton variant="text" width={`${55 + ((rowIndex + column.id.length) % 4) * 10}%`} /></TableCell>)}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </>
       ) : rows.length === 0 ? (
         <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} compact />
       ) : (

@@ -24,7 +24,7 @@ const railColor: Record<CardTone, string> = {
   error: designTokens.color.error
 };
 
-export function Card({ title, description, action, footer, tone = 'default', padding = 'normal', headingLevel = 'h3', sx, children }: CardProps) {
+export function Card({ title, description, action, footer, tone = 'default', padding = 'normal', headingLevel = 'h2', sx, children }: CardProps) {
   return (
     <MuiCard sx={[{ borderLeft: tone === 'default' ? undefined : `3px solid ${railColor[tone]}` }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
       {title || description || action ? (

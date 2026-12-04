@@ -22,7 +22,7 @@ export function MetricCard({ label, value, hint, icon, tone = 'default', action 
     >
       <Stack spacing={1}>
         <Text variant="caption" color="text.secondary">{label}</Text>
-        <Text variant="metric">{value}</Text>
+        <Text variant="metric" component="div">{value}</Text>
         {hint ? <Text variant="secondary">{hint}</Text> : null}
       </Stack>
     </Card>

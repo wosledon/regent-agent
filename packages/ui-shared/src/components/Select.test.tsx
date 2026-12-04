@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Select } from './Select';
 
@@ -22,6 +22,25 @@ describe('Select', () => {
 
     expect(screen.getByText('认证方式', { selector: 'label' })).toHaveAttribute('id', label.id);
     expect(screen.getByRole('combobox', { name: '认证方式' })).toHaveAccessibleName('认证方式');
+  });
+
+  it('supports server-side search without filtering options by their labels', () => {
+    const onSearchChange = vi.fn();
+    render(<Select
+      label="Tenant"
+      value=""
+      options={[{ value: 'tenant-150', label: 'Alpha' }]}
+      onChange={() => undefined}
+      onSearchChange={onSearchChange}
+      noOptionsText="No matching tenants"
+      searchable
+    />);
+    const input = screen.getByRole('combobox', { name: 'Tenant' });
+    fireEvent.mouseDown(input);
+    fireEvent.change(input, { target: { value: '150' } });
+
+    expect(onSearchChange).toHaveBeenCalledWith('150');
+    expect(screen.getByRole('option', { name: 'Alpha' })).toBeInTheDocument();
   });
 
   it('generates unique label IDs for separate selects with the same visible label', () => {

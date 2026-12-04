@@ -5,6 +5,6 @@ export interface SemanticLinkProps extends LinkProps {
   href: string;
 }
 
-export function SemanticLink({ href, children, ...props }: SemanticLinkProps) {
-  return <MuiLink href={href} underline="hover" {...props}>{children}</MuiLink>;
+export function SemanticLink({ href, children, underline = 'always', ...props }: SemanticLinkProps) {
+  return <MuiLink href={href} underline={underline} {...props}>{children}</MuiLink>;
 }

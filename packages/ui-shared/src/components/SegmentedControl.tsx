@@ -15,13 +15,29 @@ export interface SegmentedControlProps<T extends string> {
 
 export function SegmentedControl<T extends string>({ value, options, onChange, ariaLabel }: SegmentedControlProps<T>) {
   return (
-    <Box role="group" aria-label={ariaLabel} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+    <Box
+      role="group"
+      aria-label={ariaLabel}
+      sx={{
+        display: 'flex',
+        flexWrap: 'nowrap',
+        gap: 0.5,
+        maxWidth: '100%',
+        overflowX: 'auto',
+        px: 0.5,
+        mx: -0.5,
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' }
+      }}
+    >
       {options.map(option => (
         <Button
           key={option.value}
+          size="small"
           tone={value === option.value ? 'primary' : 'neutral'}
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
+          sx={{ minWidth: 0, px: 1.25, flexShrink: 0, whiteSpace: 'nowrap' }}
         >
           {option.label}
         </Button>

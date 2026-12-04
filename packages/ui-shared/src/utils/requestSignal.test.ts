@@ -100,19 +100,34 @@ describe('createRequestScopedApi', () => {
     const payload = { signal: businessCaller.signal, value: 'business-argument' };
     const scoped = createRequestScopedApi({
       query: () => getActiveRequestSignal(),
+      queryWithContext: (context?: { signal: AbortSignal; queryKey: string[] }) => ({
+        contextReceived: context !== undefined,
+        active: getActiveRequestSignal()
+      }),
       mutation: (id: string) => ({ id, signal: getActiveRequestSignal() }),
       ordinary: (value: { signal: AbortSignal; value: string }) => value,
+      write: (id = 'default', options?: { signal: AbortSignal; idempotencyKey: string; ifMatch: string }) => ({
+        id,
+        options,
+        signal: getActiveRequestSignal()
+      }),
       fail: () => { throw new Error('failed'); }
     });
 
     expect(scoped.query(queryCaller.signal)).toBe(queryCaller.signal);
     expect(scoped.query({ signal: queryCaller.signal, queryKey: ['query'], meta: undefined })).toBe(queryCaller.signal);
+    expect(scoped.queryWithContext({ signal: queryCaller.signal, queryKey: ['query-with-context'] })).toEqual({
+      contextReceived: false,
+      active: queryCaller.signal
+    });
     expect(scoped.mutation('mutation', {
       signal: mutationCaller.signal,
       mutationKey: ['mutation'],
       meta: undefined
     })).toEqual({ id: 'mutation', signal: mutationCaller.signal });
     expect(scoped.ordinary(payload)).toBe(payload);
+    const writeOptions = { signal: businessCaller.signal, idempotencyKey: 'intent', ifMatch: '"7"' };
+    expect(scoped.write('profile', writeOptions)).toEqual({ id: 'profile', options: writeOptions, signal: undefined });
     expect(getActiveRequestSignal()).toBeUndefined();
 
     expect(() => scoped.fail(queryCaller.signal)).toThrow('failed');
