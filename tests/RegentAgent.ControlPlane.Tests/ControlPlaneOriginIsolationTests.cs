@@ -142,8 +142,10 @@ public sealed class ControlPlaneOriginIsolationTests
         var defaults = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(root, "src", "RegentAgent.ControlPlane", "appsettings.json")));
         var development = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(root, "src", "RegentAgent.ControlPlane", "appsettings.Development.json")));
         Assert.Empty(defaults!["Frontend"]!["Origins"]!.AsArray());
-        Assert.Equal("http://localhost:5173", development!["Frontend"]!["Origins"]![0]!.GetValue<string>());
-        Assert.Single(development["Frontend"]!["Origins"]!.AsArray());
+        var developmentOrigins = development!["Frontend"]!["Origins"]!.AsArray();
+        Assert.Equal(2, developmentOrigins.Count);
+        Assert.Equal("http://localhost:5173", developmentOrigins[0]!.GetValue<string>());
+        Assert.Equal("http://127.0.0.1:5173", developmentOrigins[1]!.GetValue<string>());
 
         foreach (var file in new[] { "compose.yaml", "compose.production.yaml" })
         {
