@@ -25,7 +25,9 @@ export interface GridProps extends PropsWithChildren {
 export function Grid({ columns = 2, spacing = 2, children }: GridProps) {
   return (
     <MuiGrid container spacing={spacing}>
-      {Children.map(children, child => <MuiGrid size={{ xs: 12, md: 12 / columns }}>{child}</MuiGrid>)}
+      {Children.map(children, child => (
+        <MuiGrid size={{ xs: columns > 2 ? 6 : 12, md: 12 / columns }}>{child}</MuiGrid>
+      ))}
     </MuiGrid>
   );
 }
