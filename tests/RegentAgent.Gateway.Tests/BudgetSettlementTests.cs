@@ -33,7 +33,8 @@ public sealed class BudgetSettlementTests
         {
             var budget = new LocalBudgetService(1_000, "CNY", Path.Combine(root, "budget.json"));
             var reservation = (await budget.TryReserveAsync(Request("2026-11", 100), CancellationToken.None))!;
-            var usage = new BudgetUsageRecord(reservation.Id, "usage-1", 40, DateTimeOffset.UtcNow, "provider-1", 1, true);
+            var usage = new BudgetUsageRecord(reservation.Id, "usage-1", 40,
+                new DateTimeOffset(2026, 11, 15, 12, 0, 0, TimeSpan.Zero), "provider-1", 1, true);
             await budget.RecordUsageAsync(usage, CancellationToken.None);
             await budget.RecordUsageAsync(usage, CancellationToken.None);
             var settled = await budget.CompleteAsync(reservation.Id, CancellationToken.None);
@@ -99,7 +100,7 @@ public sealed class BudgetSettlementTests
             var budget = new LocalBudgetService(10_000, "CNY", Path.Combine(root, "budget.json"));
             var reservation = (await budget.TryReserveAsync(Request("2026-11", 500), CancellationToken.None))!;
             await budget.RecordUsageAsync(new BudgetUsageRecord(reservation.Id, "usage-1", 100,
-                DateTimeOffset.UtcNow, "provider-1", 1, true), CancellationToken.None);
+                new DateTimeOffset(2026, 11, 15, 12, 0, 0, TimeSpan.Zero), "provider-1", 1, true), CancellationToken.None);
             await budget.CompleteAsync(reservation.Id, CancellationToken.None);
             var result = await budget.ReconcileAsync("tenant", new BudgetReconciliationRequest("2026-11", "openai",
                 "CNY", 150, "invoice-1", "Provider billed cached tokens separately", 0, 0), CancellationToken.None);
