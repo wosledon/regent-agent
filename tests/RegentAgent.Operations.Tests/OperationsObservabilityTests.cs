@@ -284,12 +284,26 @@ public sealed partial class OperationsApiTests
     public Task Public_status_never_persists_or_publishes_malformed_percent_authorities(string text) =>
         AssertIncidentPersistenceAndPublicRedactionAsync(text, PublicIncidentText.MissingImpactMessage, [text]);
 
+    private static async Task ClearIncidentsAsync(JsonDocumentStore<PlatformIncident> store)
+    {
+        var ids = (await store.GetAllAsync(CancellationToken.None)).Select(item => item.Id.ToString()).ToArray();
+        if (ids.Length > 0) await store.DeleteAllAsync(ids, CancellationToken.None);
+    }
+
     private static async Task AssertIncidentPersistenceAndPublicRedactionAsync(string text, string expected,
         string[] secrets)
     {
         using var factory = CreateFactory("Development", true);
-        using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add("Cookie", CreateCookie(factory, "SRE"));
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Add("Cookie", CreateCookie(factory, "SRE"));
+        using var publicClient = factory.CreateClient();
+        await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient, text, expected, secrets);
+    }
+
+    private static async Task AssertIncidentPersistenceAndPublicRedactionAsync(OperationsWebApplicationFactory factory,
+        HttpClient admin, HttpClient publicClient, string text, string expected, string[] secrets)
+    {
+        await ClearIncidentsAsync(factory.Services.GetRequiredService<JsonDocumentStore<PlatformIncident>>());
         var body = JsonSerializer.Serialize(new
         {
             title = "Public impact",
@@ -300,7 +314,7 @@ public sealed partial class OperationsApiTests
             owner = "incident-owner"
         });
 
-        using var created = await SendWriteAsync(client, "POST", "/ops/incidents", body);
+        using var created = await SendWriteAsync(admin, "POST", "/ops/incidents", body);
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
         using var createdDocument = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
         var incidentId = createdDocument.RootElement.GetProperty("id").GetGuid();
@@ -311,9 +325,8 @@ public sealed partial class OperationsApiTests
         foreach (var secret in secrets)
             Assert.DoesNotContain(secret, stored.PublicImpact, StringComparison.OrdinalIgnoreCase);
 
-        using var anonymous = factory.CreateClient();
-        Assert.False(anonymous.DefaultRequestHeaders.Contains("Cookie"));
-        using var publicResponse = await anonymous.GetAsync("/public-status");
+        Assert.False(publicClient.DefaultRequestHeaders.Contains("Cookie"));
+        using var publicResponse = await publicClient.GetAsync("/public-status");
         Assert.Equal(HttpStatusCode.OK, publicResponse.StatusCode);
         using var publicDocument = JsonDocument.Parse(await publicResponse.Content.ReadAsStringAsync());
         var publicIncident = Assert.Single(publicDocument.RootElement.GetProperty("incidents").EnumerateArray());
@@ -876,26 +889,36 @@ public sealed partial class OperationsApiTests
         Assert.NotNull(await incidents.GetAsync(incident.Id.ToString(), CancellationToken.None));
     }
 
-    [Theory]
-    [MemberData(nameof(PublicIncidentTextTests.WhitespaceVariedPemMarkerCases), MemberType = typeof(PublicIncidentTextTests))]
-    public async Task Public_status_never_persists_or_publishes_whitespace_varied_pem_markers(string text)
+    [Fact]
+    public async Task Public_status_never_persists_or_publishes_whitespace_varied_pem_markers()
     {
-        var encoded = PercentEncodeEveryByte(text);
-        foreach (var candidate in new[] { text, encoded, PercentEncodeEveryByte(encoded) })
-            await AssertIncidentPersistenceAndPublicRedactionAsync(candidate, PublicIncidentText.MissingImpactMessage,
-                ["QZ73QX"]);
+        using var factory = CreateFactory("Development", true);
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Add("Cookie", CreateCookie(factory, "SRE"));
+        using var publicClient = factory.CreateClient();
+        foreach (var row in PublicIncidentTextTests.WhitespaceVariedPemMarkerCases)
+        {
+            var text = row;
+            var encoded = PercentEncodeEveryByte(text);
+            foreach (var candidate in new[] { text, encoded, PercentEncodeEveryByte(encoded) })
+                await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient, candidate,
+                    PublicIncidentText.MissingImpactMessage, ["QZ73QX"]);
+        }
     }
 
-    [Theory]
-    [MemberData(nameof(PublicIncidentTextTests.WhitespaceVariedPemMarkerCases), MemberType = typeof(PublicIncidentTextTests))]
-    public async Task Public_status_redacts_whitespace_varied_pem_markers_from_title_and_impact(string text)
+    [Fact]
+    public async Task Public_status_redacts_whitespace_varied_pem_markers_from_title_and_impact()
     {
         using var factory = CreateFactory("Development", true);
         using var client = factory.CreateClient();
         Assert.False(client.DefaultRequestHeaders.Contains("Cookie"));
-        var incidentId = Guid.NewGuid();
-        await factory.Services.GetRequiredService<JsonDocumentStore<PlatformIncident>>().PutAsync(
-            incidentId.ToString(), new PlatformIncident
+        var incidents = factory.Services.GetRequiredService<JsonDocumentStore<PlatformIncident>>();
+        foreach (var row in PublicIncidentTextTests.WhitespaceVariedPemMarkerCases)
+        {
+            var text = row;
+            await ClearIncidentsAsync(incidents);
+            var incidentId = Guid.NewGuid();
+            await incidents.PutAsync(incidentId.ToString(), new PlatformIncident
             {
                 Id = incidentId,
                 Title = text,
@@ -906,54 +929,85 @@ public sealed partial class OperationsApiTests
                 StartedAt = DateTimeOffset.UtcNow
             }, CancellationToken.None);
 
-        using var response = await client.GetAsync("/public-status");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var publicJson = await response.Content.ReadAsStringAsync();
-        Assert.DoesNotContain("QZ73QX", publicJson, StringComparison.Ordinal);
-        using var document = JsonDocument.Parse(publicJson);
-        var incident = Assert.Single(document.RootElement.GetProperty("incidents").EnumerateArray());
-        Assert.Equal(PublicIncidentText.MissingImpactMessage, incident.GetProperty("title").GetString());
-        Assert.Equal(PublicIncidentText.MissingImpactMessage, incident.GetProperty("message").GetString());
+            using var response = await client.GetAsync("/public-status");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var publicJson = await response.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("QZ73QX", publicJson, StringComparison.Ordinal);
+            using var document = JsonDocument.Parse(publicJson);
+            var incident = Assert.Single(document.RootElement.GetProperty("incidents").EnumerateArray());
+            Assert.Equal(PublicIncidentText.MissingImpactMessage, incident.GetProperty("title").GetString());
+            Assert.Equal(PublicIncidentText.MissingImpactMessage, incident.GetProperty("message").GetString());
+        }
     }
 
-    [Theory]
-    [MemberData(nameof(PublicIncidentTextTests.IdnaDotSeparatorBareAuthorityCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.OneDotLeaderAndSmallFullStopCases), MemberType = typeof(PublicIncidentTextTests))]
-    public async Task Public_status_never_persists_or_publishes_idna_dot_separator_authorities(string text,
-        string expected)
+    [Fact]
+    public async Task Public_status_never_persists_or_publishes_idna_dot_separator_authorities()
     {
-        await AssertIncidentPersistenceAndPublicRedactionAsync(text, expected, [text]);
+        var cases = new List<object[]>();
+        cases.AddRange(PublicIncidentTextTests.IdnaDotSeparatorBareAuthorityCases);
+        cases.AddRange(PublicIncidentTextTests.OneDotLeaderAndSmallFullStopCases);
 
-        var encoded = PercentEncodeEveryByte(text);
-        await AssertIncidentPersistenceAndPublicRedactionAsync(encoded, PublicIncidentText.MissingImpactMessage, [text]);
-        await AssertIncidentPersistenceAndPublicRedactionAsync(PercentEncodeEveryByte(encoded),
-            PublicIncidentText.MissingImpactMessage, [text]);
+        using var factory = CreateFactory("Development", true);
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Add("Cookie", CreateCookie(factory, "SRE"));
+        using var publicClient = factory.CreateClient();
+        foreach (var row in cases)
+        {
+            var text = (string)row[0];
+            var expected = (string)row[1];
+            await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient, text, expected, [text]);
+
+            var encoded = PercentEncodeEveryByte(text);
+            await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient, encoded,
+                PublicIncidentText.MissingImpactMessage, [text]);
+            await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient,
+                PercentEncodeEveryByte(encoded), PublicIncidentText.MissingImpactMessage, [text]);
+        }
     }
 
-    [Theory]
-    [MemberData(nameof(PublicIncidentTextTests.CompleteBareAuthorityCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.NumericFinalLabelBareAuthorityCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.TrailingRootDotStructuredAuthorityCases), MemberType = typeof(PublicIncidentTextTests))]
-    public async Task Public_status_never_persists_or_publishes_complete_bare_authorities(string text, string expected)
+    [Fact]
+    public async Task Public_status_never_persists_or_publishes_complete_bare_authorities()
     {
-        await AssertIncidentPersistenceAndPublicRedactionAsync(text, expected, [text]);
+        var cases = new List<object[]>();
+        cases.AddRange(PublicIncidentTextTests.CompleteBareAuthorityCases);
+        cases.AddRange(PublicIncidentTextTests.NumericFinalLabelBareAuthorityCases);
+        cases.AddRange(PublicIncidentTextTests.TrailingRootDotStructuredAuthorityCases);
 
-        var encoded = PercentEncodeEveryByte(text);
-        await AssertIncidentPersistenceAndPublicRedactionAsync(encoded, PublicIncidentText.MissingImpactMessage, [text]);
-        await AssertIncidentPersistenceAndPublicRedactionAsync(PercentEncodeEveryByte(encoded),
-            PublicIncidentText.MissingImpactMessage, [text]);
+        using var factory = CreateFactory("Development", true);
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Add("Cookie", CreateCookie(factory, "SRE"));
+        using var publicClient = factory.CreateClient();
+        foreach (var row in cases)
+        {
+            var text = (string)row[0];
+            var expected = (string)row[1];
+            await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient, text, expected, [text]);
+
+            var encoded = PercentEncodeEveryByte(text);
+            await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient, encoded,
+                PublicIncidentText.MissingImpactMessage, [text]);
+            await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient,
+                PercentEncodeEveryByte(encoded), PublicIncidentText.MissingImpactMessage, [text]);
+        }
     }
 
-    [Theory]
-    [MemberData(nameof(PublicIncidentTextTests.NumericFinalLabelProseCases), MemberType = typeof(PublicIncidentTextTests))]
-    public async Task Public_status_preserves_numeric_final_label_prose(string text)
+    [Fact]
+    public async Task Public_status_preserves_numeric_final_label_prose()
     {
-        await AssertIncidentPersistenceAndPublicRedactionAsync(text, text, []);
+        using var factory = CreateFactory("Development", true);
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Add("Cookie", CreateCookie(factory, "SRE"));
+        using var publicClient = factory.CreateClient();
+        foreach (var row in PublicIncidentTextTests.NumericFinalLabelProseCases)
+        {
+            var text = row;
+            await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient, text, text, []);
 
-        var encoded = PercentEncodeEveryByte(text);
-        await AssertIncidentPersistenceAndPublicRedactionAsync(encoded, encoded, []);
-        await AssertIncidentPersistenceAndPublicRedactionAsync(PercentEncodeEveryByte(encoded),
-            PercentEncodeEveryByte(encoded), []);
+            var encoded = PercentEncodeEveryByte(text);
+            await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient, encoded, encoded, []);
+            await AssertIncidentPersistenceAndPublicRedactionAsync(factory, admin, publicClient,
+                PercentEncodeEveryByte(encoded), PercentEncodeEveryByte(encoded), []);
+        }
     }
 
     public static TheoryData<string, string[]> PublicCredentialCases { get; } = new()
@@ -1083,21 +1137,27 @@ public sealed partial class OperationsApiTests
         { "See https%3A%2F%2Fexample.test%2Fprivate for details.", ["example.test"] }
     };
 
-    [Theory]
-    [MemberData(nameof(PublicIncidentTextTests.CompleteBareAuthorityCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.IdnaDotSeparatorBareAuthorityCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.OneDotLeaderAndSmallFullStopCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.NumericFinalLabelBareAuthorityCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.TrailingRootDotStructuredAuthorityCases), MemberType = typeof(PublicIncidentTextTests))]
-    public async Task Public_status_redacts_complete_bare_authorities_from_title_and_impact(string text,
-        string expected)
+    [Fact]
+    public async Task Public_status_redacts_complete_bare_authorities_from_title_and_impact()
     {
+        var cases = new List<object[]>();
+        cases.AddRange(PublicIncidentTextTests.CompleteBareAuthorityCases);
+        cases.AddRange(PublicIncidentTextTests.IdnaDotSeparatorBareAuthorityCases);
+        cases.AddRange(PublicIncidentTextTests.OneDotLeaderAndSmallFullStopCases);
+        cases.AddRange(PublicIncidentTextTests.NumericFinalLabelBareAuthorityCases);
+        cases.AddRange(PublicIncidentTextTests.TrailingRootDotStructuredAuthorityCases);
+
         using var factory = CreateFactory("Development", true);
         using var client = factory.CreateClient();
         Assert.False(client.DefaultRequestHeaders.Contains("Cookie"));
-        var incidentId = Guid.NewGuid();
-        await factory.Services.GetRequiredService<JsonDocumentStore<PlatformIncident>>().PutAsync(
-            incidentId.ToString(), new PlatformIncident
+        var incidents = factory.Services.GetRequiredService<JsonDocumentStore<PlatformIncident>>();
+        foreach (var row in cases)
+        {
+            var text = (string)row[0];
+            var expected = (string)row[1];
+            await ClearIncidentsAsync(incidents);
+            var incidentId = Guid.NewGuid();
+            await incidents.PutAsync(incidentId.ToString(), new PlatformIncident
             {
                 Id = incidentId,
                 Title = text,
@@ -1108,41 +1168,48 @@ public sealed partial class OperationsApiTests
                 StartedAt = DateTimeOffset.UtcNow
             }, CancellationToken.None);
 
-        using var response = await client.GetAsync("/public-status");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var incident = Assert.Single(document.RootElement.GetProperty("incidents").EnumerateArray());
-        Assert.Equal(expected, incident.GetProperty("title").GetString());
-        Assert.Equal(expected, incident.GetProperty("message").GetString());
+            using var response = await client.GetAsync("/public-status");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var incident = Assert.Single(document.RootElement.GetProperty("incidents").EnumerateArray());
+            Assert.Equal(expected, incident.GetProperty("title").GetString());
+            Assert.Equal(expected, incident.GetProperty("message").GetString());
+        }
     }
 
-    [Theory]
-    [MemberData(nameof(PublicCredentialCases))]
-    [MemberData(nameof(PublicIncidentTextTests.FailClosedCredentialCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.CommentAndLeadingEscapeAssignmentCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.ResidualCommentAssignmentCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.FailClosedCommentAssignmentCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.AfterCommentSeparatorAssignmentCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.UnquotedMultiwordSensitiveAssignmentCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.QuotedFirstMultiwordCredentialCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.SpacedSensitiveKeyCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.CommentInternalSeparatorAssignmentCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.MalformedQuotedControlKeyCommentSeparatorCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.BearerStructuredCredentialCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.PublicUrlRedactionCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.PublicEncodedUrlCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.PublicAmbiguousUriCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.PublicEndpointUrlBoundaryCases), MemberType = typeof(PublicIncidentTextTests))]
-    [MemberData(nameof(PublicIncidentTextTests.CentralizedSensitiveKeyCases), MemberType = typeof(PublicIncidentTextTests))]
-    public async Task Public_status_redacts_sensitive_patterns_from_title_and_impact(
-        string text, string[] secrets)
+    [Fact]
+    public async Task Public_status_redacts_sensitive_patterns_from_title_and_impact()
     {
+        var cases = new List<object[]>();
+        cases.AddRange(PublicCredentialCases);
+        cases.AddRange(PublicIncidentTextTests.FailClosedCredentialCases);
+        cases.AddRange(PublicIncidentTextTests.CommentAndLeadingEscapeAssignmentCases);
+        cases.AddRange(PublicIncidentTextTests.ResidualCommentAssignmentCases);
+        cases.AddRange(PublicIncidentTextTests.FailClosedCommentAssignmentCases);
+        cases.AddRange(PublicIncidentTextTests.AfterCommentSeparatorAssignmentCases);
+        cases.AddRange(PublicIncidentTextTests.UnquotedMultiwordSensitiveAssignmentCases);
+        cases.AddRange(PublicIncidentTextTests.QuotedFirstMultiwordCredentialCases);
+        cases.AddRange(PublicIncidentTextTests.SpacedSensitiveKeyCases);
+        cases.AddRange(PublicIncidentTextTests.CommentInternalSeparatorAssignmentCases);
+        cases.AddRange(PublicIncidentTextTests.MalformedQuotedControlKeyCommentSeparatorCases);
+        cases.AddRange(PublicIncidentTextTests.BearerStructuredCredentialCases);
+        cases.AddRange(PublicIncidentTextTests.PublicUrlRedactionCases);
+        cases.AddRange(PublicIncidentTextTests.PublicEncodedUrlCases);
+        cases.AddRange(PublicIncidentTextTests.PublicAmbiguousUriCases);
+        cases.AddRange(PublicIncidentTextTests.PublicEndpointUrlBoundaryCases);
+        cases.AddRange(PublicIncidentTextTests.CentralizedSensitiveKeyCases);
+
         using var factory = CreateFactory("Development", true);
         using var client = factory.CreateClient();
         Assert.False(client.DefaultRequestHeaders.Contains("Cookie"));
-        var incidentId = Guid.NewGuid();
-        await factory.Services.GetRequiredService<JsonDocumentStore<PlatformIncident>>().PutAsync(
-            incidentId.ToString(), new PlatformIncident
+        var incidents = factory.Services.GetRequiredService<JsonDocumentStore<PlatformIncident>>();
+        foreach (var row in cases)
+        {
+            var text = (string)row[0];
+            var secrets = (string[])row[1];
+            await ClearIncidentsAsync(incidents);
+            var incidentId = Guid.NewGuid();
+            await incidents.PutAsync(incidentId.ToString(), new PlatformIncident
             {
                 Id = incidentId,
                 Title = $"Title: {text}",
@@ -1153,15 +1220,15 @@ public sealed partial class OperationsApiTests
                 StartedAt = DateTimeOffset.UtcNow
             }, CancellationToken.None);
 
-        using var response = await client.GetAsync("/public-status");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var publicJson = await response.Content.ReadAsStringAsync();
-        using var document = JsonDocument.Parse(publicJson);
-        var incident = Assert.Single(document.RootElement.GetProperty("incidents").EnumerateArray());
-        foreach (var secret in secrets)
-        {
-            Assert.DoesNotContain(secret, incident.GetProperty("title").GetString(), StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain(secret, incident.GetProperty("message").GetString(), StringComparison.OrdinalIgnoreCase);
+            using var response = await client.GetAsync("/public-status");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var incident = Assert.Single(document.RootElement.GetProperty("incidents").EnumerateArray());
+            foreach (var secret in secrets)
+            {
+                Assert.DoesNotContain(secret, incident.GetProperty("title").GetString(), StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(secret, incident.GetProperty("message").GetString(), StringComparison.OrdinalIgnoreCase);
+            }
         }
     }
 

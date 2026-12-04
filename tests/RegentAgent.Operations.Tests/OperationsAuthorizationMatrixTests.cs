@@ -337,8 +337,10 @@ public sealed partial class OperationsApiTests
         var development = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(root, "src", "RegentAgent.Operations", "appsettings.Development.json")));
         Assert.Empty(appsettings!["Operations"]!["AllowedOrigins"]!.AsArray());
         Assert.Equal(string.Empty, appsettings["Operations"]!["PublicOrigin"]!.GetValue<string>());
-        Assert.Equal("http://localhost:4173", development!["Operations"]!["AllowedOrigins"]![0]!.GetValue<string>());
-        Assert.Single(development["Operations"]!["AllowedOrigins"]!.AsArray());
+        var developmentOrigins = development!["Operations"]!["AllowedOrigins"]!.AsArray();
+        Assert.Equal(2, developmentOrigins.Count);
+        Assert.Equal("http://localhost:4173", developmentOrigins[0]!.GetValue<string>());
+        Assert.Equal("http://127.0.0.1:4173", developmentOrigins[1]!.GetValue<string>());
         var compose = await File.ReadAllTextAsync(Path.Combine(root, "compose.yaml"));
         Assert.Contains("Operations__AllowedOrigins__0: \"http://localhost:4173\"", compose, StringComparison.Ordinal);
         Assert.DoesNotContain("Operations__AllowedOrigins__1:", compose, StringComparison.Ordinal);
