@@ -56,6 +56,7 @@ describe('LoginPage', () => {
     expect(screen.getByRole('main')).toContainElement(screen.getByPlaceholderText('owner@example.test'));
     expect(screen.getByPlaceholderText('owner@example.test')).toHaveAttribute('required');
     expect(screen.getByPlaceholderText('owner@example.test')).toHaveAttribute('autocomplete', 'email');
+    expect(screen.getByPlaceholderText('owner@example.test')).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
 
@@ -93,6 +94,7 @@ describe('LoginPage', () => {
     renderPage('/login?returnTo=%2Fprojects%2F42%3Ftab%3Ddelivery%23evidence');
     await user.click(screen.getByRole('combobox', { name: 'Authentication mode' }));
     await user.click(screen.getByRole('option', { name: 'Password' }));
+    await user.type(screen.getByPlaceholderText('owner@example.test'), 'owner@example.test');
     await user.type(screen.getByPlaceholderText('At least 10 characters'), 'strong-password-123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -105,6 +107,7 @@ describe('LoginPage', () => {
     renderPage('/login?returnTo=%2F%3Ftab%3Doverview%23summary');
     await user.click(screen.getByRole('combobox', { name: 'Authentication mode' }));
     await user.click(screen.getByRole('option', { name: 'Password' }));
+    await user.type(screen.getByPlaceholderText('owner@example.test'), 'owner@example.test');
     await user.type(screen.getByPlaceholderText('At least 10 characters'), 'strong-password-123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -134,11 +137,13 @@ describe('LoginPage', () => {
     expect(screen.getByRole('textbox', { name: '邮箱' })).toHaveAttribute('autocomplete', 'email');
 
     await user.click(screen.getByRole('button', { name: 'English' }));
+    await user.type(screen.getByPlaceholderText('owner@example.test'), 'new@example.test');
     await user.type(screen.getByPlaceholderText('At least 10 characters'), 'strong-password-123');
     await user.type(screen.getByPlaceholderText('Display name'), 'New Owner');
     await user.type(screen.getByPlaceholderText('Company name'), 'New Co');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
+    expect(authMocks.register).toHaveBeenCalledWith('new@example.test', 'strong-password-123', 'New Owner', 'New Co');
     expect(await screen.findByRole('heading', { name: 'Save recovery codes' })).toBeInTheDocument();
     expect(screen.getByText('code-one')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/login?returnTo=%2Fprojects%2F42');
@@ -171,6 +176,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     vi.stubEnv('PROD', true);
     renderPage();
+    await user.type(screen.getByPlaceholderText('owner@example.test'), 'owner@example.test');
     await user.type(screen.getByPlaceholderText('At least 10 characters'), 'strong-password-123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -184,6 +190,7 @@ describe('LoginPage', () => {
     vi.stubEnv('PROD', true);
     renderPage();
     await user.click(screen.getByRole('button', { name: '简体中文' }));
+    await user.type(screen.getByPlaceholderText('owner@example.test'), 'owner@example.test');
     await user.type(screen.getByPlaceholderText('至少 10 个字符'), 'strong-password-123');
     await user.click(screen.getByRole('button', { name: '登录' }));
 
@@ -204,6 +211,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole('button', { name: '简体中文' }));
+    await user.type(screen.getByPlaceholderText('owner@example.test'), 'owner@example.test');
     await user.type(screen.getByPlaceholderText('至少 10 个字符'), 'strong-password-123');
     await user.click(screen.getByRole('button', { name: '登录' }));
     expect(screen.getByText('正在登录…')).toHaveAttribute('role', 'status');

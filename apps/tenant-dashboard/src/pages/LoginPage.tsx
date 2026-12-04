@@ -41,7 +41,7 @@ export function LoginPage() {
   const locale = resolveLocale(i18n.resolvedLanguage ?? i18n.language);
   const production = import.meta.env.PROD;
   const [mode, setMode] = useState<AuthMode>(() => defaultAuthMode(production));
-  const [email, setEmail] = useState(() => t('auth.emailPlaceholder'));
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [companyName, setCompanyName] = useState('');
@@ -83,7 +83,7 @@ export function LoginPage() {
     setLoading(true);
     setErrorKey(null);
     try {
-      if (mode === 'dev') await login(email);
+      if (mode === 'dev') await login(email.trim() || t('auth.emailPlaceholder'));
       else if (mode === 'password') await passwordLogin(email, password);
       else if (mode === 'emergency') setRotatedCredential(await emergencyLogin(tenantId, credential, purpose));
       else setRecoveryCodes(await register(email, password, displayName, companyName));
