@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
-  const backend = env.OPS_BACKEND_URL || 'http://localhost:5082';
+  const backend = env.OPS_BACKEND_URL || 'http://127.0.0.1:5082';
   return {
   plugins: [react()],
   build: {

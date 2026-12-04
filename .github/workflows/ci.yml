@@ -111,14 +111,14 @@ jobs:
       - run: dotnet build src/RegentAgent.Operations/RegentAgent.Operations.csproj --configuration Release
       - run: |
           ASPNETCORE_ENVIRONMENT=Development \
-          ASPNETCORE_URLS=http://localhost:5080 \
+          ASPNETCORE_URLS=http://127.0.0.1:5080 \
           Storage__UseInMemory=true \
           Identity__AllowDemoLogin=true \
           dotnet run --project src/RegentAgent.ControlPlane/RegentAgent.ControlPlane.csproj --no-build --configuration Release &
           echo $! > /tmp/controlplane.pid
       - run: |
           ASPNETCORE_ENVIRONMENT=Development \
-          ASPNETCORE_URLS=http://localhost:5082 \
+          ASPNETCORE_URLS=http://127.0.0.1:5082 \
           Operations__AllowDemoLogin=true \
           dotnet run --project src/RegentAgent.Operations/RegentAgent.Operations.csproj --no-build --configuration Release &
           echo $! > /tmp/operations.pid
@@ -127,16 +127,25 @@ jobs:
       - run: corepack pnpm --filter @regent/ops-console dev &
       - run: |
           for i in $(seq 1 60); do
-            if curl -fsS http://localhost:5080/health/ready >/dev/null && \
-               curl -fsS http://localhost:5082/health/ready >/dev/null && \
-               curl -fsS http://localhost:5173 >/dev/null && \
-               curl -fsS http://localhost:4173 >/dev/null; then
+            if curl -fsS http://127.0.0.1:5080/health/ready >/dev/null && \
+               curl -fsS http://127.0.0.1:5082/health/ready >/dev/null && \
+               curl -fsS http://127.0.0.1:5173 >/dev/null && \
+               curl -fsS http://127.0.0.1:4173 >/dev/null; then
               exit 0
             fi
             sleep 2
           done
           exit 1
+      - name: Verify E2E development login through the Vite proxy
+        run: |
+          curl -fsS -X POST http://127.0.0.1:5173/auth/dev-login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"owner@example.test"}'
       - run: corepack pnpm test:e2e
+        env:
+          TENANT_BACKEND_URL: http://127.0.0.1:5080
+          TENANT_TELEMETRY_URL: http://127.0.0.1:5082
+          OPS_BACKEND_URL: http://127.0.0.1:5082
       - if: always()
         run: kill $(cat /tmp/controlplane.pid) $(cat /tmp/operations.pid) || true
 

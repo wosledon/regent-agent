@@ -6,10 +6,10 @@ const environment = (globalThis as typeof globalThis & {
 }).process?.env ?? {};
 
 export const externalStack = Boolean(environment.TENANT_URL && environment.OPS_URL);
-export const tenantUrl = environment.TENANT_URL ?? 'http://localhost:5273';
-export const opsUrl = environment.OPS_URL ?? 'http://localhost:4273';
+export const tenantUrl = environment.TENANT_URL ?? 'http://127.0.0.1:5273';
+export const opsUrl = environment.OPS_URL ?? 'http://127.0.0.1:4273';
 export const externalPreviewUrl = environment.TENANT_PREVIEW_URL;
-export const tenantPreviewUrl = externalPreviewUrl ?? 'http://localhost:5274';
+export const tenantPreviewUrl = externalPreviewUrl ?? 'http://127.0.0.1:5274';
 
 export function requireDevelopmentAuth() {
   test.skip(externalStack, 'Requires Development-only demo authentication or Agent token issuance.');
