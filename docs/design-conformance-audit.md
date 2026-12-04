@@ -49,7 +49,7 @@
 | 12 通信与路由 | `CommunicationRouter`、管理链/专业链、项目覆盖 | 符合（本地） | 无 |
 | 13 Agent 聊天协作 | Agent Token、群成员、回复/@、证据、委派/交接/求助/打断状态机、安全点租约、只读过程面板 | 符合（本地） | 无 |
 | 14 模型评测回归 | 版本化评测、密封/污染检测、回归计划 | 符合（本地） | 真实模型回归未执行 |
-| 15 数据 Schema 与事务 | SQLite/JSON/对象存储、Outbox、SchemaVersion 9、Npgsql 基线、27 表/243 个业务用户列/29 个基线 `p`/`f`/`u`/`c` 约束（27 PK + 2 FK，基线 UNIQUE/CHECK 为 0；合成 UNIQUE/CHECK 测试分母为 31；唯一索引只计入 `indexes`；PG18 `contype='n'` 排除）/56 索引中文注释、24 表强制 RLS、MemoryEmbeddings HNSW、Positions.Path ltree/GiST、精确列与策略启动校验、迁移 checksum 中断恢复和最小权限运行角色 | 符合（本地；真实 PG 由 CI 门控） | CI 一次性 PostgreSQL 17/18 服务容器集成测试通过；生产/live 迁移及生产规模并发/混沌未验证 |
+| 15 数据 Schema 与事务 | SQLite/JSON/对象存储、Outbox、SchemaVersion 9、Npgsql 基线、27 表/243 个业务用户列/29 个基线 `p`/`f`/`u`/`c` 约束（27 PK + 2 FK，基线 UNIQUE/CHECK 为 0；合成 UNIQUE/CHECK 测试分母为 31；唯一索引只计入 `indexes`；PG18 `contype='n'` 排除）/56 索引中文注释、24 表强制 RLS、MemoryEmbeddings HNSW、Positions.Path ltree/GiST、精确列与策略启动校验、迁移 checksum 中断恢复和最小权限运行角色 | 符合（本地；真实 PG 已本地执行） | CI 一次性 PostgreSQL 17/18 服务容器集成测试通过；本地另以一次性 PostgreSQL 18 + pgvector 执行 149 项迁移/RLS/LTree/权限集成测试全部通过；生产/live 迁移及生产规模并发/混沌未验证 |
 | 16 部署升级迁移 | Compose pgvector Profile、全环境 Postgres 启动校验、空数据库 003–009 bootstrap、单会话 advisory-lock runner、checksum 漂移失败关闭与中断恢复、006 `p`/`f`/`u`/`c` 注释覆盖/幂等/结构不变、007/008/009 行业务行保留、005 无效层级回滚与最小权限授权、PostgreSQL 17/18 一次性服务容器 CI 矩阵 | 部分（生产） | 本地 6 个生产镜像构建、镜像密钥扫描与镜像冒烟通过；Contract、不可变 Tag、混版本回滚与生产发布未演练 |
 | 17 可观测性与测试 | 四服务 OTel、严格脱敏、两个前端浏览器遥测、SLO/错误预算、L1～L3 告警确认/抑制/恢复、行动中心投影和 ES 状态展示 | 符合（本地真实 ES） | 生产 TLS/ILM、告警渠道与 24 小时 soak 未执行 |
 | 18 注入防御 | taint、TaskGrant、注入扫描、执行层鉴权 | 符合（本地） | 无 |
