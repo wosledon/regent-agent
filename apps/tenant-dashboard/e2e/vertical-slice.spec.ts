@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { signInAsDemoOwner } from './support/auth';
 import { opsUrl, requireDevelopmentAuth } from './support/externalStack';
 
 async function gotoAuthenticated(page: Page, path: string) {
@@ -16,10 +17,7 @@ test.beforeEach(async ({ page }) => {
 
 test('login, dashboard, project and employee timeline', async ({ page }) => {
   requireDevelopmentAuth();
-  await page.goto('/login');
-  await page.getByPlaceholder('owner@example.test').fill('owner@example.test');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Regent Autonomous Company' })).toBeVisible();
+  await signInAsDemoOwner(page);
   await page.screenshot({ path: '/tmp/regent-dashboard.png', fullPage: true });
 
   await page.goto('/projects');
@@ -34,9 +32,7 @@ test('login, dashboard, project and employee timeline', async ({ page }) => {
 
 test('workflows, messages, evaluations and compliance are available', async ({ page }) => {
   requireDevelopmentAuth();
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Regent Autonomous Company' })).toBeVisible();
+  await signInAsDemoOwner(page);
 
   await page.goto('/workflows');
   await expect(page.getByText('Product Delivery v1')).toBeVisible();
@@ -95,8 +91,7 @@ test('operations console supports tenant and grant views', async ({ page }) => {
 
 test('organization, delivery, security, lifecycle and runtime pages work end to end', async ({ page }) => {
   requireDevelopmentAuth();
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signInAsDemoOwner(page);
 
   await page.goto('/organization/manage');
   await expect(page.getByRole('heading', { name: 'Organization' })).toBeVisible();
@@ -140,9 +135,7 @@ test('organization, delivery, security, lifecycle and runtime pages work end to 
 
 test('recruitment, performance actions and agent governance are available', async ({ page }) => {
   requireDevelopmentAuth();
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Regent Autonomous Company' })).toBeVisible();
+  await signInAsDemoOwner(page);
   await page.goto('/recruitment');
   await expect(page.getByRole('heading', { name: 'Recruitment governance' })).toBeVisible();
   await gotoAuthenticated(page, '/performance/actions');
@@ -171,9 +164,7 @@ test('password registration issues recovery codes and session controls', async (
 
 test('memory hybrid recall detects poisoning and publishes an independent correction', async ({ page }) => {
   requireDevelopmentAuth();
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Regent Autonomous Company' })).toBeVisible();
+  await signInAsDemoOwner(page);
   await page.goto('/knowledge');
   await expect(page.getByRole('heading', { name: 'Knowledge & Memory' })).toBeVisible();
   await expect(page.getByText('Provider contract tests must cover native streaming errors.')).toBeVisible();
@@ -206,8 +197,7 @@ test('memory hybrid recall detects poisoning and publishes an independent correc
 
 test('approval requester cannot decide their own approval', async ({ page }) => {
   requireDevelopmentAuth();
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signInAsDemoOwner(page);
   const created = await page.request.post('/v1/approvals', {
     headers: { 'Idempotency-Key': crypto.randomUUID() },
     data: {

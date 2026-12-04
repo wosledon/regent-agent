@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signInAsDemoOwner } from './support/auth';
 import { requireDevelopmentAuth } from './support/externalStack';
 
 requireDevelopmentAuth();
@@ -8,8 +9,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('owner manages local billing and validates a tenant export package', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signInAsDemoOwner(page);
   await page.goto('/billing');
   await expect(page.getByRole('heading', { name: 'Plan & Billing' })).toBeVisible();
   await expect(page.getByText('Plan quotas')).toBeVisible();

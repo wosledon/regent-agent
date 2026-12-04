@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signInAsDemoOwner } from './support/auth';
 import { requireDevelopmentAuth } from './support/externalStack';
 
 requireDevelopmentAuth();
@@ -8,9 +9,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('collaboration workspace switches views and traces employee work', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Regent Autonomous Company' })).toBeVisible();
+  await signInAsDemoOwner(page);
 
   await page.goto('/organization/collaboration');
   await expect(page.getByRole('heading', { name: 'Organization collaboration' })).toBeVisible();
@@ -36,8 +35,7 @@ test('collaboration workspace switches views and traces employee work', async ({
 });
 
 test('employee Agent creates groups and the control plane observes the trace', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signInAsDemoOwner(page);
   const employees = await (await page.request.get('/v1/employees')).json();
   const engineering = employees.find((employee: { displayName: string }) => employee.displayName === 'Engineering Lead');
   const quality = employees.find((employee: { displayName: string }) => employee.displayName === 'Quality Reviewer');
@@ -89,8 +87,7 @@ test('employee Agent creates groups and the control plane observes the trace', a
 });
 
 test('employee Agent invokes governed tools with task-scoped identity', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signInAsDemoOwner(page);
   const employees = await (await page.request.get('/v1/employees')).json();
   const engineering = employees.find((employee: { displayName: string }) => employee.displayName === 'Engineering Lead');
   const timeline = await (await page.request.get(`/v1/employees/${engineering.id}/timeline`)).json();
@@ -134,8 +131,7 @@ test('employee Agent invokes governed tools with task-scoped identity', async ({
 });
 
 test('additional domain tools preserve Agent and human boundaries', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signInAsDemoOwner(page);
   const employees = await (await page.request.get('/v1/employees')).json();
   const engineering = employees.find((employee: { displayName: string }) => employee.displayName === 'Engineering Lead');
   const timeline = await (await page.request.get(`/v1/employees/${engineering.id}/timeline`)).json();
@@ -184,8 +180,7 @@ test('additional domain tools preserve Agent and human boundaries', async ({ pag
 });
 
 test('employee Agents delegate work and the control plane traces the decision', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signInAsDemoOwner(page);
   const employees = await (await page.request.get('/v1/employees')).json();
   const quality = employees.find((employee: { displayName: string }) => employee.displayName === 'Quality Reviewer');
   const engineering = employees.find((employee: { displayName: string }) => employee.displayName === 'Engineering Lead');
@@ -259,8 +254,7 @@ test('employee Agents delegate work and the control plane traces the decision', 
 
 test('collaboration office remains usable on a mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signInAsDemoOwner(page);
   await page.goto('/organization/collaboration');
   await expect(page.getByRole('heading', { name: 'Office floor' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Engineering Lead/ }).first()).toBeVisible();
