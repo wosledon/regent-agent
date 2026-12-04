@@ -112,7 +112,14 @@ test('organization, delivery, security, lifecycle and runtime pages work end to 
   await page.screenshot({ path: '/tmp/regent-governance.png', fullPage: true });
   await page.getByPlaceholder('research.search').fill('e2e.research');
   await page.getByPlaceholder('research.execute').fill('research.execute');
+  await page.getByRole('textbox', { name: 'SBOM JSON' }).fill('{"components":[]}');
+  await page.getByRole('textbox', { name: 'Artifact digest' }).fill('sha256:e2e');
+  await page.getByRole('textbox', { name: 'Artifact signature' }).fill('sig:e2e');
+  const toolRegistered = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/v1/governance/tools' && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Register immutable tool' }).click();
+  const toolResponse = await toolRegistered;
+  expect(toolResponse.ok(), await toolResponse.text()).toBeTruthy();
   await expect(page.getByRole('cell', { name: 'e2e.research@1.0.0' }).first()).toBeVisible();
 
   await page.goto('/governance/lifecycle');
