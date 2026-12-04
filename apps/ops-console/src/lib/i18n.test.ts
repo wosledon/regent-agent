@@ -68,8 +68,10 @@ describe('Ops Console i18n', () => {
     expect(resourceKeysFor('zh-CN')).toEqual(resourceKeysFor('en-US'));
     expect(resourceKeysFor('en-US')).toEqual(expect.arrayContaining([
       'auth.errors.network', 'shellLogin.links.observability', 'common.errors.permissionDenied',
+      'appError.title', 'appError.description', 'appError.retry', 'appError.reload', 'statusPage.returnToConsole',
       'overviewPage.title', 'tenantsPage.title', 'supportPage.title', 'backupsPage.title',
-      'auditPage.title', 'statusPage.title', 'observabilityPage.title'
+      'auditPage.title', 'statusPage.title', 'observabilityPage.title',
+      'tenantsPage.updating', 'tenantsPage.resultSummary', 'supportPage.updating', 'supportPage.noTenantOptions'
     ]));
     expect(i18n.t('auth.action')).toBe('Enter local demo Operator');
     expect(i18n.t('shellLogin.logout')).toBe('Logout');

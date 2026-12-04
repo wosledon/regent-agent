@@ -4,21 +4,27 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
+import i18n from '../lib/i18n';
+import { operationsCapabilities } from '../lib/operatorSession';
 
 const apiMocks = vi.hoisted(() => ({ me: vi.fn(), login: vi.fn(), logout: vi.fn() }));
 vi.mock('../lib/api', () => ({
   OPS_UNAUTHORIZED_EVENT: 'regent:ops:unauthorized',
-  OPS_PERMISSION_DENIED_EVENT: 'regent:ops:permission-denied',
   api: apiMocks
 }));
 
 const summary = {
+  operator_id: 'operator-42',
   email: 'operator@example.test',
   display_name: 'Demo Operator',
   role: 'SRE',
   auth_method: 'Development',
   session_kind: 'Operator',
-  capabilities: []
+  roles: ['SRE'],
+  can_write: true,
+  can_read_audit: true,
+  capabilities: [...operationsCapabilities],
+  emergency: null
 };
 
 function Probe() {
@@ -39,16 +45,18 @@ function renderProvider(initialEntry = '/', client = new QueryClient()) {
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[initialEntry]}><AuthProvider><Probe /></AuthProvider></MemoryRouter></QueryClientProvider>);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await i18n.changeLanguage('en-US');
   Object.values(apiMocks).forEach(mock => mock.mockReset());
   apiMocks.me.mockRejectedValue({ status: 401 });
   sessionStorage.clear();
   window.history.replaceState({}, '', '/');
 });
 
-afterEach(() => {
+afterEach(async () => {
   sessionStorage.clear();
   window.history.replaceState({}, '', '/');
+  await i18n.changeLanguage('en-US');
 });
 
 describe('Operations AuthProvider cookie lifecycle', () => {
@@ -72,6 +80,25 @@ describe('Operations AuthProvider cookie lifecycle', () => {
     renderProvider();
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
     expect(screen.getByTestId('user')).toHaveTextContent('none');
+  });
+
+  it.each([
+    ['missing operator_id', { operator_id: undefined }],
+    ['malformed roles', { roles: 'SRE' }],
+    ['missing can_write', { can_write: undefined }],
+    ['malformed capabilities', { capabilities: [null] }],
+    ['lowercase role', { role: 'sre', roles: ['sre'] }],
+    ['mixed-case role', { role: 'Sre', roles: ['Sre'] }],
+    ['lowercase operations admin', { role: 'operationsadmin', roles: ['operationsadmin'] }],
+    ['inconsistent role', { role: 'Ops Viewer' }]
+  ])('maps a malformed 200 session with %s to localized permission-denied', async (_label, patch) => {
+    await i18n.changeLanguage('zh-CN');
+    apiMocks.me.mockResolvedValue({ ...summary, ...patch });
+    renderProvider('/backups');
+
+    expect(await screen.findByText('permission-denied')).toBeInTheDocument();
+    expect(screen.getByTestId('user')).toHaveTextContent('none');
+    expect(screen.getByTestId('error')).toHaveTextContent('权限不足，无法执行此操作。');
   });
 
   it('retains permission-denied and retryable bootstrap error states', async () => {

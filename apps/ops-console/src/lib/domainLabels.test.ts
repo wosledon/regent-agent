@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from './i18n';
 import { domainLabelKey, domainLabelKeys, useDomainLabels } from './domainLabels';
+import { alertHistoryEntries } from '../test/observabilityFixtures';
 
 beforeEach(async () => {
   await i18n.changeLanguage('en-US');
@@ -10,7 +11,7 @@ beforeEach(async () => {
 const domainPrefix = 'common.domain.';
 const requiredDomainKeys = [
   'common.domain.active', 'common.domain.suspended', 'common.domain.pending', 'common.domain.approved',
-  'common.domain.revoked', 'common.domain.completed', 'common.domain.blocked', 'common.domain.running',
+  'common.domain.revoked', 'common.domain.expired', 'common.domain.completed', 'common.domain.blocked', 'common.domain.running',
   'common.domain.pendingApproval', 'common.domain.verified', 'common.domain.failed', 'common.domain.operational',
   'common.domain.degraded', 'common.domain.down', 'common.domain.unknown', 'common.domain.majorOutage',
   'common.domain.open', 'common.domain.resolved', 'common.domain.sev1', 'common.domain.sev2',
@@ -19,9 +20,15 @@ const requiredDomainKeys = [
   'common.domain.silenced', 'common.domain.off', 'common.domain.local', 'common.domain.otlp',
   'common.domain.elastic', 'common.domain.green', 'common.domain.yellow', 'common.domain.red',
   'common.domain.reachable', 'common.domain.unreachable', 'common.domain.unavailable', 'common.domain.full',
-  'common.domain.tenant', 'common.domain.readOnly', 'common.domain.diagnostics', 'common.domain.covered',
+  'common.domain.tenant', 'common.domain.deployment', 'common.domain.approvalAttempted',
+  'common.domain.readOnly', 'common.domain.diagnostics', 'common.domain.covered',
   'common.domain.uncovered', 'common.domain.measured', 'common.domain.notConfigured',
-  'common.domain.unverified', 'common.domain.missed', 'common.domain.passed', 'common.domain.stale'
+  'common.domain.unverified', 'common.domain.missed', 'common.domain.passed', 'common.domain.stale',
+  'common.domain.postgres', 'common.domain.postgresPitr', 'common.domain.rustfs', 'common.domain.keyvault',
+  'common.domain.offsite', 'common.domain.restoreDrills',
+  'common.domain.silenceCreated', 'common.domain.silenceRevoked', 'common.domain.unsilenced',
+  'common.domain.updated', 'common.domain.systemAutoResolved', 'common.domain.systemAlertCreated',
+  'common.domain.systemAlertFiring', 'common.domain.systemAlertSilenced', 'common.domain.systemAlertUpdated'
 ];
 
 function variantsFor(key: string): string[] {
@@ -49,6 +56,25 @@ describe('Ops domain labels', () => {
     expect(domainLabelKeys).toEqual(expect.arrayContaining(requiredDomainKeys));
   });
 
+  it.each(['Full', 'Tenant', 'Deployment'])('localizes backup scope %s', value => {
+    expect(domainLabelKey(value)).toBe(`common.domain.${value.toLowerCase()}`);
+  });
+
+  it.each(['PendingApproval', 'ApprovalAttempted', 'Verified'])('localizes restore state %s', value => {
+    expect(domainLabelKey(value)).toBe(`common.domain.${value[0].toLowerCase()}${value.slice(1)}`);
+  });
+
+  it.each([
+    ['postgres', 'common.domain.postgres'],
+    ['postgres_pitr', 'common.domain.postgresPitr'],
+    ['rustfs', 'common.domain.rustfs'],
+    ['keyvault', 'common.domain.keyvault'],
+    ['offsite', 'common.domain.offsite'],
+    ['restore_drills', 'common.domain.restoreDrills']
+  ])('localizes backup component identifier %s', (value, key) => {
+    expect(domainLabelKey(value)).toBe(key);
+  });
+
   it.each(normalizationCases)('normalizes %s for display only', (value, key) => {
     expect(domainLabelKey(value)).toBe(key);
   });
@@ -71,6 +97,20 @@ describe('Ops domain labels', () => {
     for (const key of domainLabelKeys) {
       expect(i18n.exists(key), key).toBe(true);
       expect(i18n.t(key).trim(), key).not.toBe('');
+    }
+  });
+
+  it('localizes every backend alert history action, status and sub-action from fixtures', async () => {
+    const values = [...new Set(alertHistoryEntries().flatMap(entry => [entry.action, entry.status, entry.sub_action]).filter((value): value is string => Boolean(value)))];
+    for (const value of values) expect(domainLabelKey(value), value).not.toBeNull();
+    for (const language of ['en-US', 'zh-CN']) {
+      await i18n.changeLanguage(language);
+      for (const value of values) {
+        const key = domainLabelKey(value);
+        expect(key, value).not.toBeNull();
+        const label = i18n.t(key!);
+        expect(label, `${language}: ${value}`).not.toBe(language === 'zh-CN' ? '未知' : 'Unknown');
+      }
     }
   });
 });

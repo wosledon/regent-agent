@@ -6,13 +6,14 @@ import { Button, Icon, LocaleSwitch, Text, WorkspaceShell, resolveLocale, trackB
 import { useAuth } from './useAuth';
 import { buildOperationsNavigation } from './navigation';
 
+
 export function AppShell() {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => { trackBrowserPageView(location.pathname); }, [location.pathname]);
-  const navigation = buildOperationsNavigation({ translate: key => t(key) });
+  const navigation = buildOperationsNavigation({ translate: key => t(key), user });
 
   return (
     <WorkspaceShell
@@ -26,7 +27,7 @@ export function AppShell() {
       skipNavigationLabel={t('shellLogin.skipNavigation')}
       context={<Text variant="caption" color="text.secondary">{user?.display_name}</Text>}
       headerActions={<LocaleSwitch value={resolveLocale(i18n.resolvedLanguage ?? i18n.language)} onChange={language => void i18n.changeLanguage(language)} label={t('auth.localeLabel')} />}
-      user={{ name: user?.display_name ?? '', secondary: user?.role }}
+      user={{ name: user?.display_name ?? '', secondary: user?.roles.join(', ') }}
       userActions={<Button tone="neutral" startIcon={<Icon name="logout" />} aria-label={t('shellLogin.logout')} onClick={() => void logout()} sx={{ minWidth: { xs: 36, sm: 96 }, px: { xs: 1, sm: 1.75 } }}><Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{t('shellLogin.logout')}</Box></Button>}
     >
       <Outlet />

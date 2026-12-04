@@ -32,4 +32,14 @@ describe('LocalizedStates', () => {
     renderState(<LocalizedErrorState message="Permission denied. You do not have access to this operation." permissionDenied />);
     expect(screen.getByRole('alert')).toHaveClass('MuiAlert-standardWarning');
   });
+
+  it('renders localized selectable request correlation text', async () => {
+    const { rerender } = renderState(<LocalizedErrorState message="Request failed" requestId="request-42" />);
+    expect(screen.getByText('Request ID: request-42').tagName).toBe('CODE');
+    expect(screen.getByText('Request ID: request-42')).toHaveStyle({ userSelect: 'text' });
+
+    await i18n.changeLanguage('zh-CN');
+    rerender(<AppThemeProvider><LocalizedErrorState message="请求失败" requestId="request-42" /></AppThemeProvider>);
+    expect(screen.getByText('请求 ID：request-42')).toBeInTheDocument();
+  });
 });

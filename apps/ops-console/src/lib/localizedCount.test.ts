@@ -17,7 +17,9 @@ const countCases: readonly CountCase[] = [
   { key: 'backupsPage.componentCount', en: ['1 component', '2 components'], zh: ['1 个组件', '2 个组件'] },
   { key: 'statusPage.componentCount', en: ['1 component', '2 components'], zh: ['1 个组件', '2 个组件'] },
   { key: 'statusPage.incidentCount', en: ['1 published incident', '2 published incidents'], zh: ['1 个已发布事件', '2 个已发布事件'] },
-  { key: 'observabilityPage.alertCount', en: ['1 active alert', '2 active alerts'], zh: ['1 个活跃告警', '2 个活跃告警'] }
+  { key: 'observabilityPage.alertCount', en: ['1 active alert', '2 active alerts'], zh: ['1 个活跃告警', '2 个活跃告警'] },
+  { key: 'observabilityPage.loadedAlertCount', en: ['1 active alert on loaded pages', '2 active alerts on loaded pages'], zh: ['1 个活跃告警（已加载页）', '2 个活跃告警（已加载页）'] },
+  { key: 'observabilityPage.sloCount', en: ['1 SLO definition', '2 SLO definitions'], zh: ['1 个 SLO 定义', '2 个 SLO 定义'] }
 ];
 
 function pluralResourceKeys(value: unknown, prefix = ''): string[] {

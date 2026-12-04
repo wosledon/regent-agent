@@ -1,211 +1,147 @@
-import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Card, FreshnessBadge, Grid, Icon, PageHeader, Stack, StatusChip, Text, type CardTone, type IconName } from '@regent/ui-shared';
-import { LocalizedErrorState, LocalizedLoadingState } from '../components/LocalizedStates';
-import { OperationsLink } from '../components/OperationsLink';
+import { Grid, PageHeader, Stack, Text } from '@regent/ui-shared';
+import { DeploymentProfileCard } from '../components/overview/DeploymentProfileCard';
+import { OverviewCard } from '../components/overview/OverviewCard';
 import { api } from '../lib/api';
 import { useDomainLabels } from '../lib/domainLabels';
-import { localizedOpsErrorMessage } from '../lib/errorMessages';
 import { useOpsFormatter } from '../lib/formatting';
 import { localizedCount } from '../lib/localizedCount';
+import {
+  backupCoverageTruth, backupEvidenceScopeResource, hasCompleteOverviewCounts, offsiteStatusResource,
+  overviewCount, overviewPendingApprovalsTone, overviewResponseFreshness,
+  resolveBackupProfileSelection, summarizeOverviewAlerts, summarizeOverviewComponents
+} from '../lib/overviewPresentation';
+import { opsPollingIntervals, opsQueryKeys } from '../lib/queryKeys';
+import { platformStatusTone, statusFreshness } from '../lib/statusPresentation';
 
-interface OverviewCardProps {
-  title: string;
-  icon: IconName;
-  tone?: CardTone;
-  to: string;
-  linkLabel: string;
-  loading: boolean;
-  error: unknown;
-  stale: boolean;
-  onRetry: () => void;
-  value: ReactNode;
-  hint?: ReactNode;
-}
-
-function OverviewCard({ title, icon, tone = 'default', to, linkLabel, loading, error, stale, onRetry, value, hint }: OverviewCardProps) {
-  const { t } = useTranslation();
-  const failed = Boolean(error);
-  return (
-    <Card
-      title={title}
-      padding="small"
-      action={<OperationsLink to={to}>{linkLabel} <Icon name="chevronRight" sx={{ fontSize: 14, verticalAlign: 'middle' }} /></OperationsLink>}
-      sx={{ height: '100%', borderColor: 'divider' }}
-    >
-      <Stack spacing={1.25}>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Icon name={icon} sx={{ color: tone === 'default' ? 'text.secondary' : `${tone}.main` }} />
-          {loading ? <LocalizedLoadingState inline /> : failed && !stale ? (
-            <LocalizedErrorState
-              inline
-              message={localizedOpsErrorMessage(error, t)}
-              onRetry={onRetry}
-            />
-          ) : <Text variant="metric">{value}</Text>}
-        </Stack>
-        {failed && stale ? (
-          <LocalizedErrorState
-            inline
-            stale
-            message={localizedOpsErrorMessage(error, t)}
-            onRetry={onRetry}
-          />
-        ) : null}
-        {!loading && (!failed || stale) && hint ? <Text component="div" variant="secondary">{hint}</Text> : null}
-      </Stack>
-    </Card>
-  );
-}
-
-export function OverviewPage() {
+export function OverviewPage({ operatorId }: { operatorId: string }) {
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const format = useOpsFormatter();
-  const tenants = useQuery({ queryKey: ['ops-tenants'], queryFn: api.tenants });
-  const grants = useQuery({ queryKey: ['ops-grants'], queryFn: api.grants });
-  const status = useQuery({ queryKey: ['platform-status'], queryFn: api.status, refetchInterval: 30_000 });
-  const alerts = useQuery({ queryKey: ['observability-alerts'], queryFn: api.alerts });
-  const backups = useQuery({ queryKey: ['ops-backups'], queryFn: api.backups });
-  const backupProfile = backups.data?.[0];
+  const status = useQuery({ queryKey: opsQueryKeys.operationalStatus(operatorId), queryFn: api.operationalStatus, refetchInterval: opsPollingIntervals.status });
+  const alerts = useQuery({
+    queryKey: opsQueryKeys.alerts(operatorId),
+    queryFn: () => api.alerts({ limit: 100, sort: 'updatedAt', direction: 'desc' }),
+    refetchInterval: opsPollingIntervals.alerts
+  });
+  const grants = useQuery({ queryKey: opsQueryKeys.grants(operatorId), queryFn: () => api.grants({ limit: 100 }), refetchInterval: opsPollingIntervals.grants });
+  const tenants = useQuery({ queryKey: opsQueryKeys.tenants(operatorId), queryFn: () => api.tenants({ limit: 100 }), refetchInterval: opsPollingIntervals.tenants });
+  const backups = useQuery({ queryKey: opsQueryKeys.backups(operatorId), queryFn: api.backups, refetchInterval: opsPollingIntervals.backups });
+  const deploymentIdentityPending = status.isLoading && !status.data;
+  const backupSelection = resolveBackupProfileSelection({
+    profiles: deploymentIdentityPending ? undefined : backups.data,
+    deploymentId: status.data?.deployment_profile?.deployment_id
+  });
+  const backupProfile = backupSelection.kind === 'selected' ? backupSelection.profile : undefined;
   const coverage = useQuery({
-    queryKey: ['backup-coverage', backupProfile?.id ?? 'default'],
-    queryFn: () => api.backupCoverage(backupProfile?.id ?? 'default'),
-    enabled: !!backupProfile
+    queryKey: opsQueryKeys.backupCoverage(operatorId, backupProfile?.id ?? ''),
+    queryFn: () => api.backupCoverage(backupProfile?.id ?? ''),
+    enabled: Boolean(backupProfile),
+    refetchInterval: opsPollingIntervals.backups
   });
 
-  const activeGrants = grants.data?.filter(grant => grant.status === 'Active').length ?? 0;
-  const pendingApprovals = (grants.data ?? []).filter(grant => grant.status === 'Pending')
-    .sort((left, right) => left.expiresAt.localeCompare(right.expiresAt));
-  const activeAlerts = (alerts.data ?? []).filter(alert => alert.status !== 'Resolved');
-  const highestAlert = [...activeAlerts].sort((left, right) => right.level.localeCompare(left.level))[0];
-  const activeTenants = tenants.data?.filter(tenant => tenant.status === 'Active').length ?? 0;
-  const suspendedTenants = (tenants.data?.length ?? 0) - activeTenants;
-  const totalEmployees = tenants.data?.reduce((total, tenant) => total + tenant.employees, 0) ?? 0;
-  const totalRunners = tenants.data?.reduce((total, tenant) => total + tenant.runnerCount, 0) ?? 0;
-  const unhealthyComponents = status.data?.components?.filter(component => component.status !== 'Operational').length ?? 0;
-  const healthStale = Boolean(status.error && status.data);
-  const alertsStale = Boolean(alerts.error && alerts.data);
-  const grantsStale = Boolean(grants.error && grants.data);
-  const tenantsStale = Boolean(tenants.error && tenants.data);
+  const statusData = status.data;
+  const health = statusData ? statusFreshness(statusData) : null;
+  const healthFreshness = overviewResponseFreshness(health?.snapshotAt, status.dataUpdatedAt, Boolean(statusData), status.error);
+  const healthStale = healthFreshness.freshness !== 'fresh';
+  const healthTone = statusData ? platformStatusTone(statusData.overall_status, { stale: healthStale, snapshotAt: health?.snapshotAt }) : 'default';
+  const alertsSummary = summarizeOverviewAlerts(alerts.data);
+  const alertsFreshness = overviewResponseFreshness(alerts.data?.snapshot_at, alerts.dataUpdatedAt, Boolean(alerts.data), alerts.error);
+  const grantsFreshness = overviewResponseFreshness(grants.data?.snapshot_at, grants.dataUpdatedAt, Boolean(grants.data), grants.error);
+  const tenantsFreshness = overviewResponseFreshness(tenants.data?.snapshot_at, tenants.dataUpdatedAt, Boolean(tenants.data), tenants.error);
   const backupError = backups.error ?? coverage.error;
-  const backupStale = Boolean(backupError && (backups.data?.length || coverage.data));
-  const backupLoading = backups.isLoading || Boolean(backupProfile && coverage.isLoading);
-  const backupValue = coverage.data
-    ? domainLabel(coverage.data.status)
-    : backupProfile
-      ? domainLabel(backupProfile.enabled ? 'Active' : 'Off')
-      : domainLabel('NotConfigured');
-  const backupHint = backupProfile ? (
-    <Stack direction="row" spacing={1} wrap alignItems="center">
-      <FreshnessBadge
-        freshness={coverage.data?.lastSuccessfulAt ? 'fresh' : 'unknown'}
-        label={coverage.data?.lastSuccessfulAt ? format.dateTime(coverage.data.lastSuccessfulAt) : t('common.never')}
-      />
-      <Text variant="caption">
-        {t('backupsPage.effectiveRpo', {
-          duration: coverage.data?.effectiveRpoMinutes == null ? domainLabel('Unverified') : format.duration(coverage.data.effectiveRpoMinutes, 'minute')
-        })}
-      </Text>
-    </Stack>
-  ) : t('backupsPage.noProfileTitle');
+  const coverageFreshness = overviewResponseFreshness(coverage.data?.snapshotAt, coverage.dataUpdatedAt, Boolean(coverage.data), backupError);
+  const profilesFreshness = overviewResponseFreshness(null, backups.dataUpdatedAt, Boolean(backups.data), backups.error);
+  const deploymentFreshness = overviewResponseFreshness(statusData?.deployment_profile?.read_at, status.dataUpdatedAt, Boolean(statusData), status.error);
+  const grantSummary = grants.data?.summary;
+  const tenantSummary = tenants.data?.summary;
+  const grantsSummaryComplete = hasCompleteOverviewCounts(grantSummary?.pending, grantSummary?.active, grantSummary?.expired, grantSummary?.revoked, grantSummary?.total);
+  const tenantsSummaryComplete = hasCompleteOverviewCounts(tenantSummary?.active, tenantSummary?.suspended, tenantSummary?.totalEmployees, tenantSummary?.totalRunners);
+  const pendingCount = grantsSummaryComplete ? overviewCount(grantSummary?.pending) : null;
+  const activeGrants = overviewCount(grantSummary?.active);
+  const tenantCount = tenantsSummaryComplete ? overviewCount(tenants.data?.matched_total) : null;
+  const componentHealth = summarizeOverviewComponents(statusData?.components ?? []);
+  const backupLoading = backups.isLoading || deploymentIdentityPending || Boolean(backupProfile && coverage.isLoading);
+  const backupTruth = backupCoverageTruth(coverage.data, { error: backupError });
+  const backupOverallStatus = backupTruth.status;
+  const backupTone = backupTruth.tone;
+  const backupValue = backups.error ? t('common.unknown') : backupSelection.kind === 'not_configured' ? domainLabel('NotConfigured')
+    : backupSelection.kind === 'selection_required' ? t('backupsPage.selectionRequiredTitle')
+      : backupSelection.kind === 'invalid_profile_id' ? t('backupsPage.invalidProfileTitle')
+        : backupSelection.kind === 'deployment_mismatch' ? t('backupsPage.deploymentMismatchTitle')
+          : coverage.data ? domainLabel(backupOverallStatus) : t('common.unknown');
+  const backupHint = backups.error ? t('overviewPage.summaryUnavailable') : backupSelection.kind === 'selection_required' ? t('backupsPage.selectionRequiredDescription')
+    : backupSelection.kind === 'not_configured' ? t('backupsPage.noProfileTitle')
+      : backupSelection.kind === 'invalid_profile_id' ? t('backupsPage.invalidProfileDescription')
+        : backupSelection.kind === 'deployment_mismatch' ? t('backupsPage.deploymentMismatchDescription', {
+          profile: backupSelection.profile.id, profileDeployment: backupSelection.profile.deploymentId, deployment: backupSelection.deploymentId
+        })
+          : coverage.data ? <Stack spacing={0.5}>
+            <Text variant="caption">{t('overviewPage.backupProfileContext', { id: backupSelection.profile.id })}</Text>
+            <Text variant="caption">{t('backupsPage.effectiveRpo', { duration: coverage.data.effectiveRpoMinutes == null ? domainLabel('Unverified') : format.duration(coverage.data.effectiveRpoMinutes, 'minute') })}</Text>
+            <Text variant="caption">{t('backupsPage.effectiveRto', { duration: coverage.data.effectiveRtoMinutes == null ? t('backupsPage.notMeasured') : format.duration(coverage.data.effectiveRtoMinutes, 'minute') })}</Text>
+            <Text variant="caption">{t('backupsPage.offsiteValue', { status: t(offsiteStatusResource(coverage.data.offsiteStatus)) })}</Text>
+            <Text variant="caption">{t('backupsPage.evidenceScopeValue', { scope: t(backupEvidenceScopeResource(coverage.data.evidenceScope)) })}</Text>
+          </Stack> : t('overviewPage.summaryUnavailable');
+  const backupTo = backupProfile ? `/backups?profileId=${encodeURIComponent(backupProfile.id)}` : '/backups';
 
-  return (
-    <Stack spacing={2.5}>
-      <PageHeader
-        title={t('overviewPage.title')}
-        description={t('overviewPage.description')}
-        meta={<>
-          <StatusChip label={t('overviewPage.localMode')} tone="info" />
-          <Text variant="caption">{t('overviewPage.localModeDescription')}</Text>
-        </>}
-      />
-      <Grid columns={3} spacing={1.5}>
-        <OverviewCard
-          title={t('statusPage.overallStatus')}
-          icon="platform"
-          tone={healthStale ? 'warning' : status.data?.overallStatus === 'Operational' ? 'success' : status.data ? 'error' : 'default'}
-          to="/platform"
-          linkLabel={t('shellLogin.links.platform')}
-          loading={status.isLoading}
-          error={status.error}
-          stale={healthStale}
-          onRetry={() => void status.refetch()}
-          value={status.data ? domainLabel(status.data.overallStatus) : domainLabel('Unknown')}
-          hint={<Stack direction="row" spacing={1} wrap alignItems="center">
-            <FreshnessBadge
-              freshness={healthStale ? 'stale' : status.data ? 'fresh' : 'unknown'}
-              label={healthStale ? t('common.domain.stale') : status.data ? format.time(status.data.checkedAt) : t('common.domain.unknown')}
-            />
-            <Text variant="caption">{localizedCount(t, format, 'statusPage.componentCount', status.data?.components?.length ?? 0)}</Text>
-            {unhealthyComponents ? <Text variant="caption" color="error">{t('statusPage.status')} · {format.number(unhealthyComponents)}</Text> : null}
-          </Stack>}
-        />
-        <OverviewCard
-          title={t('observabilityPage.alertsTitle')}
-          icon="observability"
-          tone={activeAlerts.some(alert => alert.level === 'L3' || alert.level === 'L4') ? 'error' : activeAlerts.length ? 'warning' : 'success'}
-          to="/observability"
-          linkLabel={t('shellLogin.links.observability')}
-          loading={alerts.isLoading}
-          error={alerts.error}
-          stale={alertsStale}
-          onRetry={() => void alerts.refetch()}
-          value={localizedCount(t, format, 'observabilityPage.alertCount', activeAlerts.length)}
-          hint={highestAlert
-            ? `${t('observabilityPage.level')} · ${domainLabel(highestAlert.level)} · ${highestAlert.sloName}`
-            : t('observabilityPage.noActiveAlertsTitle')}
-        />
-        <OverviewCard
-          title={t('overviewPage.pendingApprovalsTitle')}
-          icon="approvals"
-          tone={pendingApprovals.length ? 'warning' : 'success'}
-          to="/support"
-          linkLabel={t('shellLogin.links.support')}
-          loading={grants.isLoading}
-          error={grants.error}
-          stale={grantsStale}
-          onRetry={() => void grants.refetch()}
-          value={localizedCount(t, format, 'overviewPage.pendingApprovals', pendingApprovals.length)}
-          hint={<Stack spacing={0.5}>
-            <Text variant="caption">{localizedCount(t, format, 'overviewPage.activeGrants', activeGrants)}</Text>
-            {pendingApprovals[0] ? <Text variant="caption">{t('supportPage.expires')} · {format.dateTime(pendingApprovals[0].expiresAt)}</Text> : null}
-          </Stack>}
-        />
-        <OverviewCard
-          title={t('backupsPage.coverageTitle')}
-          icon="backups"
-          tone={coverage.data?.rpoStatus?.toLowerCase() === 'missed' ? 'error' : coverage.data?.rpoStatus?.toLowerCase() === 'measured' ? 'success' : 'default'}
-          to="/backups"
-          linkLabel={t('shellLogin.links.backups')}
-          loading={backupLoading}
-          error={backupError}
-          stale={backupStale}
-          onRetry={() => {
-            if (backups.error) void backups.refetch();
-            if (coverage.error) void coverage.refetch();
-          }}
-          value={backupValue}
-          hint={backupHint}
-        />
-        <OverviewCard
-          title={t('overviewPage.tenantsTitle')}
-          icon="tenants"
-          tone="default"
-          to="/tenants"
-          linkLabel={t('shellLogin.links.tenants')}
-          loading={tenants.isLoading}
-          error={tenants.error}
-          stale={tenantsStale}
-          onRetry={() => void tenants.refetch()}
-          value={localizedCount(t, format, 'overviewPage.tenants', tenants.data?.length ?? 0)}
-          hint={<Stack spacing={0.5}>
-            <Text variant="caption">{t('tenantsPage.employees')} · {format.number(totalEmployees)} · {t('tenantsPage.runners')} · {format.number(totalRunners)}</Text>
-            <Text variant="caption">{domainLabel('Active')} · {format.number(activeTenants)} · {domainLabel('Suspended')} · {format.number(suspendedTenants)}</Text>
-          </Stack>}
-        />
-      </Grid>
+  return <Stack spacing={2.5}>
+    <PageHeader title={t('overviewPage.title')} description={t('overviewPage.description')} />
+    <DeploymentProfileCard profile={statusData?.deployment_profile} loading={status.isLoading}
+      error={status.error} freshness={deploymentFreshness} onRetry={() => void status.refetch()} />
+    <Grid columns={3} spacing={1.5}>
+      <OverviewCard testId="overview-platform" title={t('statusPage.overallStatus')} icon="platform"
+        tone={healthTone === 'neutral' ? 'default' : healthTone}
+        to="/platform#incidents" linkLabel={t('shellLogin.links.platform')} loading={status.isLoading}
+        error={status.error} freshness={healthFreshness} onRetry={() => void status.refetch()}
+        value={statusData ? healthStale ? t('statusPage.staleUnknown') : domainLabel(statusData.overall_status) : t('common.unknown')}
+        hint={<Stack direction="row" spacing={1} wrap alignItems="center">
+          <Text variant="caption">{statusData ? localizedCount(t, format, 'statusPage.componentCount', statusData.components.length) : t('common.unknown')}</Text>
+          {componentHealth.unhealthy ? <Text variant="caption" color="error">{t('overviewPage.unhealthyComponents', { count: format.number(componentHealth.unhealthy) })}</Text> : null}
+          {componentHealth.unknown ? <Text variant="caption" color="text.secondary">{t('overviewPage.unknownComponents', { count: format.number(componentHealth.unknown) })}</Text> : null}
+        </Stack>} />
+      <OverviewCard testId="overview-alerts" title={t('observabilityPage.alertsTitle')} icon="observability"
+        tone={!alertsSummary.complete && !alertsSummary.activeCount ? 'default' : alertsSummary.highest?.level === 'L3' || alertsSummary.highest?.level === 'L4' ? 'error' : alertsSummary.activeCount ? 'warning' : 'success'}
+        to="/observability#alerts" linkLabel={t('shellLogin.links.observability')} loading={alerts.isLoading}
+        error={alerts.error} freshness={alertsFreshness} onRetry={() => void alerts.refetch()}
+        value={!alerts.data ? t('common.unknown') : localizedCount(t, format,
+          alertsSummary.complete ? 'observabilityPage.alertCount' : 'observabilityPage.loadedAlertCount', alertsSummary.activeCount)}
+        hint={!alerts.data ? t('common.unknown') : alertsSummary.highest
+          ? `${t('observabilityPage.level')} · ${domainLabel(alertsSummary.highest.level)} · ${alertsSummary.highest.sloName}`
+          : alertsSummary.complete ? t('observabilityPage.noActiveAlertsTitle') : t('overviewPage.noActiveAlertsLoaded')} />
+      <OverviewCard testId="overview-approvals" title={t('overviewPage.pendingApprovalsTitle')} icon="approvals"
+        tone={overviewPendingApprovalsTone(pendingCount)} to="/support-grants" linkLabel={t('shellLogin.links.support')}
+        loading={grants.isLoading} error={grants.error} freshness={grantsFreshness} onRetry={() => void grants.refetch()}
+        value={pendingCount === null ? t('overviewPage.summaryUnavailable') : localizedCount(t, format, 'overviewPage.pendingApprovals', pendingCount)}
+        hint={grantsSummaryComplete ? <Stack spacing={0.5}>
+          <Text variant="caption">{localizedCount(t, format, 'overviewPage.activeGrants', activeGrants ?? 0)}</Text>
+          <Text variant="caption">{t('overviewPage.grantBreakdown', {
+            expired: format.number(overviewCount(grantSummary?.expired) ?? 0), revoked: format.number(overviewCount(grantSummary?.revoked) ?? 0),
+            total: format.number(overviewCount(grantSummary?.total) ?? 0)
+          })}</Text>
+        </Stack> : t('overviewPage.summaryUnavailable')} />
+      <OverviewCard testId="overview-backups" title={t('backupsPage.coverageTitle')} icon="backups"
+        tone={backupTone} to={backupTo} linkLabel={t('shellLogin.links.backups')}
+        loading={backupLoading} error={backupError} freshness={backupSelection.kind === 'selected' ? coverageFreshness : profilesFreshness} onRetry={() => {
+          if (backups.error) void backups.refetch();
+          if (coverage.error) void coverage.refetch();
+        }} value={backupValue} hint={backupHint} />
+      <OverviewCard testId="overview-tenants" title={t('overviewPage.tenantsTitle')} icon="tenants" tone="default"
+        to="/tenants" linkLabel={t('shellLogin.links.tenants')} loading={tenants.isLoading} error={tenants.error}
+        freshness={tenantsFreshness} onRetry={() => void tenants.refetch()}
+        value={tenantCount === null ? t('overviewPage.summaryUnavailable') : localizedCount(t, format, 'overviewPage.tenants', tenantCount)}
+        hint={tenantsSummaryComplete ? <Stack spacing={0.5}>
+          <Text variant="caption">{t('overviewPage.tenantResources', {
+            employees: format.number(overviewCount(tenantSummary?.totalEmployees) ?? 0), runners: format.number(overviewCount(tenantSummary?.totalRunners) ?? 0)
+          })}</Text>
+          <Text variant="caption">{t('overviewPage.tenantStatuses', {
+            active: format.number(overviewCount(tenantSummary?.active) ?? 0), suspended: format.number(overviewCount(tenantSummary?.suspended) ?? 0)
+          })}</Text>
+        </Stack> : t('overviewPage.summaryUnavailable')} />
+    </Grid>
+    <Stack direction="row" spacing={1} wrap>
+      <Text variant="caption">{t('overviewPage.deferredScope')}</Text>
     </Stack>
-  );
+  </Stack>;
 }

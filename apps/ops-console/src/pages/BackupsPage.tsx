@@ -1,239 +1,267 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Card,
-  ConfirmDialog,
-  DataTable,
-  EmptyState,
-  FormField,
-  Grid,
-  MetricCard,
-  PageHeader,
-  Select,
-  Stack,
-  StatusChip,
-  Text
-} from '@regent/ui-shared';
+import { useSearchParams } from 'react-router-dom';
+import { ConfirmDialog, EmptyState, FormField, Grid, PageHeader, Select, Stack, StatusChip, Text } from '@regent/ui-shared';
 import { LocalizedErrorState, LocalizedLoadingState } from '../components/LocalizedStates';
-import { api, type BackupJob, type BackupProfile, type RestoreJob, type RestoreScope } from '../lib/api';
+import { BackupCoveragePanel } from '../components/backups/BackupCoveragePanel';
+import { BackupJobsPanel } from '../components/backups/BackupJobsPanel';
+import { BackupProfileForm } from '../components/backups/BackupProfileForm';
+import { RestoreApprovalDialog, type RestoreApprovalInput } from '../components/backups/RestoreApprovalDialog';
+import { RestoreJobsPanel } from '../components/backups/RestoreJobsPanel';
+import { RestoreRequestCard, type RestoreRequestInput } from '../components/backups/RestoreRequestCard';
+import { BACKUP_PAGE_SIZE, enabledProfileComponents, isOriginalApprover, isSelfApproval } from '../components/backups/backupPresentation';
+import { fetchRestoreBackupEvidence } from '../components/backups/restoreEvidence';
+import { useCursorPage } from '../components/backups/useCursorPage';
+import { useInvalidCursorRecovery } from '../components/backups/useInvalidCursorRecovery';
+import { api, createWriteIntent, type BackupProfile, type RestoreJob, type WriteIntent } from '../lib/api';
 import { useDomainLabels } from '../lib/domainLabels';
 import { localizedOpsErrorMessage } from '../lib/errorMessages';
 import { useOpsFormatter } from '../lib/formatting';
-import { localizedCount } from '../lib/localizedCount';
+import { overviewDeploymentValue, resolveBackupProfileSelection } from '../lib/overviewPresentation';
+import { opsPollingIntervals, opsQueryKeys } from '../lib/queryKeys';
+import { useIsMobile } from '../lib/useIsMobile';
 
-interface CompletedBackupSet {
-  id: string;
-  jobs: BackupJob[];
+interface RunConfirmation {
+  profileId: string;
+  intent: WriteIntent;
 }
 
-function completedBackupSets(jobs: readonly BackupJob[]): CompletedBackupSet[] {
-  const groups = new Map<string, BackupJob[]>();
-  for (const job of jobs) {
-    if (job.status !== 'Completed' || !job.backupSetId) continue;
-    groups.set(job.backupSetId, [...(groups.get(job.backupSetId) ?? []), job]);
-  }
-  return [...groups.entries()]
-    .map(([id, setJobs]) => ({ id, jobs: setJobs }))
-    .sort((left, right) => right.jobs[0].startedAt.localeCompare(left.jobs[0].startedAt));
+interface ApprovalConfirmation {
+  job: RestoreJob;
 }
 
-export function BackupsPage({ canWrite = false }: { canWrite?: boolean }) {
+function backupJobsQueryOptions(operatorId: string, profileId: string, cursor?: string) {
+  return {
+    queryKey: opsQueryKeys.backupJobs(operatorId, profileId, cursor),
+    queryFn: () => api.backupJobs({ profile_id: profileId, limit: BACKUP_PAGE_SIZE, cursor }),
+    retry: false
+  };
+}
+
+function restoreJobsQueryOptions(operatorId: string, profileId: string, cursor?: string) {
+  return {
+    queryKey: opsQueryKeys.restoreJobs(operatorId, profileId, cursor),
+    queryFn: () => api.restoreJobs({ profile_id: profileId, limit: BACKUP_PAGE_SIZE, cursor }),
+    retry: false
+  };
+}
+
+export function BackupsPage({ operatorId, canWrite = false }: { operatorId: string; canWrite?: boolean }) {
   const { t } = useTranslation();
-  const domainLabel = useDomainLabels();
-  const format = useOpsFormatter();
   const queryClient = useQueryClient();
-  const profiles = useQuery({ queryKey: ['ops-backups'], queryFn: api.backups });
-  const profile = profiles.data?.[0];
-  const coverage = useQuery({
-    queryKey: ['backup-coverage', profile?.id ?? 'default'],
-    queryFn: () => api.backupCoverage(profile?.id ?? 'default'),
-    enabled: !!profile
+  const [searchParams, setSearchParams] = useSearchParams();
+  const profilesKey = opsQueryKeys.backups(operatorId);
+  const profiles = useQuery({ queryKey: profilesKey, queryFn: api.backups, refetchInterval: opsPollingIntervals.backups });
+  const deployment = useQuery({
+    queryKey: opsQueryKeys.operationalStatus(operatorId),
+    queryFn: api.operationalStatus,
+    enabled: Boolean(operatorId),
+    refetchInterval: opsPollingIntervals.status
   });
-  const jobs = useQuery({ queryKey: ['backup-jobs'], queryFn: api.backupJobs });
-  const restores = useQuery({ queryKey: ['restore-jobs'], queryFn: api.restoreJobs });
-  const [selectedSetId, setSelectedSetId] = useState('');
-  const [scope, setScope] = useState<RestoreScope>('Full');
-  const [approval, setApproval] = useState<RestoreJob | null>(null);
-  const invalidate = () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['ops-backups'] }),
-    queryClient.invalidateQueries({ queryKey: ['backup-coverage'] }),
-    queryClient.invalidateQueries({ queryKey: ['backup-jobs'] }),
-    queryClient.invalidateQueries({ queryKey: ['restore-jobs'] })
-  ]);
-  const save = useMutation({
-    mutationFn: (loaded: BackupProfile) => api.saveBackupProfile({ ...loaded, enabled: !loaded.enabled }),
-    onSuccess: invalidate
-  });
-  const run = useMutation({ mutationFn: (profileId: string) => api.runBackup(profileId), onSuccess: invalidate });
-  const request = useMutation({
-    mutationFn: ({ backupIds, scope: requestedScope }: { backupIds: string[]; scope: RestoreScope }) =>
-      api.requestRestore(backupIds, requestedScope),
-    onSuccess: invalidate
-  });
-  const approve = useMutation({ mutationFn: (id: string) => api.approveRestore(id), onSuccess: invalidate });
-  const completedSets = useMemo(() => completedBackupSets(jobs.data ?? []), [jobs.data]);
-  const selectedSet = completedSets.find(set => set.id === selectedSetId);
-  const requiredComponents = coverage.data?.enabledComponents ?? [];
-  const selectedComponents = new Set(selectedSet?.jobs.map(job => job.component) ?? []);
-  const missingComponents = requiredComponents.filter(component => !selectedComponents.has(component));
-  const canRequest = canWrite && !!profile?.enabled && !!selectedSet
-    && (scope === 'Tenant' || (requiredComponents.length > 0 && missingComponents.length === 0));
-  const coverageComponents = requiredComponents.length ? format.list(requiredComponents) : t('common.none');
-  const componentDrillEntries = coverage.data?.componentRtoMinutes ? Object.entries(coverage.data.componentRtoMinutes) : [];
-  const componentDrills = componentDrillEntries.length
-    ? format.list(componentDrillEntries.map(([component, minutes]) => t('backupsPage.componentDrill', {
-      component, duration: minutes == null ? domainLabel('unverified') : format.duration(minutes, 'minute')
-    })))
-    : t('common.none');
-  const pendingApprovals = restores.data?.filter(job => job.status === 'PendingApproval').length ?? 0;
-  const mutationError = save.error ?? run.error ?? request.error ?? approve.error;
-  const successMessages = [
-    save.isSuccess ? t('backupsPage.profileUpdated') : null,
-    run.isSuccess ? t('backupsPage.runFinished') : null,
-    request.isSuccess ? t('backupsPage.requestSuccess') : null,
-    approve.isSuccess ? t('backupsPage.approveSuccess') : null
-  ].filter((message): message is string => Boolean(message));
-  const approvalTenant = approval
-    ? profiles.data?.find(item => item.id === approval.profileId)?.deploymentId ?? approval.profileId
-    : '';
-  const approvalBackupSets = approval
-    ? format.list([...new Set(approval.backupIds.map(id => jobs.data?.find(job => job.id === id)?.backupSetId ?? id.slice(0, 8)))])
-    : '';
-  const approvalDescription = approval
-    ? t('backupsPage.confirmApproveRestore', { scope: domainLabel(approval.scope), tenant: approvalTenant, backupSets: approvalBackupSets })
-    : '';
-
-  let jobsContent: ReactNode;
-  if (jobs.isLoading) {
-    jobsContent = <LocalizedLoadingState />;
-  } else if (jobs.error) {
-    jobsContent = <LocalizedErrorState message={localizedOpsErrorMessage(jobs.error, t)} onRetry={() => void jobs.refetch()} />;
-  } else if (!jobs.data?.length) {
-    jobsContent = <EmptyState title={t('backupsPage.noJobsTitle')} description={t('backupsPage.noJobsDescription')} />;
-  } else {
-    jobsContent = <DataTable rows={jobs.data} getRowId={row => row.id} emptyTitle={t('common.noRecords')} density="compact" columns={[
-      { id: 'set', header: t('backupsPage.backupSet'), render: row => row.backupSetId?.slice(0, 8) ?? row.id.slice(0, 8) },
-      { id: 'component', header: t('backupsPage.component'), render: row => row.component },
-      { id: 'status', header: t('backupsPage.status'), render: row => <StatusChip label={domainLabel(row.status)} tone={row.status === 'Completed' ? 'success' : row.status === 'Blocked' ? 'error' : 'warning'} /> },
-      { id: 'started', header: t('backupsPage.started'), render: row => format.dateTime(row.startedAt) },
-      { id: 'hash', header: t('backupsPage.hash'), render: row => <Text variant="mono">{row.sha256 || '—'}</Text> },
-      { id: 'error', header: t('backupsPage.error'), render: row => row.error ? t('common.detailsUnavailable') : '—' }
-    ]} />;
-  }
-
-  let restoresContent: ReactNode;
-  if (restores.isLoading) {
-    restoresContent = <LocalizedLoadingState />;
-  } else if (restores.error) {
-    restoresContent = <LocalizedErrorState message={localizedOpsErrorMessage(restores.error, t)} onRetry={() => void restores.refetch()} />;
-  } else if (!restores.data?.length) {
-    restoresContent = <EmptyState title={t('backupsPage.noRestoresTitle')} description={t('backupsPage.noRestoresDescription')} />;
-  } else {
-    restoresContent = <DataTable rows={restores.data} getRowId={row => row.id} emptyTitle={t('common.noRecords')} density="compact" columns={[
-      { id: 'status', header: t('backupsPage.status'), render: (row: RestoreJob) => <StatusChip label={domainLabel(row.status)} tone={row.status === 'Verified' ? 'success' : row.status === 'PendingApproval' ? 'warning' : 'error'} /> },
-      { id: 'scope', header: t('backupsPage.scope'), render: row => domainLabel(row.scope) },
-      { id: 'requester', header: t('backupsPage.requester'), render: row => row.requester },
-      { id: 'approver', header: t('backupsPage.approver'), render: row => row.approver ?? '—' },
-      { id: 'rpo', header: t('backupsPage.rpo'), render: row => row.rpoActualMinutes == null ? domainLabel('unverified') : format.duration(row.rpoActualMinutes, 'minute') },
-      { id: 'rto', header: t('backupsPage.rto'), render: row => row.rtoActualMinutes == null ? domainLabel('unverified') : format.duration(row.rtoActualMinutes, 'minute') },
-      ...(canWrite ? [{ id: 'actions', header: t('backupsPage.actions'), render: (row: RestoreJob) => row.status === 'PendingApproval'
-        ? <Button size="small" tone="secondary" onClick={() => setApproval(row)} disabled={approve.isPending || request.isPending}
-            loading={approve.isPending && approve.variables === row.id}>{t('backupsPage.approveRestore')}</Button>
-        : '—' }] : [])
-    ]} />;
-  }
 
   if (profiles.isLoading) return <LocalizedLoadingState />;
-  if (profiles.error && !profiles.data) {
-    return <LocalizedErrorState message={localizedOpsErrorMessage(profiles.error, t)} onRetry={() => void profiles.refetch()} />;
-  }
-  if (!profile) return <EmptyState title={t('backupsPage.noProfileTitle')} description={t('backupsPage.noProfileDescription')} />;
+  if (profiles.error && !profiles.data) return <LocalizedErrorState message={localizedOpsErrorMessage(profiles.error, t)} onRetry={() => void profiles.refetch()} />;
+  if (deployment.isLoading && !deployment.data) return <LocalizedLoadingState />;
 
-  const coverageValue = coverage.isLoading
-    ? <Text variant="secondary">{t('common.loading')}</Text>
-    : coverage.error
-      ? <Text variant="secondary">{t('common.unknown')}</Text>
-      : coverage.data
-        ? <StatusChip label={domainLabel(coverage.data.status)} tone={coverage.data.status === 'covered' ? 'success' : coverage.data.enabled ? 'warning' : 'neutral'} />
-        : <Text variant="secondary">{t('common.unknown')}</Text>;
+  const deploymentId = overviewDeploymentValue(deployment.data?.deployment_profile?.deployment_id);
+  const requestedProfileIds = searchParams.getAll('profileId');
+  const requestedProfileId = requestedProfileIds.length === 0 ? undefined : requestedProfileIds.length === 1 ? requestedProfileIds[0] : '';
+  const selection = resolveBackupProfileSelection({ profiles: profiles.data, requestedProfileId, deploymentId });
+  if (selection.kind === 'not_configured' && !profiles.error) return <EmptyState title={t('backupsPage.noProfileTitle')} description={t('backupsPage.noProfileDescription')} />;
+  const profile = selection.kind === 'selected' || selection.kind === 'deployment_mismatch' ? selection.profile : undefined;
+  const selectProfile = (profileId: string) => {
+    if (!profileId) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('profileId', profileId);
+    setSearchParams(next);
+  };
 
   return <Stack spacing={2.5}>
     <PageHeader title={t('backupsPage.title')} description={t('backupsPage.description')}
       meta={!canWrite ? <Text variant="caption">{t('backupsPage.readOnly')}</Text> : undefined}
-      actions={canWrite ? <Stack direction="row" spacing={1} wrap>
-        <Button tone="secondary" onClick={() => save.mutate(profile)} loading={save.isPending}>{profile.enabled ? t('backupsPage.disable') : t('backupsPage.enable')}</Button>
-        <Button onClick={() => run.mutate(profile.id)} disabled={!profile.enabled} loading={run.isPending}>{t('backupsPage.runJobs')}</Button>
-      </Stack> : undefined} />
-    {profiles.error ? <LocalizedErrorState message={localizedOpsErrorMessage(profiles.error, t)} onRetry={() => void profiles.refetch()} /> : null}
-    {successMessages.length || mutationError ? <Stack direction="row" spacing={1} wrap sx={{ alignItems: 'center' }}>
-      {successMessages.map(message => <StatusChip key={message} label={message} tone="success" />)}
-      {mutationError ? <LocalizedErrorState message={localizedOpsErrorMessage(mutationError, t)} /> : null}
-    </Stack> : null}
-    <Grid columns={4}>
-      <MetricCard label={t('backupsPage.coverageTitle')} value={coverageValue} icon="backup"
-        tone={coverage.data?.status === 'covered' ? 'success' : coverage.data?.enabled ? 'warning' : 'default'} />
-      <MetricCard label={t('backupsPage.rpo')} icon="clock"
-        value={coverage.data ? coverage.data.effectiveRpoMinutes == null ? domainLabel('unverified') : format.duration(coverage.data.effectiveRpoMinutes, 'minute') : coverage.isLoading ? t('common.loading') : t('common.unknown')} />
-      <MetricCard label={t('backupsPage.rto')} icon="activity"
-        value={coverage.data ? coverage.data.effectiveRtoMinutes == null ? domainLabel('unverified') : format.duration(coverage.data.effectiveRtoMinutes, 'minute') : coverage.isLoading ? t('common.loading') : t('common.unknown')} />
-      <MetricCard label={t('backupsPage.approveRestore')} value={restores.data ? format.number(pendingApprovals) : restores.isLoading ? t('common.loading') : t('common.unknown')}
-        hint={t('backupsPage.restoreGuidance')} icon="approval" tone={pendingApprovals ? 'warning' : 'default'} />
-    </Grid>
-    <Card title={t('backupsPage.coverageTitle')}>
-      {coverage.isLoading ? <LocalizedLoadingState /> : coverage.error ? <LocalizedErrorState message={localizedOpsErrorMessage(coverage.error, t)} onRetry={() => void coverage.refetch()} /> : coverage.data ? <Stack spacing={1}>
-        <Text>{t('backupsPage.coverageStatus', { status: domainLabel(coverage.data.status) })}</Text>
-        <Text>{t('backupsPage.coverageComponents', { components: coverageComponents })}</Text>
-        <Text variant="caption">{localizedCount(t, format, 'backupsPage.componentCount', requiredComponents.length)}</Text>
-        <Text>{t('backupsPage.effectiveRpo', { duration: coverage.data.effectiveRpoMinutes == null ? domainLabel('unverified') : format.duration(coverage.data.effectiveRpoMinutes, 'minute') })}</Text>
-        <Text>{t('backupsPage.effectiveRto', { duration: coverage.data.effectiveRtoMinutes == null ? domainLabel('unverified') : format.duration(coverage.data.effectiveRtoMinutes, 'minute') })}</Text>
-        <Text>{t('backupsPage.componentDrills', { drills: componentDrills })}</Text>
-      </Stack> : null}
-    </Card>
+      actions={<FormField label={t('backupsPage.profileSelectorLabel')}><Select label={t('backupsPage.profileSelectorLabel')} value={profile?.id ?? ''}
+        onChange={selectProfile} options={[
+          ...(profile ? [] : [{ value: '', label: t('backupsPage.selectionRequiredTitle') }]),
+          ...(profiles.data ?? []).map(item => ({ value: item.id, label: t('backupsPage.profileOption', { id: item.id, deployment: item.deploymentId }) }))
+        ]} /></FormField>} />
+    {profiles.error ? <LocalizedErrorState inline stale message={localizedOpsErrorMessage(profiles.error, t)} onRetry={() => void profiles.refetch()} /> : null}
+    {!deploymentId || deployment.error ? <StatusChip tone="warning" label={t('backupsPage.deploymentUnverified')} /> : null}
+    {selection.kind === 'selection_required' ? <EmptyState title={t('backupsPage.selectionRequiredTitle')} description={t('backupsPage.selectionRequiredDescription')} /> : null}
+    {selection.kind === 'invalid_profile_id' ? <EmptyState title={t('backupsPage.invalidProfileTitle')} description={t('backupsPage.invalidProfileDescription')} /> : null}
+    {selection.kind === 'deployment_mismatch' ? <EmptyState title={t('backupsPage.deploymentMismatchTitle')} description={t('backupsPage.deploymentMismatchDescription', {
+      profile: selection.profile.id, profileDeployment: selection.profile.deploymentId, deployment: selection.deploymentId
+    })} /> : null}
+    {selection.kind === 'selected' ? <BackupsWorkspace key={selection.profile.id} operatorId={operatorId} profile={selection.profile} canWrite={canWrite} queryClient={queryClient} /> : null}
+  </Stack>;
+}
+
+interface BackupsWorkspaceProps {
+  operatorId: string;
+  profile: BackupProfile;
+  canWrite: boolean;
+  queryClient: ReturnType<typeof useQueryClient>;
+}
+
+function BackupsWorkspace({ operatorId, profile, canWrite, queryClient }: BackupsWorkspaceProps) {
+  const { t } = useTranslation();
+  const domainLabel = useDomainLabels();
+  const format = useOpsFormatter();
+  const isMobile = useIsMobile();
+  const jobsPagination = useCursorPage();
+  const restoresPagination = useCursorPage();
+  const { reset: resetJobsPagination } = jobsPagination;
+  const { reset: resetRestoresPagination } = restoresPagination;
+  const coverage = useQuery({
+    queryKey: opsQueryKeys.backupCoverage(operatorId, profile.id),
+    queryFn: () => api.backupCoverage(profile.id),
+    refetchInterval: opsPollingIntervals.backups
+  });
+  const jobs = useQuery({
+    ...backupJobsQueryOptions(operatorId, profile.id, jobsPagination.cursor),
+    refetchInterval: opsPollingIntervals.backups,
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[3] === profile.id ? previous : undefined
+  });
+  const restores = useQuery({
+    ...restoreJobsQueryOptions(operatorId, profile.id, restoresPagination.cursor),
+    refetchInterval: opsPollingIntervals.backups,
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[3] === profile.id ? previous : undefined
+  });
+  const refetchJobsFirstPage = useCallback(
+    () => queryClient.fetchQuery({ ...backupJobsQueryOptions(operatorId, profile.id), staleTime: 0 }),
+    [operatorId, profile.id, queryClient]
+  );
+  const refetchRestoresFirstPage = useCallback(
+    () => queryClient.fetchQuery({ ...restoreJobsQueryOptions(operatorId, profile.id), staleTime: 0 }),
+    [operatorId, profile.id, queryClient]
+  );
+  const jobsRecovery = useInvalidCursorRecovery({
+    cursor: jobsPagination.cursor,
+    error: jobs.error,
+    reset: resetJobsPagination,
+    refetchFirstPage: refetchJobsFirstPage
+  });
+  const restoresRecovery = useInvalidCursorRecovery({
+    cursor: restoresPagination.cursor,
+    error: restores.error,
+    reset: resetRestoresPagination,
+    refetchFirstPage: refetchRestoresFirstPage
+  });
+  const [runConfirmation, setRunConfirmation] = useState<RunConfirmation | null>(null);
+  const [approval, setApproval] = useState<ApprovalConfirmation | null>(null);
+  const requestIntent = useRef<{ key: string; intent: WriteIntent } | null>(null);
+  const approvalIntent = useRef<{ key: string; intent: WriteIntent } | null>(null);
+
+  const invalidate = async () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: opsQueryKeys.backups(operatorId) }),
+    queryClient.invalidateQueries({ queryKey: opsQueryKeys.backupCoverage(operatorId, profile.id) }),
+    queryClient.invalidateQueries({ queryKey: opsQueryKeys.backupJobs(operatorId, profile.id) }),
+    queryClient.invalidateQueries({ queryKey: ['ops', operatorId, 'backup-set-candidates', profile.id] }),
+    queryClient.invalidateQueries({ queryKey: opsQueryKeys.restoreJobs(operatorId, profile.id) })
+  ]);
+  const saveProfile = async (updated: BackupProfile) => {
+    queryClient.setQueryData<BackupProfile[]>(opsQueryKeys.backups(operatorId), current => current?.map(item => item.id === updated.id ? updated : item));
+    await invalidate();
+  };
+  const run = useMutation({
+    mutationFn: ({ profileId, intent }: RunConfirmation) => api.runBackup(profileId, { idempotencyKey: intent.idempotencyKey }),
+    onSuccess: async () => { await invalidate(); setRunConfirmation(null); }
+  });
+  const runResultJobs = run.data ?? [];
+  const runIncompleteComponents = [...new Set(runResultJobs.filter(job => job.status !== 'Completed').map(job => job.component))];
+  const runSucceeded = run.isSuccess && runResultJobs.length > 0 && runIncompleteComponents.length === 0;
+  const runHasBlockingFailure = runResultJobs.some(job => job.status === 'Blocked' || job.status === 'Failed');
+  const request = useMutation({
+    mutationFn: ({ input, intent }: { input: RestoreRequestInput; intent: WriteIntent }) =>
+      api.requestRestore(input.backupIds, input.scope, input.tenantId, { idempotencyKey: intent.idempotencyKey }),
+    onSuccess: async () => {
+      requestIntent.current = null;
+      await invalidate();
+    }
+  });
+  const approve = useMutation({
+    mutationFn: ({ job, input, intent }: { job: RestoreJob; input: RestoreApprovalInput; intent: WriteIntent }) =>
+      api.approveRestore(job.id, input.resolution, input.evidenceRef, input.verificationMode, { idempotencyKey: intent.idempotencyKey }),
+    onSuccess: async () => { approvalIntent.current = null; await invalidate(); setApproval(null); }
+  });
+  const approvalBackupIds = approval?.job.backupIds ?? [];
+  const approvalEvidence = useQuery({
+    queryKey: opsQueryKeys.restoreBackupEvidence(operatorId, profile.id, approvalBackupIds),
+    queryFn: context => fetchRestoreBackupEvidence(profile.id, approvalBackupIds, context),
+    enabled: Boolean(approval),
+    retry: false
+  });
+  const runComponents = enabledProfileComponents(profile);
+  const canRun = canWrite && profile.enabled && runComponents.length > 0;
+  const requestRestore = (input: RestoreRequestInput) => {
+    const key = JSON.stringify([profile.id, input]);
+    if (!requestIntent.current || requestIntent.current.key !== key) requestIntent.current = { key, intent: createWriteIntent() };
+    request.mutate({ input, intent: requestIntent.current.intent });
+  };
+  const submitApproval = (job: RestoreJob, input: RestoreApprovalInput) => {
+    const key = JSON.stringify([job.id, input.resolution.trim(), input.evidenceRef.trim(), input.verificationMode]);
+    if (!approvalIntent.current || approvalIntent.current.key !== key) approvalIntent.current = { key, intent: createWriteIntent() };
+    approve.mutate({ job, input, intent: approvalIntent.current.intent });
+  };
+  const openApproval = (job: RestoreJob) => {
+    if (isSelfApproval(job, operatorId)) return;
+    if (job.status.toLowerCase() === 'approvalattempted' && !isOriginalApprover(job, operatorId)) return;
+    approve.reset();
+    approvalIntent.current = null;
+    setApproval({ job });
+  };
+  const openRun = () => {
+    if (!canRun) return;
+    run.reset();
+    setRunConfirmation({ profileId: profile.id, intent: createWriteIntent() });
+  };
+  const nextJobsPage = () => {
+    jobsRecovery.clearSnapshotExpired();
+    jobsPagination.nextPage(jobs.data?.next_cursor ?? null);
+  };
+  const previousJobsPage = () => {
+    jobsRecovery.clearSnapshotExpired();
+    jobsPagination.previousPage();
+  };
+  const nextRestoresPage = () => {
+    restoresRecovery.clearSnapshotExpired();
+    restoresPagination.nextPage(restores.data?.next_cursor ?? null);
+  };
+  const previousRestoresPage = () => {
+    restoresRecovery.clearSnapshotExpired();
+    restoresPagination.previousPage();
+  };
+
+  return <Stack spacing={2.5}>
+    <BackupProfileForm operatorId={operatorId} profile={profile} canWrite={canWrite} isMobile={isMobile} onSaved={saveProfile} />
+    <BackupCoveragePanel coverage={coverage} restores={restores} />
     <Grid columns={2}>
-      <Card title={t('backupsPage.requestRestore')}>
-        {!canWrite ? <Text variant="secondary">{t('backupsPage.restoreGuidance')}</Text> : <Stack spacing={2}>
-          <Text variant="caption">{t('backupsPage.restoreGuidance')}</Text>
-          {jobs.isLoading ? <LocalizedLoadingState /> : null}
-          {jobs.error ? <LocalizedErrorState message={localizedOpsErrorMessage(jobs.error, t)} onRetry={() => void jobs.refetch()} /> : null}
-          {jobs.isSuccess && !completedSets.length ? <EmptyState title={t('backupsPage.noCompletedSetsTitle')} description={t('backupsPage.noCompletedSetsDescription')} /> : null}
-          {completedSets.length ? <Stack spacing={2}>
-            <FormField label={t('backupsPage.completedSetLabel')}>
-              <Select label={t('backupsPage.completedSetLabel')} value={selectedSet?.id ?? ''} onChange={setSelectedSetId} disabled={request.isPending} options={[
-                { value: '', label: t('backupsPage.selectCompletedSet') },
-                ...completedSets.map(set => ({
-                  value: set.id,
-                  label: t('backupsPage.backupSetOption', {
-                    id: set.id.slice(0, 8), components: format.list(set.jobs.map(job => job.component)), started: format.dateTime(set.jobs[0].startedAt)
-                  })
-                }))
-              ]} />
-            </FormField>
-            <FormField label={t('backupsPage.restoreScopeLabel')}>
-              <Select label={t('backupsPage.restoreScopeLabel')} value={scope} onChange={setScope} disabled={request.isPending} options={[
-                { value: 'Full', label: domainLabel('Full') }, { value: 'Tenant', label: domainLabel('Tenant') }
-              ]} />
-            </FormField>
-            {selectedSet && scope === 'Full' && !requiredComponents.length ? <Text color="error">{t('backupsPage.fullCoverageRequired')}</Text> : null}
-            {selectedSet && scope === 'Full' && missingComponents.length ? <Text color="error">{t('backupsPage.fullScopeMissing', { components: format.list(missingComponents) })}</Text> : null}
-            <Button onClick={() => selectedSet && request.mutate({ backupIds: selectedSet.jobs.map(job => job.id), scope })}
-              disabled={!canRequest} loading={request.isPending}>{t('backupsPage.requestRestore')}</Button>
-          </Stack> : null}
-        </Stack>}
-      </Card>
-      <Card title={t('backupsPage.restoresTitle')}>
-        {restoresContent}
-      </Card>
+      <RestoreRequestCard operatorId={operatorId} profile={profile} coverage={coverage}
+        canWrite={canWrite} isMobile={isMobile} isPending={request.isPending} error={request.error} success={request.isSuccess} onRequest={requestRestore} />
+      <Stack spacing={1} sx={{ minWidth: 0 }}>
+        <RestoreJobsPanel restores={restores} profileId={profile.id} operatorId={operatorId} canWrite={canWrite} isMobile={isMobile}
+          approvingId={approve.isPending ? approval?.job.id : undefined} snapshotExpired={restoresRecovery.snapshotExpired} onApprove={openApproval}
+          pagination={{ page: restoresPagination.page, hasPrevious: restoresPagination.hasPrevious, onPrevious: previousRestoresPage, onNext: nextRestoresPage }} />
+        <div role="status" aria-live="polite">
+          {approve.isSuccess ? <StatusChip label={t('backupsPage.approveSuccess')} tone="success" /> : null}
+        </div>
+      </Stack>
     </Grid>
-    <Card title={t('backupsPage.jobsTitle')}>{jobsContent}</Card>
-    <ConfirmDialog open={Boolean(approval)} title={t('backupsPage.approveRestore')}
-      description={<Text sx={{ whiteSpace: 'pre-line' }}>{approvalDescription}</Text>}
-      confirmLabel={t('backupsPage.approveRestore')} tone="danger" loading={approve.isPending}
-      onClose={() => { if (!approve.isPending) setApproval(null); }}
-      onConfirm={() => {
-        if (!approval) return;
-        approve.mutate(approval.id, { onSettled: () => setApproval(null) });
-      }} />
+    <BackupJobsPanel jobs={jobs} profileId={profile.id} canRun={canRun} canWrite={canWrite} isMobile={isMobile}
+      isRunPending={run.isPending} snapshotExpired={jobsRecovery.snapshotExpired} onRun={openRun}
+      pagination={{ page: jobsPagination.page, hasPrevious: jobsPagination.hasPrevious, onPrevious: previousJobsPage, onNext: nextJobsPage }} />
+    {runSucceeded ? <StatusChip label={t('backupsPage.runFinished')} tone="success" /> : null}
+    {run.isSuccess && !runSucceeded ? <StatusChip tone={runHasBlockingFailure ? 'error' : 'warning'}
+      label={t('backupsPage.runNeedsAttention', { components: runIncompleteComponents.length ? format.list(runIncompleteComponents.map(component => domainLabel(component))) : t('common.none') })} /> : null}
+    <ConfirmDialog open={Boolean(runConfirmation)} title={t('backupsPage.runJobs')}
+      description={t('backupsPage.confirmRun', { profile: profile.id, deployment: profile.deploymentId, components: runComponents.length ? format.list(runComponents.map(component => domainLabel(component))) : t('backupsPage.noConfiguredComponents') })}
+      confirmLabel={t('backupsPage.runJobs')} cancelLabel={t('common.cancel')} loading={run.isPending}
+      onClose={() => { if (!run.isPending) setRunConfirmation(null); }} onConfirm={() => runConfirmation && run.mutate(runConfirmation)}>
+      {run.error ? <LocalizedErrorState inline message={localizedOpsErrorMessage(run.error, t)} /> : null}
+    </ConfirmDialog>
+    {approval ? <RestoreApprovalDialog key={approval.job.id} approval={approval.job} jobs={approvalEvidence.data ?? []} operatorId={operatorId}
+      isMobile={isMobile} pending={approve.isPending} evidencePending={approvalEvidence.isFetching} evidenceError={approvalEvidence.error} error={approve.error}
+      onClose={() => { if (!approve.isPending) { approvalIntent.current = null; setApproval(null); } }}
+      onConfirm={input => submitApproval(approval.job, input)} /> : null}
   </Stack>;
 }

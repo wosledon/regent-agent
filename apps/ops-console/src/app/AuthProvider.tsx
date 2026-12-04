@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { authBootstrapFailure, buildLoginPath, isPublicAuthRoute } from '@regent/ui-shared';
-import { api, OPS_PERMISSION_DENIED_EVENT, OPS_UNAUTHORIZED_EVENT, type OperatorSession } from '../lib/api';
+import { api, OPS_UNAUTHORIZED_EVENT, type OperatorSession } from '../lib/api';
+import { parseOperatorSession } from '../lib/operatorSession';
 import { AuthContext, type AuthStatus } from './AuthContext';
 
 const legacyStorageKey = 'regent.ops.user';
-const permissionMessage = 'Permission denied. Your account is not authorized for Operations.';
-const bootstrapErrorMessage = 'Unable to verify your session. Check your connection and retry.';
 
 function clearLegacySession() {
   try { sessionStorage.removeItem(legacyStorageKey); } catch { /* Storage can be unavailable in hardened browser contexts. */ }
@@ -19,6 +19,8 @@ type BootstrapOutcome =
   | { requestGeneration: number; kind: 'permission-denied' | 'error'; error: unknown };
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const { t } = useTranslation();
+  const translateRef = useRef(t);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -29,6 +31,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [status, setStatus] = useState<AuthStatus>('checking');
   const [user, setUser] = useState<OperatorSession | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => { translateRef.current = t; }, [t]);
 
   const clearLocalState = useCallback(() => {
     generation.current += 1;
@@ -42,7 +46,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const readSession = useCallback(async (): Promise<BootstrapOutcome> => {
     const requestGeneration = ++generation.current;
     try {
-      return { requestGeneration, kind: 'authenticated', user: await api.me() };
+      return { requestGeneration, kind: 'authenticated', user: parseOperatorSession(await api.me()) };
     } catch (cause) {
       const failure = authBootstrapFailure(cause);
       return failure === 'anonymous'
@@ -66,7 +70,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setStatus('authenticated');
       return;
     }
-    setError(outcome.kind === 'permission-denied' ? permissionMessage : bootstrapErrorMessage);
+    setError(outcome.kind === 'permission-denied'
+      ? translateRef.current('common.errors.permissionDenied')
+      : translateRef.current('common.errors.sessionVerification'));
     setStatus(outcome.kind);
   }, [clearLocalState, queryClient]);
 
@@ -93,19 +99,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const target = `${current.pathname}${current.search}${current.hash}`;
       if (current.pathname !== '/login') navigateRef.current(buildLoginPath(target), { replace: true });
     };
-    const onPermissionDenied = () => {
-      generation.current += 1;
-      clearLegacySession();
-      queryClient.clear();
-      setUser(null);
-      setError(permissionMessage);
-      setStatus('permission-denied');
-    };
     window.addEventListener(OPS_UNAUTHORIZED_EVENT, onUnauthorized);
-    window.addEventListener(OPS_PERMISSION_DENIED_EVENT, onPermissionDenied);
     return () => {
       window.removeEventListener(OPS_UNAUTHORIZED_EVENT, onUnauthorized);
-      window.removeEventListener(OPS_PERMISSION_DENIED_EVENT, onPermissionDenied);
     };
   }, [clearLocalState, queryClient]);
 

@@ -14,16 +14,32 @@ const visibleCopyProperties = new Set([
 ]);
 const rawStatusProperties = new Set([
   'status', 'severity', 'state', 'health', 'mode', 'scope', 'level', 'overallStatus', 'coverageStatus',
-  'rpoStatus', 'rtoStatus'
+  'rpoStatus', 'rtoStatus', 'component'
 ]);
 const expectedScopedFiles = [
-  '../App.tsx', '../components/LocalizedStates.tsx', '../components/OperationsLink.tsx', '../pages/OverviewPage.tsx', '../pages/TenantsPage.tsx',
-  '../pages/SupportPage.tsx', '../pages/BackupsPage.tsx', '../pages/AuditPage.tsx', '../pages/StatusPage.tsx',
-  '../pages/ObservabilityPage.tsx'
+  '../App.tsx', '../app/AppShell.tsx', '../app/AuthProvider.tsx', '../app/PublicStatusLayout.tsx',
+  '../components/AppErrorBoundary.tsx', '../components/LocalizedStates.tsx', '../components/OperationsDialog.tsx', '../components/OperationsLink.tsx',
+  '../components/audit/AuditDetailDialog.tsx', '../components/audit/AuditFilters.tsx', '../components/audit/AuditList.tsx',
+  '../components/backups/BackupCoveragePanel.tsx', '../components/backups/BackupJobsPanel.tsx',
+  '../components/backups/BackupProfileForm.tsx', '../components/backups/CursorPagination.tsx',
+  '../components/backups/RestoreApprovalDialog.tsx', '../components/backups/RestoreJobsPanel.tsx',
+  '../components/backups/RestoreRequestCard.tsx',
+  '../components/incidents/IncidentDialogs.tsx',
+  '../components/overview/OverviewCard.tsx', '../components/overview/OverviewFreshness.tsx', '../components/overview/DeploymentProfileCard.tsx',
+  '../components/observability/AlertDialogs.tsx', '../components/observability/ObservabilityLists.tsx',
+  '../components/observability/ObservabilityLoadMore.tsx',
+  '../components/observability/SloEditorDialog.tsx',
+  '../pages/OverviewPage.tsx', '../pages/TenantsPage.tsx', '../pages/TenantDetailPage.tsx', '../pages/SupportPage.tsx', '../pages/BackupsPage.tsx',
+  '../pages/AuditPage.tsx', '../pages/StatusPage.tsx', '../pages/ObservabilityPage.tsx'
 ];
 const allowedFiles = new Set(expectedScopedFiles);
 const existingOutOfScopeFiles = ['../pages/LoginPage.tsx'];
-const sourceGlob = import.meta.glob(['../App.tsx', '../components/*.tsx', '../pages/*Page.tsx', '!../components/*.test.tsx'], {
+const sourceGlob = import.meta.glob([
+  '../App.tsx', '../app/*.tsx', '../components/*.tsx', '../components/audit/*.tsx', '../components/backups/*.tsx',
+  '../components/incidents/*.tsx', '../components/observability/*.tsx', '../components/overview/*.tsx', '../pages/*Page.tsx',
+  '!../app/*.test.tsx', '!../components/*.test.tsx', '!../components/audit/*.test.tsx', '!../components/backups/*.test.tsx',
+  '!../components/incidents/*.test.tsx', '!../components/observability/*.test.tsx', '!../components/overview/*.test.tsx'
+], {
   query: '?raw', import: 'default', eager: true
 }) as Record<string, string>;
 const discoveredFiles = Object.keys(sourceGlob).sort();
@@ -235,6 +251,44 @@ describe('Ops Console localization audit', () => {
       visit(source);
     }
     for (const key of domainLabelKeys) expect(i18n.exists(key), key).toBe(true);
+    for (const key of [
+      'tenantsPage.updating', 'tenantsPage.resultSummary', 'supportPage.updating', 'supportPage.noTenantOptions',
+      'backupsPage.profileSelectorLabel', 'backupsPage.profileVersion', 'backupsPage.changeReason',
+      'backupsPage.tenantRequired', 'backupsPage.selfApprovalExplanation', 'backupsPage.evidenceRef',
+      'backupsPage.backupSetSnapshotUnavailable',
+      'backupsPage.reconcileRestore', 'backupsPage.approvalAttemptedExplanation', 'backupsPage.approvalReconcilerRequired',
+      'backupsPage.approvalAttemptIncomplete', 'backupsPage.approvalReconciliationEvidenceIncomplete', 'backupsPage.approvalAttemptConflict',
+      'backupsPage.targetRpo', 'backupsPage.targetRto', 'backupsPage.snapshotFreshness',
+      'backupsPage.snapshotAt', 'backupsPage.evidenceScope', 'backupsPage.evidenceScopeLocal',
+      'backupsPage.evidenceScopeOffsite', 'backupsPage.evidenceScopeLocalAndOffsite',
+      'backupsPage.offsiteUnverified', 'backupsPage.notMeasured', 'backupsPage.manifestVerification',
+      'backupsPage.sharedRecoveryPoint', 'backupsPage.freshnessStatus', 'backupsPage.unsupportedEvidence',
+      'backupsPage.validation.pitrWithoutFull', 'common.requestIdValue',
+      'common.errors.permissionDenied', 'common.errors.notFound',
+      'auditPage.exportCurrentPage', 'auditPage.exportNotice', 'auditPage.invalidCursor',
+      'auditPage.resetToFirstPage', 'auditPage.originatingRequestId', 'auditPage.limitations',
+      'auditPage.invalidTimestamp', 'auditPage.invalidTimestampRange', 'auditPage.textFilterTooLong', 'auditPage.unsafeTextFilter',
+      'auditPage.applyFilters', 'auditPage.beforeStatus', 'auditPage.afterStatus',
+      'auditPage.evidence.kind.backup', 'auditPage.evidence.backupTargetSha256',
+      'auditPage.evidence.scope', 'auditPage.evidence.decision', 'auditPage.evidence.severity',
+      'auditPage.evidence.level', 'auditPage.evidence.outcome', 'auditPage.evidence.components',
+      'tenantDetailPage.reasonRecorded', 'tenantDetailPage.requestId',
+      'overviewPage.deploymentProfileTitle', 'overviewPage.deploymentId', 'overviewPage.environment',
+      'overviewPage.buildVersion', 'overviewPage.operationsStorage', 'overviewPage.operationsStorageValue',
+      'overviewPage.profileReadAt', 'overviewPage.freshnessLoaded', 'overviewPage.freshnessSnapshot',
+      'overviewPage.freshnessUnknown', 'overviewPage.summaryUnavailable', 'overviewPage.backupProfileContext',
+      'overviewPage.noActiveAlertsLoaded', 'overviewPage.grantBreakdown', 'overviewPage.tenantResources',
+      'overviewPage.tenantStatuses', 'overviewPage.deferredScope', 'statusPage.checkedAt', 'statusPage.description',
+      'backupsPage.selectionRequiredTitle', 'backupsPage.selectionRequiredDescription',
+      'backupsPage.invalidProfileTitle', 'backupsPage.invalidProfileDescription',
+      'backupsPage.deploymentMismatchTitle', 'backupsPage.deploymentMismatchDescription', 'backupsPage.deploymentUnverified'
+    ]) {
+      for (const locale of ['zh-CN', 'en-US']) {
+        const resource = i18n.getResource(locale, 'translation', key);
+        expect(resource, `${locale}: ${key}`).toEqual(expect.any(String));
+        expect((resource as string).trim(), `${locale}: ${key}`).not.toBe('');
+      }
+    }
     for (const key of pluralKeys) {
       for (const locale of ['zh-CN', 'en-US']) {
         for (const suffix of ['one', 'other']) {
@@ -242,6 +296,49 @@ describe('Ops Console localization audit', () => {
           expect(resource, `${locale}: ${key}_${suffix}`).toEqual(expect.any(String));
           expect((resource as string).trim(), `${locale}: ${key}_${suffix}`).not.toBe('');
         }
+      }
+    }
+  });
+
+  it('does not describe unverified local deployment storage in overview resources', () => {
+    for (const locale of ['zh-CN', 'en-US']) {
+      const resources = resourceMap(i18n.getResourceBundle(locale, 'translation'));
+      const overview = Object.entries(resources).filter(([key]) => key.startsWith('overviewPage.'))
+        .map(([, value]) => value).join(' ');
+      expect(overview).not.toMatch(/SQLite|本地文件|无容器|local files|no containers/i);
+      expect(resources['overviewPage.operationsStorageValue']).toMatch(locale === 'zh-CN' ? /仅限运营/ : /Operations only/);
+    }
+  });
+
+  it('describes sanitized service availability without claiming local service topology', () => {
+    for (const locale of ['zh-CN', 'en-US']) {
+      const resources = resourceMap(i18n.getResourceBundle(locale, 'translation'));
+      const status = Object.entries(resources).filter(([key]) => key.startsWith('statusPage.'))
+        .map(([, value]) => value).join(' ');
+      expect(resources['statusPage.description']).toMatch(locale === 'zh-CN' ? /服务可用性/ : /service availability/i);
+      expect(status).not.toMatch(/本地服务|本地拓扑|local service|local topology/i);
+    }
+  });
+
+  it('describes manifest verification without claiming measured service RTO', () => {
+    for (const locale of ['zh-CN', 'en-US']) {
+      const resources = resourceMap(i18n.getResourceBundle(locale, 'translation'));
+      expect(resources['backupsPage.verificationModeValue']).toMatch(locale === 'zh-CN' ? /manifest 完整性验证/ : /Manifest integrity verification/);
+      expect(resources['backupsPage.manifestVerificationExplanation']).toMatch(locale === 'zh-CN' ? /不恢复服务/ : /does not restore service/);
+      expect(resources['backupsPage.manifestVerificationExplanation']).toMatch(/RTO\/RPO/);
+      expect(resources['backupsPage.description']).not.toMatch(locale === 'zh-CN' ? /有效 RTO|已测量 RTO/ : /effective RTO|measured RTO/i);
+      expect(resources['backupsPage.effectiveRto']).toMatch(locale === 'zh-CN' ? /RTO 证据/ : /RTO evidence/);
+    }
+  });
+
+  it('provides domain resources for audit decisions and outcomes', () => {
+    for (const value of ['created', 'approved', 'revoked', 'applied', 'skipped', 'conflicting']) {
+      const key = domainLabelKey(value);
+      expect(key, `${value} domain label`).not.toBeNull();
+      for (const locale of ['zh-CN', 'en-US']) {
+        const resource = i18n.getResource(locale, 'translation', key!);
+        expect(resource, `${locale}: ${value}`).toEqual(expect.any(String));
+        expect((resource as string).trim()).not.toBe('');
       }
     }
   });

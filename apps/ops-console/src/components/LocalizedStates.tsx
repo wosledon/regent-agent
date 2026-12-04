@@ -28,9 +28,10 @@ export interface LocalizedErrorStateProps {
   inline?: boolean;
   stale?: boolean;
   permissionDenied?: boolean;
+  requestId?: string | null;
 }
 
-export function LocalizedErrorState({ message, onRetry, inline = false, stale = false, permissionDenied = false }: LocalizedErrorStateProps) {
+export function LocalizedErrorState({ message, onRetry, inline = false, stale = false, permissionDenied = false, requestId }: LocalizedErrorStateProps) {
   const { t } = useTranslation();
   const denied = permissionDenied || message === t('common.errors.permissionDenied');
   return (
@@ -43,6 +44,7 @@ export function LocalizedErrorState({ message, onRetry, inline = false, stale = 
       <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
         {stale ? <FreshnessBadge freshness="stale" label={t('common.domain.stale')} /> : null}
         <Text component="span" variant="secondary" sx={{ color: 'inherit' }}>{message}</Text>
+        {requestId ? <Text component="code" variant="mono" sx={{ userSelect: 'text' }}>{t('common.requestIdValue', { id: requestId })}</Text> : null}
       </Stack>
     </Alert>
   );
