@@ -71,6 +71,25 @@ corepack pnpm --filter @regent/ops-console dev
 - Operations API：http://localhost:5082
 - OpenAPI：http://localhost:5080/openapi/v1.json
 
+### 局域网访问
+
+默认所有端口只绑定 `127.0.0.1`。需要同一局域网内的其他设备访问时，在 `.env` 中设置：
+
+```bash
+REGENT_BIND_HOST=0.0.0.0
+CONTROLPLANE_ENVIRONMENT=Development
+CONTROLPLANE_FRONTEND_ORIGIN=http://<LAN-IP>:5173
+OPERATIONS_FRONTEND_ORIGIN=http://<LAN-IP>:4173
+```
+
+然后重建受影响的容器：
+
+```bash
+docker compose -f compose.yaml -f compose.override.yaml -f compose.dev.yaml up -d --no-deps controlplane operations tenant-dashboard ops-console
+```
+
+访问 `http://<LAN-IP>:5173` 和 `http://<LAN-IP>:4173`。后端 `5080/5081/5082` 仍只绑定回环地址，由前端 nginx 代理。该模式适合可信局域网内的 HTTP 调试；`CONTROLPLANE_ENVIRONMENT=Development` 才会允许 HTTP Origin 和非 Secure Cookie。生产或不可信网络必须保持 HTTPS overlay 或宿主机反向代理，不能用 HTTP 暴露登录。
+
 ### Docker Compose 生产配置
 
 开发基础文件 `compose.yaml` 保持本地模式：SQLite、本地对象存储、本地 keyvault，所有发布端口只绑定 `127.0.0.1`。生产 overlay 不自动加载仅限本机的 `compose.override.yaml`。

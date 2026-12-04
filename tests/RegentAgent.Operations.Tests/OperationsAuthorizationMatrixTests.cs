@@ -342,7 +342,7 @@ public sealed partial class OperationsApiTests
         Assert.Equal("http://localhost:4173", developmentOrigins[0]!.GetValue<string>());
         Assert.Equal("http://127.0.0.1:4173", developmentOrigins[1]!.GetValue<string>());
         var compose = await File.ReadAllTextAsync(Path.Combine(root, "compose.yaml"));
-        Assert.Contains("Operations__AllowedOrigins__0: \"http://localhost:4173\"", compose, StringComparison.Ordinal);
+        Assert.Contains("Operations__AllowedOrigins__0: \"${OPERATIONS_FRONTEND_ORIGIN:-http://localhost:4173}\"", compose, StringComparison.Ordinal);
         Assert.DoesNotContain("Operations__AllowedOrigins__1:", compose, StringComparison.Ordinal);
         Assert.DoesNotContain("Frontend__Origins__1:", compose, StringComparison.Ordinal);
 
