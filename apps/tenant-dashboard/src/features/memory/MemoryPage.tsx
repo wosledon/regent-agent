@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button, Card, ConfirmDialog, ContentContainer, DetailList, EmptyState, FilterBar,
-  FormField, FreshnessBadge, Grid, Icon, MetricCard, PageHeader, SectionHeader, Select,
+  FormField, FreshnessBadge, Grid, Icon, MetricCard, PageHeader, SectionHeader, SegmentedControl, Select,
   Stack, StatusChip, Text, TextInput
 } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +32,7 @@ export function MemoryPage() {
   const [selectedClaimId, setSelectedClaimId] = useState('');
   const [nominationScope, setNominationScope] = useState('');
   const [pendingDeleteClaimId, setPendingDeleteClaimId] = useState<string | null>(null);
+  const [view, setView] = useState<'recall' | 'review' | 'safety' | 'impact'>('recall');
   const [pendingClaimAction, setPendingClaimAction] = useState<{ id: string; content: string; action: 'archive' | 'forget' } | null>(null);
   const search = useQuery({
     queryKey: ['memory-search', query, scope],
@@ -92,6 +93,18 @@ export function MemoryPage() {
           <MetricCard label={t('memoryPage.claim')} value={format.number(selectedClaimId ? 1 : 0)} hint={selectedClaimId || t('memoryPage.selectARecalledClaim')} icon="knowledge" />
           <MetricCard label={t('common.version')} value={search.data ? format.number(toFiniteNumber(search.data.indexVersion)) : t('common.notAvailable')} hint={t('memoryPage.hybridRecall')} icon="database" />
         </Grid>
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          ariaLabel={t('memoryPage.workspaceSections')}
+          options={[
+            { value: 'recall', label: t('memoryPage.hybridRecall') },
+            { value: 'review', label: t('memoryPage.publicationReviewQueue') },
+            { value: 'safety', label: t('memoryPage.poisoningFindings') },
+            { value: 'impact', label: t('memoryPage.impactGraph') }
+          ]}
+        />
+        {view === 'recall' ? (
         <Stack direction="row" wrap spacing={2} alignItems="flex-start">
           <Stack sx={{ flex: '1 1 320px', minWidth: 0 }}>
             <MemoryCaptureForm onCaptured={invalidate} />
@@ -163,9 +176,10 @@ export function MemoryPage() {
             </Card>
           </Stack>
         </Stack>
-        <MemoryReviewQueue onChanged={invalidate} />
-        <MemorySafetyPanel onChanged={invalidate} />
-        <MemoryImpactPanel claimId={selectedClaimId} onChanged={invalidate} />
+        ) : null}
+        {view === 'review' ? <MemoryReviewQueue onChanged={invalidate} /> : null}
+        {view === 'safety' ? <MemorySafetyPanel onChanged={invalidate} /> : null}
+        {view === 'impact' ? <MemoryImpactPanel claimId={selectedClaimId} onChanged={invalidate} /> : null}
         <ConfirmDialog
           open={pendingDeleteClaimId !== null}
           title={t('common.delete')}

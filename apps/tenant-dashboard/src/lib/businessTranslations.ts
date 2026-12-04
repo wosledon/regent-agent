@@ -858,6 +858,7 @@ export const businessCopy = {
   "agentsPage.governanceControls": { zh: "治理控制", en: "Governance controls" },
   "agentsPage.assetsAndBaselines": { zh: "资产与基线", en: "Assets & baselines" },
   "organizationPage.workspaceSections": { zh: "组织工作区", en: "Organization workspace sections" },
+  "memoryPage.workspaceSections": { zh: "知识工作区", en: "Knowledge workspace sections" },
   "organizationPage.charterAndTenants": { zh: "章程与租户", en: "Charter & tenants" },
   "organizationPage.positionsAndHiring": { zh: "岗位与招聘", en: "Positions & hiring" },
   "modelsPage.addCatalogModel": { zh: "Add catalog model", en: "Add catalog model" },
