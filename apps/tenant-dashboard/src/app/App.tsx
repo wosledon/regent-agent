@@ -4,41 +4,42 @@ import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
 import { AppShell } from './AppShell';
 import { ComponentGalleryPage, EmptyState, ErrorState, LoadingState, buildLoginPath } from '@regent/ui-shared';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { LocalizedPermissionDenied } from '../features/common/LocalizedPermissionDenied';
 import { canAccessTenantSection, canReadChat, canReadCollaboration, getTenantAccess, type TenantSection } from './accessPolicy';
 import { LoginPage } from '../pages/LoginPage';
-import { SettingsPage } from '../pages/SettingsPage';
-import { DashboardPage } from '../features/dashboard/DashboardPage';
-import { ButlerPage } from '../features/butler/ButlerPage';
-import { ProjectListPage } from '../features/projects/ProjectListPage';
-import { ProjectDetailPage } from '../features/projects/ProjectDetailPage';
-import { DeliveryPage } from '../features/projects/DeliveryPage';
-import { EmployeeListPage } from '../features/organization/EmployeeListPage';
-import { OrganizationPage } from '../features/organization/OrganizationPage';
-import { EmployeeDetailPage } from '../features/organization/EmployeeDetailPage';
-import { CollaborationPage } from '../features/collaboration/CollaborationPage';
-import { ApprovalListPage } from '../features/governance/ApprovalListPage';
-import { ApprovalPage } from '../features/governance/ApprovalPage';
-import { ActionCenterPage } from '../features/governance/ActionCenterPage';
-import { CompliancePage } from '../features/governance/CompliancePage';
-import { GovernancePage } from '../features/governance/GovernancePage';
-import { LifecyclePage } from '../features/governance/LifecyclePage';
-import { IncidentsPage } from '../features/governance/IncidentsPage';
-import { NotificationsPage } from '../features/governance/NotificationsPage';
-import { MessagesPage } from '../features/chat/MessagesPage';
-import { WorkflowsPage } from '../features/workflows/WorkflowsPage';
-import { MemoryPage } from '../features/memory/MemoryPage';
-import { PerformancePage } from '../features/performance/PerformancePage';
-import { PerformanceActionsPage } from '../features/performance/PerformanceActionsPage';
-import { RecruitmentPage } from '../features/performance/RecruitmentPage';
-import { AgentGovernancePage } from '../features/agents/AgentGovernancePage';
-import { EvaluationPage } from '../features/evaluation/EvaluationPage';
-import { BudgetPage } from '../features/budget/BudgetPage';
-import { BillingPage } from '../features/billing/BillingPage';
-import { RuntimePolicyPage } from '../features/budget/RuntimePolicyPage';
-import { ModelsPage } from '../features/models/ModelsPage';
-import { JournalPage } from '../features/journal/JournalPage';
+
+const SettingsPage = lazy(() => import('../pages/SettingsPage').then(module => ({ default: module.SettingsPage })));
+const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage').then(module => ({ default: module.DashboardPage })));
+const ButlerPage = lazy(() => import('../features/butler/ButlerPage').then(module => ({ default: module.ButlerPage })));
+const ProjectListPage = lazy(() => import('../features/projects/ProjectListPage').then(module => ({ default: module.ProjectListPage })));
+const ProjectDetailPage = lazy(() => import('../features/projects/ProjectDetailPage').then(module => ({ default: module.ProjectDetailPage })));
+const DeliveryPage = lazy(() => import('../features/projects/DeliveryPage').then(module => ({ default: module.DeliveryPage })));
+const EmployeeListPage = lazy(() => import('../features/organization/EmployeeListPage').then(module => ({ default: module.EmployeeListPage })));
+const OrganizationPage = lazy(() => import('../features/organization/OrganizationPage').then(module => ({ default: module.OrganizationPage })));
+const EmployeeDetailPage = lazy(() => import('../features/organization/EmployeeDetailPage').then(module => ({ default: module.EmployeeDetailPage })));
+const CollaborationPage = lazy(() => import('../features/collaboration/CollaborationPage').then(module => ({ default: module.CollaborationPage })));
+const ApprovalListPage = lazy(() => import('../features/governance/ApprovalListPage').then(module => ({ default: module.ApprovalListPage })));
+const ApprovalPage = lazy(() => import('../features/governance/ApprovalPage').then(module => ({ default: module.ApprovalPage })));
+const ActionCenterPage = lazy(() => import('../features/governance/ActionCenterPage').then(module => ({ default: module.ActionCenterPage })));
+const CompliancePage = lazy(() => import('../features/governance/CompliancePage').then(module => ({ default: module.CompliancePage })));
+const GovernancePage = lazy(() => import('../features/governance/GovernancePage').then(module => ({ default: module.GovernancePage })));
+const LifecyclePage = lazy(() => import('../features/governance/LifecyclePage').then(module => ({ default: module.LifecyclePage })));
+const IncidentsPage = lazy(() => import('../features/governance/IncidentsPage').then(module => ({ default: module.IncidentsPage })));
+const NotificationsPage = lazy(() => import('../features/governance/NotificationsPage').then(module => ({ default: module.NotificationsPage })));
+const MessagesPage = lazy(() => import('../features/chat/MessagesPage').then(module => ({ default: module.MessagesPage })));
+const WorkflowsPage = lazy(() => import('../features/workflows/WorkflowsPage').then(module => ({ default: module.WorkflowsPage })));
+const MemoryPage = lazy(() => import('../features/memory/MemoryPage').then(module => ({ default: module.MemoryPage })));
+const PerformancePage = lazy(() => import('../features/performance/PerformancePage').then(module => ({ default: module.PerformancePage })));
+const PerformanceActionsPage = lazy(() => import('../features/performance/PerformanceActionsPage').then(module => ({ default: module.PerformanceActionsPage })));
+const RecruitmentPage = lazy(() => import('../features/performance/RecruitmentPage').then(module => ({ default: module.RecruitmentPage })));
+const AgentGovernancePage = lazy(() => import('../features/agents/AgentGovernancePage').then(module => ({ default: module.AgentGovernancePage })));
+const EvaluationPage = lazy(() => import('../features/evaluation/EvaluationPage').then(module => ({ default: module.EvaluationPage })));
+const BudgetPage = lazy(() => import('../features/budget/BudgetPage').then(module => ({ default: module.BudgetPage })));
+const BillingPage = lazy(() => import('../features/billing/BillingPage').then(module => ({ default: module.BillingPage })));
+const RuntimePolicyPage = lazy(() => import('../features/budget/RuntimePolicyPage').then(module => ({ default: module.RuntimePolicyPage })));
+const ModelsPage = lazy(() => import('../features/models/ModelsPage').then(module => ({ default: module.ModelsPage })));
+const JournalPage = lazy(() => import('../features/journal/JournalPage').then(module => ({ default: module.JournalPage })));
 
 function ReadAccessDenied() {
   return <LocalizedPermissionDenied compact />;
@@ -75,9 +76,15 @@ function ProtectedShell() {
   return <AppShell />;
 }
 
+function RouteFallback() {
+  const { t } = useTranslation();
+  return <LoadingState label={t('common.loading')} />;
+}
+
 export function App() {
   return (
     <AuthProvider>
+      <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route element={<ProtectedShell />}>
@@ -119,6 +126,7 @@ export function App() {
         } /> : null}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </AuthProvider>
   );
 }
