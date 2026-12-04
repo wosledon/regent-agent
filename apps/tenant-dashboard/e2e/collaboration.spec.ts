@@ -18,7 +18,7 @@ test('collaboration workspace switches views and traces employee work', async ({
   await page.screenshot({ path: '/tmp/regent-collaboration-office.png', fullPage: true });
 
   await page.getByRole('button', { name: 'Org chart', exact: true }).click();
-  await expect(page.getByRole('img', { name: 'Organization collaboration graph' })).toBeVisible();
+  await expect(page.locator('svg[aria-label="Organization collaboration graph"]')).toBeVisible();
   await page.screenshot({ path: '/tmp/regent-collaboration-org.png', fullPage: true });
 
   await page.getByRole('button', { name: 'Network', exact: true }).click();

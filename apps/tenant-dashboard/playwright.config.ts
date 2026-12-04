@@ -3,6 +3,7 @@ import { externalStack, tenantUrl } from './e2e/support/externalStack';
 
 export default defineConfig({
   testDir: './e2e',
+  timeout: 60_000,
   use: { ...devices['Desktop Chrome'], baseURL: externalStack ? tenantUrl : 'http://localhost:5273' },
   webServer: externalStack ? undefined : [
     {

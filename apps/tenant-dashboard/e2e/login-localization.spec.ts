@@ -41,6 +41,17 @@ const opsCopy = {
   }
 } as const;
 
+const operatorSession = {
+  email: 'operator@example.test', display_name: 'Browser Operator', role: 'SRE',
+  auth_method: 'Development', session_kind: 'Operator',
+  capabilities: [
+    'ops.session.read', 'tenants.read', 'tenants.write', 'support.read', 'support.write',
+    'platform.read', 'platform.write', 'observability.read', 'observability.write',
+    'backups.read', 'backups.write', 'restores.request', 'restores.approve', 'audit.read'
+  ],
+  operator_id: 'operator-demo', roles: ['SRE'], can_write: true, can_read_audit: true, emergency: null
+};
+
 const urls: Record<AppName, string> = {
   tenant: tenantUrl,
   ops: opsUrl
@@ -174,6 +185,7 @@ test('Tenant shows localized checking and safe error feedback', async ({ page })
   await expect(page.getByRole('heading', { name: tenantCopy['en-US'].title })).toBeVisible();
   await page.getByRole('combobox', { name: 'Authentication mode' }).click();
   await page.getByRole('option', { name: 'Password' }).click();
+  await page.getByPlaceholder('owner@example.test').fill('owner@example.test');
   await page.getByPlaceholder('At least 10 characters').fill('browser-test-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText(tenantCopy['en-US'].error)).toBeVisible();
@@ -225,13 +237,11 @@ test('Tenant signed-in state offers working Continue and Logout actions', async 
 test('Ops authenticated Operator follows a safe return target', async ({ page }) => {
   skipMockedAuthInExternalStack();
   await seedLocale(page, 'en-US');
+  await page.route('**/ops/**', route => route.abort());
   await page.route('**/ops/auth/me', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({
-      email: 'operator@example.test', display_name: 'Browser Operator', role: 'SRE',
-      auth_method: 'Development', session_kind: 'Operator', capabilities: []
-    })
+    body: JSON.stringify(operatorSession)
   }));
   await page.route('**/ops/backups', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.route('**/ops/backup-coverage/default', route => route.fulfill({
@@ -301,13 +311,11 @@ for (const locale of ['zh-CN', 'en-US'] as const) {
     skipMockedAuthInExternalStack();
     const copy = opsCopy[locale];
     await seedLocale(page, locale);
+    await page.route('**/ops/**', route => route.abort());
     await page.route('**/ops/auth/me', route => route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        email: 'operator@example.test', display_name: 'Browser Operator', role: 'SRE',
-        auth_method: 'Development', session_kind: 'Operator', capabilities: []
-      })
+      body: JSON.stringify(operatorSession)
     }));
     await page.route('**/ops/tenants', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
     await page.route('**/ops/support-grants', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
