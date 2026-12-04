@@ -100,6 +100,20 @@ public sealed class CrossFeatureProjectionTests
     }
 
     [Fact]
+    public async Task New_projects_start_proposed_and_on_track()
+    {
+        await using var db = CreateDb();
+        var tenantId = Guid.NewGuid();
+        var service = new ProjectService(db, new TestTenantContext(tenantId), TimeProvider.System, new AllowQuotaGuard());
+
+        var detail = await service.CreateAsync(
+            new CreateProjectDto("New Project", "Owner", "Mission", 14, 1_000, "CNY"), CancellationToken.None);
+
+        Assert.Equal(ProjectStage.Proposed, detail.Project.Stage);
+        Assert.Equal(ProjectHealth.OnTrack, detail.Project.Health);
+    }
+
+    [Fact]
     public async Task Offboarding_interrupts_active_tasks_and_clears_leases()
     {
         await using var db = CreateDb();

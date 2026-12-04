@@ -28,7 +28,7 @@ public sealed class ProjectService(RegentDbContext db, ITenantContext tenant, Ti
         var record = new ProjectRecord
         {
             Id = Guid.NewGuid(), TenantId = tenant.TenantId.Value, Name = input.Name, Mission = input.Mission,
-            Owner = input.Owner, Stage = ProjectStage.Proposed, Health = ProjectHealth.PendingAcceptance,
+            Owner = input.Owner, Stage = ProjectStage.Proposed, Health = ProjectHealth.OnTrack,
             TargetAt = clock.GetUtcNow().AddDays(input.TargetDays), BudgetMinor = input.BudgetMinor,
             Currency = input.Currency, UpdatedAt = clock.GetUtcNow()
         };
