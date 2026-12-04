@@ -128,6 +128,8 @@ corepack pnpm test
 corepack pnpm build
 corepack pnpm --filter @regent/tenant-dashboard exec playwright install chromium
 corepack pnpm test:e2e
+corepack pnpm --filter @regent/tenant-dashboard audit:pages
+corepack pnpm --filter @regent/tenant-dashboard audit:a11y
 python3 scripts/validate-docs.py
 python3 scripts/test-production-compose.py -v
 python3 -m unittest discover -s tests/scripts -v

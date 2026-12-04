@@ -5,7 +5,7 @@
 - 读者：前端研发、设计、QA、架构
 - 关联文档：[后端技术文档](./Regent-Agent-后端技术文档.md)、[租户仪表盘信息架构](./design/35-tenant-dashboard-information-architecture.md)、[国际化与本地化](./design/37-internationalization-and-localization.md)、[内部通知中心](./design/41-internal-notification-center.md)、[前端页面与路由地图](./design/48-frontend-route-map.md)
 
-> 当前 React workspace、UI.Shared、组件展示页、Tenant Dashboard 全部 32 个路由和 Ops Console 当前路由页面已完成 Regent Ledger 视觉与交互重设计；完整 WCAG 2.2 AA 审计、真实 Provider 状态和生产发布仍在后续阶段。
+> 当前 React workspace、UI.Shared、组件展示页、Tenant Dashboard 全部 32 个路由和 Ops Console 当前路由页面已完成 Regent Ledger 视觉与交互重设计；自动化 axe WCAG 2.2 AA 扫描已覆盖 Tenant、Ops 和匿名页面，真实 Provider 状态、生产发布和人工 WCAG 2.2 AA 审计仍在后续阶段。
 
 ### 当前本地实现
 
