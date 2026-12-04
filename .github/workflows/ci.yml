@@ -112,7 +112,10 @@ jobs:
       - run: |
           ASPNETCORE_ENVIRONMENT=Development \
           ASPNETCORE_URLS=http://127.0.0.1:5080 \
-          Storage__UseInMemory=true \
+          Storage__Provider=Sqlite \
+          Storage__UseInMemory=false \
+          ConnectionStrings__Sqlite="Data Source=/tmp/regent-e2e.db" \
+          Storage__ObjectRoot=/tmp/regent-e2e-objects \
           Identity__AllowDemoLogin=true \
           dotnet run --project src/RegentAgent.ControlPlane/RegentAgent.ControlPlane.csproj --no-build --configuration Release &
           echo $! > /tmp/controlplane.pid
