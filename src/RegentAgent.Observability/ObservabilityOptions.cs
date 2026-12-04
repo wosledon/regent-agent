@@ -6,6 +6,7 @@ public sealed class ObservabilityOptions
     public bool Metrics { get; set; } = true;
     public bool Logs { get; set; } = true;
     public bool Traces { get; set; } = true;
+    public int MetricIntervalSeconds { get; set; } = 15;
     public double Sampling { get; set; } = 0.1;
     public string Redaction { get; set; } = "strict";
     public string? OtlpEndpoint { get; set; }
@@ -21,6 +22,8 @@ public sealed class ObservabilityOptions
         Redaction = Redaction.Trim().ToLowerInvariant();
         if (Profile is not ("off" or "local" or "otlp" or "elastic"))
             throw new InvalidOperationException("Observability profile must be off, local, otlp or elastic.");
+        if (MetricIntervalSeconds is < 5 or > 300)
+            throw new InvalidOperationException("Observability metric interval must be between 5 and 300 seconds.");
         if (Sampling is < 0 or > 1) throw new InvalidOperationException("Observability sampling must be between 0 and 1.");
         if (Redaction.Trim().ToLowerInvariant() != "strict")
             throw new InvalidOperationException("Observability redaction must be strict.");

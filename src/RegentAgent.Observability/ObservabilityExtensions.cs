@@ -22,6 +22,7 @@ public static class ObservabilityExtensions
             Metrics = ReadBool(section["Signals:Metrics"], true),
             Logs = ReadBool(section["Signals:Logs"], true),
             Traces = ReadBool(section["Signals:Traces"], true),
+            MetricIntervalSeconds = section.GetValue("MetricIntervalSeconds", 15),
             Sampling = double.TryParse(section["Sampling"], NumberStyles.Float, CultureInfo.InvariantCulture,
                 out var sampling) ? sampling : 0.1,
             Redaction = section["Redaction"] ?? "strict",
@@ -73,14 +74,23 @@ public static class ObservabilityExtensions
             {
                 metrics.AddAspNetCoreInstrumentation();
                 metrics.AddHttpClientInstrumentation();
-                if (options.Profile.Equals("local", StringComparison.OrdinalIgnoreCase)) metrics.AddConsoleExporter();
-                else metrics.AddOtlpExporter(exporter =>
-                {
-                    ConfigureExporter(exporter, options, "metrics");
-                });
+                if (options.Profile.Equals("local", StringComparison.OrdinalIgnoreCase))
+                    metrics.AddConsoleExporter((_, reader) => ConfigureMetricReader(reader, options));
+                else
+                    metrics.AddOtlpExporter((exporter, reader) =>
+                    {
+                        ConfigureExporter(exporter, options, "metrics");
+                        ConfigureMetricReader(reader, options);
+                    });
             });
         return services;
     }
+
+    internal static void ConfigureMetricReader(MetricReaderOptions reader, ObservabilityOptions options) =>
+        reader.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds =
+            options.MetricIntervalSeconds * MillisecondsPerSecond;
+
+    private const int MillisecondsPerSecond = 1000;
 
     private static void ConfigureExporter(OtlpExporterOptions exporter, ObservabilityOptions options, string signal)
     {
