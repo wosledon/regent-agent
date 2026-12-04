@@ -585,6 +585,9 @@ app.MapPost("/telemetry/browser", async (BrowserTelemetryBatch batch, HttpContex
 })
 .AllowAnonymous()
 .RequireRateLimiting("browser-telemetry")
+.WithDescription("Anonymous public browser diagnostics. The X-Regent-Telemetry-Key header is validated " +
+    "against Telemetry:IngestToken and is independent of the Operator-cookie session; it proves the " +
+    "request came through the trusted proxy, not caller authentication.")
 .Produces(StatusCodes.Status202Accepted)
 .Produces(StatusCodes.Status429TooManyRequests)
 .Produces<OpsErrorResponse>(StatusCodes.Status400BadRequest)
