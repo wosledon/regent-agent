@@ -134,6 +134,38 @@ public sealed class HttpProviderClientTests
     }
 
     [Fact]
+    public async Task Anthropic_adapter_streams_native_sse_without_translation()
+    {
+        var sse = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":5}}}\n\n"
+            + "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"hi\"}}\n\n"
+            + "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+        var handler = new FakeHttpMessageHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(sse, System.Text.Encoding.UTF8, "text/event-stream")
+        }));
+        using var http = new HttpClient(handler);
+        var client = new AnthropicProviderClient(http, new ProviderEndpointOptions
+        {
+            BaseUrl = "http://localhost/v1", MaxRetries = 0
+        });
+
+        var chunks = new List<ProviderStreamChunk>();
+        await foreach (var chunk in client.StreamAsync(new ProviderRequest("anthropic", "claude-test",
+            "anthropic_messages", "hello", 64, "secret", "{\"stream\":true,\"messages\":[]}"), CancellationToken.None))
+            chunks.Add(chunk);
+
+        Assert.Equal(3, chunks.Count);
+        Assert.Contains("message_start", chunks[0].Data);
+        Assert.Contains("content_block_delta", chunks[1].Data);
+        Assert.Contains("message_stop", chunks[2].Data);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("/v1/messages", request.Uri.AbsolutePath);
+        Assert.Equal("secret", request.Headers["x-api-key"]);
+        Assert.Equal("2023-06-01", request.Headers["anthropic-version"]);
+        Assert.True(JsonNode.Parse(request.Body!)!["stream"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public async Task Provider_router_selects_local_or_remote_by_configuration()
     {
         var local = new LocalProviderClient();
