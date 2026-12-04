@@ -19,13 +19,15 @@ internal sealed class PostgresTemporarySchema : IAsyncDisposable
         Name = name;
         ConnectionString = new NpgsqlConnectionStringBuilder(migrationConnectionString)
         {
-            SearchPath = $"{name}, public"
+            SearchPath = $"{name}, public",
+            Pooling = false
         }.ConnectionString;
         RuntimeConnectionString = new NpgsqlConnectionStringBuilder(migrationConnectionString)
         {
             SearchPath = $"{name}, public",
             Username = PostgresTestSupport.RuntimeRoleName,
-            Password = PostgresTestSupport.RuntimeRolePassword
+            Password = PostgresTestSupport.RuntimeRolePassword,
+            Pooling = false
         }.ConnectionString;
     }
 
