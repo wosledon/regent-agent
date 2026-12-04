@@ -93,12 +93,12 @@ flowchart TB
     OpsLogin["Operator 本地演示登录"] --> OpsShell["Ops AppShell"]
     OpsShell --> Overview["运营总览"]
     OpsShell --> Tenants["租户账户"]
-    OpsShell --> Resources["资源池"]
-    OpsShell --> Incidents["事件与值班"]
-    OpsShell --> Support["SupportGrant"]
+    OpsShell --> Support["支持授权"]
     OpsShell --> Backups["备份与恢复"]
     OpsShell --> Audit["运营审计"]
-    OpsShell --> Settings["运营设置"]
+    OpsShell --> Platform["平台状态"]
+    OpsShell --> Observability["可观测性"]
+    PublicStatus["公开状态 /status"]
 ```
 
 ## 5. Ops Console 路由表
@@ -106,17 +106,36 @@ flowchart TB
 | 路由 | 页面 | 主要角色 | 布局 | 核心组件 |
 |---|---|---|---|---|
 | `/login` | Operator 登录 | 匿名 | AuthLayout | 本地/demo Operator 入口、LocaleSwitch、安全错误反馈 |
-| `/` | 运营总览 | Ops Viewer | AppShell | 容量、事件、SLO 卡片 |
-| `/tenants` | 租户列表 | Tenant Admin | ListLayout | TenantAccountTable |
-| `/tenants/:tenantId` | 租户详情 | Tenant Admin | DetailLayout | 配额、状态、SupportGrant 历史 |
-| `/resources` | Runner/Gateway 池 | SRE | DetailLayout | RunnerPoolPanel |
-| `/incidents` | 事件与值班 | SRE/Security | ListLayout | IncidentTimeline |
-| `/support-grants` | 支持授权 | Security Auditor | ListLayout | SupportGrantPanel |
-| `/backups` | 备份与恢复 | SRE | DetailLayout | BackupStatusCard |
-| `/audit` | 运营审计 | Security Auditor | ListLayout | OpsAuditTable |
-| `/settings` | 运营设置 | Operator Admin | SettingsLayout | 角色、策略和值班配置 |
+| `/status` | 公开平台状态 | 匿名 | PublicStatusLayout | 公开健康快照、LocaleSwitch、返回控制台链接 |
+| `/` | 运营总览 | 全部当前读领域角色（Ops Viewer、SRE、OperationsAdmin、有效 BreakGlassOperator） | AppShell | `DeploymentProfileCard` 与 5 张 `OverviewCard`：部署配置、整体状态、活跃告警、待审批、备份覆盖、租户（共六张卡片） |
+| `/platform` | 运营平台状态 | `platform.read` | AppShell | 健康刷新、组件状态与已发布事件管理 |
+| `/platform#incidents` | 已发布事件锚点 | `platform.read` | AppShell | 定位到 `/platform` 的已发布事件卡片 |
+| `/tenants` | 租户列表 | `tenants.read` | ListLayout | TenantAccountTable |
+| `/tenants/:tenantId` | 租户详情 | `tenants.read` | DetailLayout | 账户元数据、状态/版本/原因、SupportGrant 历史与安全审计摘要；支持授权区域要求 `support.read`，缺少时显示本地化 PermissionDenied，不展示授权记录或空状态；配额展示延后 |
+| `/support-grants` | 支持授权 | `support.read` | ListLayout | SupportGrantPanel |
+| `/support` | 旧支持授权路由 | `support.read` | 安全替换 | 替换到 `/support-grants` 并保留 query/hash |
+| `/backups` | 备份与恢复 | `backups.read` | DetailLayout | Profile 选择、覆盖证据、组件作业、恢复审批与演练 |
+| `/backups?profileId=:profileId` | 备份 Profile 深链接 | `backups.read` | DetailLayout | 校验 URL Profile ID 与已认证部署后加载对应工作区 |
+| `/audit` | 运营审计 | `audit.read`（SRE、OperationsAdmin、SecurityAuditor、有效 BreakGlassOperator） | ListLayout | OpsAuditTable |
+| `/observability` | 可观测性 | `observability.read` | AppShell | 遥测、Elasticsearch、SLO、评估、告警与静默 |
+| `/observability#alerts` | 活跃告警锚点 | `observability.read` | AppShell | 定位到 `/observability` 的活跃告警卡片 |
+| `/observability#slos` | SLO 定义锚点 | `observability.read` | AppShell | 定位到 `/observability` 的 SLO 定义卡片 |
 
-Ops Viewer 满足 `OperatorReader`，可读取全部 `/ops` GET 和 `/ops/auth/me`；所有 `/ops` 状态变更端点另要求 `OperatorWriter`，因此 Viewer 的写入由服务端返回 403。前端禁用或隐藏写入口只改善体验，不替代服务端授权。
+运营总览当前固定为六张卡片：部署配置、整体状态、活跃告警、待审批、备份覆盖和租户。整体状态只将已确认的 `Degraded`/`Down` 组件计入异常数量，`Unknown` 组件以中性“状态未知”单独展示，不计入异常。待审批摘要缺失或无效时使用未知/default tone；只有校验后的正数显示警告、校验后的零显示成功。
+
+备份页与总览共享同一 Profile 解析策略：`/backups?profileId=:profileId` 必须是非空且匹配可用 Profile 的 ID；存在多个 Profile 且 URL 未指定时要求显式选择，绝不静默使用第一个。已认证部署 ID 已知时，Profile 的 `deploymentId` 必须匹配，否则拒绝加载工作区并显示部署不匹配；总览仅在唯一 Profile 且部署匹配时保留其 `profileId` 下钻链接。
+
+以下路由为暂缓项，不属于当前 Ops Console 实现：
+
+- `/resources`：Runner/Gateway 资源池，暂缓。
+- `/incidents`：独立事件与值班路由，暂缓；当前规范入口为 `/platform#incidents`。
+- `/settings`：运营设置，暂缓。
+
+`/ops/auth/me` 返回权威 `operator_id`、`roles`、`capabilities`、`can_write`、`can_read_audit` 和必填可空的 `emergency`。前端按 `Ordinal` 精确校验 canonical role 并重算角色/紧急上下文能力；导航和直接路由分别要求 `tenants.read`、`support.read`、`backups.read`、`platform.read`、`observability.read`、`audit.read`，页面动作要求对应写能力。Ops Viewer 可读取全部当前非审计领域但无写入口；TenantAdmin 仅租户读/写；SecurityAuditor 仅支持、平台、可观测性调查读和审计读；BillingAdmin 当前无业务数据路由；BreakGlassOperator 只有有效紧急会话才获得完整能力。前端禁用或隐藏入口只改善体验，不替代服务端授权。
+
+`/support-grants` 是支持授权规范路由，旧 `/support` 仅保留安全替换跳转。`/tenants/:tenantId` 展示账户元数据、状态/版本/原因、支持授权生命周期和最近运营操作；最近审计只消费安全摘要，包含按已解析 `tenant_id` 归属的租户恢复审计，不展示原始 reason 或 Details，也不展示尚未实现的 Billing 或 quota 结论。租户列表的搜索、状态、排序、方向和页码写入 URL；状态变更对话框必须填写原因、展示目标与影响、携带稳定写意图和 `If-Match` 版本，错误时保持打开，仅在成功后关闭，并对 409/412 提供本地化恢复指引。租户与支持授权列表在移动端使用卡片和全宽 44px 操作；支持授权禁止大小写不敏感的自批准，Pending/Active 到期后按 Expired 展示且不计入活跃数。
+
+`/audit` 消费 `GET /ops/audit` 的有界 keyset 分页，筛选、排序和游标写入 URL；详情使用 `GET /ops/audit/{id}`，只展示安全摘要、`reason_recorded`、`reason_sha256` 和封闭类型证据。前端不得请求、缓存或渲染原始 reason、Details、BeforeState、AfterState；备份目标只显示哈希，未知证据显示 Unknown。当前本地 JSON 存储不提供 WORM、哈希链、访问审计或完整导出，页面不得据此宣称这些能力。
 
 两个登录页的 demo 入口都要求服务端显式 opt-in：Tenant 使用默认 `false` 的 `Identity:AllowDemoLogin`，Ops 使用默认 `false` 的 `Operations:AllowDemoLogin`，且必须同时处于 `Development`。CI e2e 只对临时 Development 进程启用，生产配置不启用。
 
@@ -138,7 +157,10 @@ Ops Viewer 满足 `OperatorReader`，可读取全部 `/ops` GET 和 `/ops/auth/m
 - URL 保存可分享的筛选、分页、标签页和选中对象。
 - 下钻保留来源筛选和返回位置。
 - 页面刷新后恢复路由和 Query 状态。
-- 无权限页面显示 PermissionDenied，不泄露资源细节；Ops API 403 清除能力相关写入口并显示只读指导。
+- 无权限页面显示 PermissionDenied，不泄露资源细节；普通 Ops API 403 保持请求级错误并由受影响面板显示，只有 `/ops/auth/me` 引导 403 映射为全局 PermissionDenied。
+- `/status` 不挂载 Operator 引导，不调用 `/ops/auth/me`，匿名访问与认证导航相互独立；公开状态壳提供 zh-CN/en-US 切换和返回控制台/登录链接。
+- 私有 Ops Query Key 包含 `operator_id`，切换身份时清空旧缓存；状态、告警、租户、授权和备份列表使用有界前台轮询，不依赖 SignalR。
+- 应用和路由渲染失败由本地化 ErrorBoundary 接管，只显示安全文案、重试和重新加载操作，不展示原始错误消息或堆栈。
 - 会话过期返回登录并保存安全的目标路径。
 - 两个登录页使用已保存展示偏好 → 浏览器语言 → `zh-CN` 的 locale 解析；切换语言持久化到 `regent.ui.locale` 并更新文档 lang，不改变认证或租户策略。
 - 登录页只显示本地化的状态与安全错误；Tenant 已登录状态提供 Continue/Logout，Ops 已登录状态继续按校验后的返回目标重定向。
@@ -148,8 +170,9 @@ Ops Viewer 满足 `OperatorReader`，可读取全部 `/ops` GET 和 `/ops/auth/m
 
 ## 8. 导航与权限
 
-- `/auth/me` 返回 `capabilities` 和 `effective_access`，Tenant Dashboard 客户端从这些值派生可见导航，并使用 `effective_access.can_read_chat`、`effective_access.can_read_collaboration` 与 `effective_access.collaboration_scope`（`none|participant|observer`）。
+- `/auth/me` 返回权威 `restricted`、`allowed_actions`、`capabilities` 和 `effective_access`，Tenant Dashboard 客户端从这些值派生可见导航，并使用 `effective_access.can_read_chat`、`effective_access.can_read_collaboration` 与 `effective_access.collaboration_scope`（`none|participant|observer`）。缺失或畸形限制字段必须 fail closed；非 Standard `session_kind` 即使标记为 unrestricted 也不能获得普通能力。
 - `/messages` 与 `/organization/collaboration` 必须同时过滤导航并守卫直接路由；缺失或损坏 `effective_access` 时按 `none` 拒绝，显示本地化 PermissionDenied。
+- `/employees` 仅用于可选名称增强：Owner/CoOwner 或具备 `employees.read` 的有效 Standard 会话才查询。消息/协作主数据不依赖该查询；评测和绩效页面仅禁用员工相关表单，主列表保持可读。
 - `OwnerObserver` 只读展示 Company/Project/Topic 共享会话、图、trace 与消息，不显示私聊，也不显示发送、创建或成员管理指导；`EmployeeMember` 继续使用授权列表并保持成员范围。
 - 页面查询和跨链接按有效访问开关禁用；消息页只能从当前授权会话列表派生选中项，未知 URL 会话 ID 不得触发消息请求。租户切换或重新登录时清除访问相关 Query 缓存并刷新 `/auth/me`。
 - 前端只做展示过滤，不替代 API 鉴权。

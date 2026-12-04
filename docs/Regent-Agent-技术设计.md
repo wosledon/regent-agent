@@ -925,7 +925,7 @@ Position / CapabilityGrant
 - 软删除数据加密隔离，密钥和 Token 立即撤销。
 - 账户注销前必须处理唯一 Primary 所有权。
 - 窗口结束后物理清除并生成 DeletionProof。
-- 备份启用后最长 35 天，tombstone 默认 1 年，恢复备份必须重放删除状态。
+- 备份启用后的滚动保留期由 BackupProfile 配置为 1～3650 天；禁用 Profile 的开发环境种子为 0 天，35 天仅为推荐示例，不是强制上限；tombstone 默认 1 年，恢复备份必须重放删除状态。
 - 法律保留只阻止物理清除，不恢复用户访问。
 
 完整设计见 [29 账户与租户软删除](./design/29-account-and-tenant-soft-deletion.md)。
@@ -947,7 +947,7 @@ Position / CapabilityGrant
 - 全量、PITR、RustFS、密钥库、异地和演练独立开关。
 - 未启用组件不承诺 RPO/RTO，启用后按实际覆盖计算有效目标。
 - 全量目标 24h/8h，账本审计 15min/4h，密钥库 15min/2h。
-- 滚动备份 35 天，长期保留由归档承担。
+- 滚动备份保留期由 BackupProfile 配置为 1～3650 天；禁用 Profile 的开发环境种子为 0 天，35 天仅为推荐示例，不是强制上限；长期保留由归档承担。
 - 升级可显式接受无备份风险，但不得伪造成功状态。
 - 归档、审计、RustFS 持久化和软删除不受开关影响。
 

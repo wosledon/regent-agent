@@ -1,6 +1,6 @@
 # 跨模块预设场景试用矩阵
 
-- 更新日期：2026-11-24
+- 更新日期：2026-11-28
 - 执行入口：`python3 scripts/scenario-trial.py`
 - 默认范围：本地 ControlPlane、Gateway、Operations；不启动容器、不连接真实远程组件
 - 关联模型：[跨功能关联关系](./cross-feature-relationship-map.md)
@@ -18,7 +18,7 @@
 | S-07 | 套餐配额与本地支付 | 计费 → 项目创建 → 发票/账本 | Starter 项目上限生效；本地支付幂等；Pro 升级后配额立即生效 |
 | S-08 | required SSO 与紧急恢复 | OIDC → 会话 → 紧急凭据 → 权限 | 密码/GitHub 被拒；紧急会话 15 分钟且只允许恢复动作 |
 | S-09 | 遥测告警到行动中心 | 前端遥测 → SLO → Ops 告警 → 租户行动中心 | 告警去重、确认/恢复；行动中心只读投影同步变化 |
-| S-10 | 备份作业到双人恢复 | BackupProfile → 作业 → manifest → 审批 → RPO/RTO | 组件作业成功；自审批被拒；双人批准后 RTO 变为 measured |
+| S-10 | 备份作业到双人恢复 | BackupProfile → 共享恢复点 → 本地 manifest → 双人审批 → 证据持久化 | 断言版本化 Profile、所有本地作业共享非空 SnapshotAt 且 evidenceScope=local，RPO 覆盖来自共享恢复点；自审批被拒；独立 Operator 批准后断言 Verified、isolated-manifest、not_measured、RPO/RTO 实际值为 null 且证据持久化；覆盖 RTO 始终 unverified；不证明实测服务 RTO/RPO 或异地复制 |
 
 ## 2. 执行约定
 
@@ -31,9 +31,8 @@
 
 ## 3. 最终执行证据
 
-- 执行日期：2026-11-24
-- 执行命令：`python3 scripts/scenario-trial.py`
-- 最终结果：**10/10 通过**；报告位于本地 `data/scenario-trial-report.json`。
+- 历史执行日期：2026-11-24；执行命令：`python3 scripts/scenario-trial.py`；当时旧版契约结果为 **10/10 通过**，不构成当前备份恢复契约证据。
+- 2026-11-28 备份契约修正后，S-10 脚本与 15 项 Python 契约测试覆盖确定性 Profile 选择、共享恢复点、本地证据范围、manifest 完整性验证、双人审批和证据持久化；当前本地 demo 登录只签发 `operator-demo`，不能证明双人批准，因此真实场景仍在独立 Operator 前置条件处显式失败。其余场景未在本次修正中重跑。
 - 首轮仅 S-07 通过，随后修复跨模块断链并修正脚本对 204、`claimId`、`sessionKind`、唯一备份 profile 和异步投影的预期。
 
 | ID | 最终结果 | 关键证据 |
@@ -47,12 +46,13 @@
 | S-07 | 通过 | Starter 第 4 个项目返回 409；本地支付重放不重复账；Pro 升级后可创建项目 |
 | S-08 | 通过 | required SSO 拒绝密码/GitHub；紧急凭据轮换；响应 `sessionKind=Emergency`；普通 API 403、恢复 API 200 |
 | S-09 | 通过 | 唯一 SLO 产生告警；行动中心投影出现；确认持久化；恢复后投影消失 |
-| S-10 | 通过 | 唯一 BackupProfile 作业完成；有效 RPO 且 RTO 初始 unverified；自审批 409；双人批准后 RTO measured |
+| S-10 | 可执行；当前环境阻塞：需独立 Operator | 已播种 Profile 按当前版本更新并包含 `restore_drills`；作业共享非空 `SnapshotAt` 且为 `local` 证据；覆盖断言 RPO 来自共享恢复点且 RTO 为 `unverified`；Tenant 范围负例和自审批 409 已覆盖；独立批准仅验证 manifest 完整性并持久化证据，不产生实测服务 RTO/RPO 或 offsite 复制证据 |
 
 ## 4. 自动化回归
 
 - `dotnet build RegentAgent.slnx --no-restore`：0 警告、0 错误。
 - `DOTNET_ROLL_FORWARD=Major dotnet test RegentAgent.slnx --no-restore`：**131 项通过**（Contracts 1、Gateway 19、ControlPlane 111）。
 - 新增回归覆盖：交付投影幂等、HTTP/Agent Tool 运行时状态同步、应用层配额（含 Runner 自动建员工）、离职任务/租约、terminated 认领排除、个人纠错 ACL、软删除 GUID、紧急会话响应、成本事件幂等和用量投影重试。
-- 前端 `typecheck`、`lint`、9 项 Vitest 和两个 Vite 构建全部通过。
+- 2026-11-27 上次迁移：Ops Console `typecheck`、变更文件 ESLint、25 个 Vitest 文件/469 项测试、S-10 Python 7 项测试和文档校验通过；未重跑 Tenant Dashboard 构建或全部跨模块场景。
+- 2026-11-28 S-10 契约修正：15 项 Python 契约测试、Python 编译检查和文档校验通过；未重跑后端、前端或全部跨模块场景。
 - Playwright 全量回归 14 项通过；文档、YAML、OpenAPI、供应链、迁移/升级演练、离线缓存、容量基线和本地备份恢复门禁均通过。

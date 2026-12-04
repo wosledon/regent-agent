@@ -78,14 +78,14 @@ scopes: space-separated permissions
 
 - Gateway 只接受 `aud=regent-gateway`；ControlPlane 接受 `aud=regent-control`；运营平台只接受 `aud=regent-ops`。
 - Operator token 不能访问租户 API；租户 token 不能访问 Ops API。
-- `/ops` 全组要求 `OperatorReader`，所有状态变更端点另要求 `OperatorWriter`；Reader 包含全部现有 Operator 角色，Writer 仅排除 `Ops Viewer`，不建立按角色端点矩阵。
+- `/ops` 每个端点只应用一个显式领域能力策略：`ops.session.read`、`tenants.read/write`、`support.read/write`、`platform.read/write`、`observability.read/write`、`backups.read/write`、`restores.request`、`restores.approve`、`audit.read`。读权限不隐含写权限；`SecurityAuditor` 只读，`BillingAdmin` 当前无业务数据能力，`BreakGlassOperator` 必须同时具有有效双人审批紧急 grant。Operator 角色 claim 按 `Ordinal` 精确匹配 canonical 字符串，大小写或格式变体返回 403，重复检测同样使用精确字符串语义；角色到能力矩阵以 [07 运营平台](./07-operations-platform.md) 为唯一权威。
 - ControlPlane 与 Operations 的 `/auth/dev-login` 都默认关闭，只在 `Development` 且分别设置 `Identity:AllowDemoLogin=true`、`Operations:AllowDemoLogin=true` 时可用。
 - SupportGrant token 必须同时匹配 `operator_id`、`tenant_id`、`support_grant_id`、scope 和有效期。
 - `tenant_id` 必须与资源路径、任务分配和模型归属一致，不一致返回 403。
 - 员工令牌不得包含 `admin`、`models:write`、`escalations:approve` 等管理权限。
 - 控制面只定义一次 `TenantWriter`、`ChatRead`、`CollaborationRead` 策略：分别要求 `tenant.write`、权威 viewer resolver 下的 `chat.read`、权威 viewer resolver 下的 `collaboration.read`。当前数据库 Owner/CoOwner 且没有 employee identity 时解析为只读 `OwnerObserver`；其他读者必须是具有有效任职周期的 `EmployeeMember` 并满足对应 capability，员工继续按会话成员范围过滤。Password 是生产登录方式，不构成授权绕过；仅 Development 环境保留 Development 认证兼容，外部认证用户必须具有显式 Capability claim，缺少 `auth_method` 时 fail closed。
 - 租户身份/所有权、组织与招聘、项目交付、模型与运行时预算、Agent evolution、治理/合规/生命周期/事件、工作流发布审查、绩效/任务治理、审计、账单/支付/导出写端点统一要求 `TenantWriter`；审批决定与 T2 执行端点改用 `ApprovalDecider`，服务层按动作再次校验精确 capability。普通已认证读取不因此被阻断。交付 actor、审批请求用户和恢复操作者均从认证 claims 获取，不信任请求体中的显示名称。
-- 授权中间件先于幂等中间件执行；审批决定、offboard/rehire/hire、performance Terminate 和工具披露由端点按当前操作者重新计算权威，不能重放其他操作者的权威响应。T2 审批端点要求 Owner/CoOwner 或 `approval.*` capability，服务层再次按动作校验当前成员关系与精确 capability，并持久化 `DecidedBy`/`DecidedAt`。审批执行使用 actor-scoped 幂等键与 v2 目标哈希，通用 HTTP 幂等中间件不替代服务层检查。
+- 授权中间件先于幂等中间件执行；审批决定、offboard/rehire/hire、performance Terminate 和工具披露由端点按当前操作者重新计算权威，不能重放其他操作者的权威响应。T2 审批端点要求 Owner/CoOwner 或 `approval.*` capability，服务层再次按动作校验当前成员关系与精确 capability，并持久化 `DecidedBy`/`DecidedAt`。未知动作的 capability 回退直接使用原始值 `StartsWith("approval.", OrdinalIgnoreCase)`，不先 Trim：前导空白拒绝，尾随空白仍因前缀匹配而接受；前端必须保持该语义。审批执行使用 actor-scoped 幂等键与 v2 目标哈希，通用 HTTP 幂等中间件不替代服务层检查。
 - 管家服务令牌只包含 `infer:butler`；模型管理使用独立 `models:admin` 服务令牌。两类令牌都不能读取密钥，也不默认同时授予。
 - 签名密钥通过 JWKS 发布；轮换时新旧 `kid` 至少重叠 24 小时。
 - 吊销通过 `jti` 黑名单或凭据版本号实现，最长传播延迟 60 秒。
@@ -111,9 +111,9 @@ scopes: space-separated permissions
 
 1. Tenant Dashboard 使用 `GET /auth/me` 恢复当前 Cookie 会话，Ops Console 使用 `GET /ops/auth/me` 恢复独立 Operator Cookie。
 2. 服务端必须校验持久会话仍为 Active、未绝对过期、未空闲超时，并交叉校验用户与租户成员关系；无效会话返回 401，不返回重定向。
-3. Tenant 引导只返回 `email`、`display_name`、`tenant_id`、`role`、`auth_method`、`session_kind`、可用 `capabilities` 和 `effective_access`，不返回 session_id、user_id、恢复码或凭据。
-4. 紧急或其他受限会话只按 `AllowedActionsJson` 允许账户访问和 SSO 恢复动作；即使成员角色为 Owner/CoOwner，`effective_access` 仍固定为 `none`，且不得建立 Hub 连接。Operator 引导不包含租户上下文。
-5. 前端以引导结果认证状态为准，sessionStorage 只能作为可丢弃展示缓存；401 或退出失败都必须清除本地认证状态和查询缓存。
+3. Tenant 引导只返回 `email`、`display_name`、`tenant_id`、`role`、`auth_method`、`session_kind`、`restricted`、`allowed_actions`、可用 `capabilities` 和 `effective_access`，不返回 session_id、user_id、恢复码或凭据。
+4. `restricted` 必须与 `TenantSessionAccessPolicy.IsRestricted(active)` 完全一致；Standard 会话只要存在非空 allowlist 也属于受限会话。`allowed_actions` 是服务端按 Ordinal 解析并去重的 allowlist，非受限会话返回空数组。紧急或其他受限会话只按 `AllowedActionsJson` 允许账户访问和 SSO 恢复动作；即使成员角色为 Owner/CoOwner，`effective_access` 仍固定为 `none`，且不得建立 Hub 连接。Operator 引导不包含租户上下文。
+5. 前端以引导结果认证状态为准，sessionStorage 只能作为可丢弃展示缓存；401 或退出失败都必须清除本地认证状态和查询缓存。Operator 引导额外返回 `operator_id`、`roles`、服务端派生的 `capabilities`、可空 `emergency`，以及兼容聚合 `can_write` 和 `can_read_audit`。`operator_id` 只从已认证 `NameIdentifier` claim 派生；`capabilities` 是 canonical 角色能力的并集，`BreakGlassOperator` 仅在引用持久化、未过期且通过双人审批与 step-up 校验的紧急 grant 时并入全部已实现能力，不接受客户端 capability claim。`can_write` 和 `can_read_audit` 分别从该能力集合派生，仅用于兼容旧客户端，不能替代领域能力授权；缺失 Operator 标识时服务端 fail closed。前端必须校验完整载荷，畸形 200 响应按 PermissionDenied 处理；导航、路由和页面入口必须使用领域 `capabilities`，兼容布尔标记只用于一致性校验。
 
 **运营人员支持访问**
 
@@ -150,9 +150,9 @@ scopes: space-separated permissions
 
 - 基础路径：`/v1`；JSON over HTTPS。`/v1` 仅用于系统内部调用，不构成公共 API 或兼容性承诺。
 - 每个响应带 `request_id`；服务日志和审计使用同一 ID。
-- 创建类接口必须带 `Idempotency-Key`。
-- 更新类接口必须带 `If-Match: "<row_version>"`。
-- 列表接口使用游标分页：`limit` + `cursor`，禁止无限 offset。
+- 创建类接口必须带 `Idempotency-Key`；Ops 除 `GET/HEAD/OPTIONS`、`/ops/auth/me` 与纯验证端点 `POST /ops/backup-profile/validate` 外，所有状态变更请求必须带 1～200 字符的幂等键。Ops OpenAPI 显式声明状态变更的必需 `Idempotency-Key`，以及租户状态和 BackupProfile 更新的必需强 `If-Match`。
+- 更新类接口必须带强 ETag `If-Match: "<positive integer>"`；Ops 租户状态更新拒绝缺失、未加引号、weak、前导零、零、负数和畸形值。
+- 列表接口使用游标分页：`limit` + `cursor`，禁止无限 offset；游标绑定最后排序键和稳定 ID tie-breaker，避免并发插入/删除造成页漂移。
 - 时间使用 RFC 3339 UTC；cron 和展示时区单独传递。
 
 ### 4.2 错误模型
@@ -175,7 +175,7 @@ scopes: space-separated permissions
 | 401 | UNAUTHENTICATED | 凭据缺失或无效 |
 | 403 | TENANT_MISMATCH | 租户或权限不匹配 |
 | 404 | NOT_FOUND | 资源不存在或不可见 |
-| 409 | IDEMPOTENCY_CONFLICT | 幂等键对应不同请求 |
+| 409 | IDEMPOTENCY_CONFLICT / IDEMPOTENCY_IN_PROGRESS | 幂等键对应不同请求，或原请求仍在进行/结果未知 |
 | 409 | INVALID_STATE | 状态机不允许 |
 | 412 | VERSION_CONFLICT | row_version 过期 |
 | 422 | POLICY_DENIED | 策略或业务规则拒绝 |
@@ -206,7 +206,15 @@ scopes: space-separated permissions
 | 计量 | `/internal/metering/usage`、`/internal/llm-usage`、`/internal/tool-usage`、`/usage/reconcile` |
 | 运维 | `/gateways/register`、`/gateways/{id}/heartbeat`、`/backups` |
 | Agent 数据面 | `/agent/v1/me`、`/agent/v1/tasks/{id}`、`/agent/v1/conversations`、`/agent/v1/collaboration`、`/agent/v1/agent-runtime`、`/agent/v1/tools` |
-| 运营 | `/ops/tenants`、`/ops/quotas`、`/ops/runner-pools`、`/ops/incidents`、`/ops/support-grants`、`/ops/audit-events` |
+| 运营 | `/ops/tenants`、`/ops/tenants/{id}`、`/ops/tenants/{id}/status`、`/ops/quotas`、`/ops/runner-pools`、`/ops/status`、`/ops/status/refresh`、`/ops/incidents`、`/ops/support-grants`、`/ops/audit`、`/ops/audit/{id}` |
+
+Ops 租户账户包含 `version`、`statusReason`、`updatedAt`，旧 JSON 缺少字段时分别默认 `1`、空和最小值。SupportGrant 包含创建、批准、撤销生命周期字段；批准时以审批引用为键原子写入 `SupportGrantDecision`，grant 与审批消费状态是幂等投影，决策持久化 originating `request_id` 供 reconciliation 复用。租户状态写请求必须携带 `{ status, reason, version }` 与严格强 ETag `If-Match: "<positive integer>"`。Ops 租户/授权列表使用 `{ items, next_cursor, snapshot_at, matched_total, summary }` 游标响应；`summary` 为忽略筛选和分页的全局计数，游标绑定 Operator、规范化筛选、排序、方向、快照、最后排序键和稳定 ID tie-breaker。
+
+`GET /ops/audit` 使用服务端过滤和有界 keyset 分页，查询字段为 `operator`、`action`、`target`、`requestId`、`tenantId`、`from`、`to`、`sort`、`direction`、`limit`、`cursor`。`operator`/`action` 为忽略大小写的精确匹配，`target` 为忽略大写的子串匹配，`requestId`/`tenantId` 为精确匹配；`from` 包含、`to` 不包含且必须为 UTC。允许排序为 `createdAt|operatorId|action|target|id`，默认 `createdAt desc`，`limit` 默认 50 且限制为 1～100。响应为 `{ items, next_cursor, snapshot_at, matched_total, truncated }`，条目只含安全摘要。`GET /ops/audit/{id}` 返回 `schema_version=1`、`reason_recorded`、可选 `reason_sha256` 和封闭类型证据；原始 reason、Details、BeforeState、AfterState 不进入 API。当前 Operations 使用本地 JSON 文件存储，不提供 WORM、哈希链、访问审计或完整审计导出。
+
+BackupProfile 的 `id` 与 `deploymentId` 在验证和保存查询存储前执行 1～200 字符非空白校验。RestoreJob 绑定 Profile 版本、Profile 组件和备份组件快照；审批重新核对范围、租户、组件与 manifest 证据后，先持久化 `ApprovalAttempted` 和唯一 attempt，再发布报告并提交 `Verified`。报告对象使用 attempt key，崩溃重试按哈希复用已存在对象，不重复副作用。
+
+`GET /ops/status` 与 `POST /ops/status/refresh` 的认证响应包含 `deployment_profile`：`deployment_id` 来自可选的 `Operations:DeploymentId`（Trim 后为空则 `null`），`environment` 来自宿主环境名，`build_version` 来自 Operations 程序集 informational version，`operations_storage` 固定为 `json_files`，`read_at` 与本次 `generated_at` 使用同一 `TimeProvider` 时间。该对象不读取 `Observability:ServiceVersion`、ReleaseManifest 或发布 Tag，也不返回路径、URL、主机名、连接串、容器/SQLite 声明或秘密。组件 `latencyMs` 与 `checkedAt` 可为 `null`；新鲜度、整体状态和诊断只统计非 `null` 且非默认值的检查，不为缺失检查合成时间。匿名 `/public-status` 不包含 `deployment_profile`、版本、URL 或 manifest 数据。当前不提供 `GET /ops/deployment-profile`，独立部署清单、运行时 ReleaseManifestReader 和额外容量/Runner/Postgres/ObjectStore 探针保持后置。
 
 ### 4.4 Tool 契约
 
@@ -255,7 +263,7 @@ ToolInvocation:
 | TenantAccount | tenant_id、account_status、plan_id、quota_policy_id | 账户、套餐和配额以运营平台为权威源 |
 | SupportGrant | tenant_id、operator_id、scope、expires_at、approvals | 限时、限范围、可撤销，默认只读 |
 | RunnerPool | id、labels、capacity、scheduling_policy | 运营平台管理池，控制面执行租户调度 |
-| Incident | id、severity、status、impact、timeline | 状态页内容必须脱敏 |
+| Incident | id、severity、status、impact、commander、owner、revision、timeline(request_id) | 状态页内容必须脱敏；状态与审计意图通过持久化 mutation journal 原子恢复 |
 | OpsAuditEvent | operator_id、action、target、request_id、created_at | 运营操作只增不改 |
 | Company | id、tenant_id、status、mission | 必须关联有效 Charter |
 | CharterVersion | id、tenant_id、version、content、activated_at | 已激活版本不可变；新版本生效需记录 |
@@ -342,8 +350,9 @@ ToolInvocation:
 | CapacityReport | id、version_tag、hardware_profile、load_profile、latency、fairness、resources、result | 容量验收证据 |
 | MigrationRecord | id、from_schema、to_schema、checksum、status、started_at、completed_at | 不可静默改写的迁移记录 |
 | UpgradeRun | id、from_version、to_version、phase、backup_refs、migration_status、rollback_decision | 升级与回滚审计 |
-| SloDefinition | id、service、sli、target、window、error_budget_policy、version | 可版本化服务目标 |
-| AlertEvent | id、level、service、slo_ref、status、ack_by、runbook_ref、created_at | 告警与处置记录 |
+| SloDefinition | id、name、metric、target、window、minimum_sample_count、dimension、tenant_id、service_name、version、deleted_at | 维度限定为 Global 或固定 TenantService；无足够样本返回 Unknown；更新已有定义必须强 If-Match |
+| AlertEvent | id、level、tenant_id、service_name、slo_ref、fingerprint、status、revision、ack_by、runbook_ref、resolution、resolved_by、history(request_id)、created_at | 指纹由权威 SLO 维度生成；评估不得复活 Resolved 或覆盖 Acknowledged |
+| AlertSilence | id、fingerprint、reason、approved_by、expires_at、revoked_at、revoked_by、revision | 创建/撤销与匹配告警状态、历史和审计一起持久化 |
 | DashboardSnapshot | id、tenant_id、card_type、subject_ref、status、data_at、freshness、evidence_ref | 仪表盘只读投影 |
 | ProjectHealth | id、project_id、phase、health、rule_version、input_refs、calculated_at | 项目阶段与确定性健康分开 |
 | ActionCenterItem | id、tenant_id、source_type、source_id、severity、owner_id、sla_due_at、dedupe_key、status | 风险聚合和去重 |
@@ -379,7 +388,7 @@ ToolInvocation:
 | LegalHold | id、tenant_id、scope、reason、authority、starts_at、expires_at | 法律保留 |
 | BackupProfile | id、deployment_id、enabled、component_flags、schedule、retention_days、version | 可选备份配置 |
 | BackupJob | id、profile_version、component、status、snapshot_ref、manifest_ref、hash | 备份作业 |
-| RestoreJob | id、backup_ids、scope、approval_ref、status、rpo_actual、rto_actual | 恢复作业 |
+| RestoreJob | id、backup_ids、profile_version、profile_components、backup_components、scope、approval_ref、approval_attempt_id、status、rpo_actual、rto_actual | 恢复作业 |
 | RightsDeclaration | id、tenant_id、artifact_id、owner_type、rights_status、provider_terms_ref | 产出权利声明 |
 | ProvenanceRecord | id、tenant_id、artifact_id、task_id、model_version、tool_refs、output_hash | 产出来源链 |
 | ThirdPartyNotice | id、artifact_id、source_ref、license_id、attribution_required、notice_text | 第三方归属与许可 |
@@ -1000,7 +1009,7 @@ Outbox 发布器可以重试，消费者按 `event_id` 去重。事件顺序只�
 338. 账户注销前必须处理唯一 Primary 所有权，Co-Owner 注销不得删除公司。
 339. 密钥和 Token 必须在软删除时立即撤销。
 340. 恢复窗口结束后必须物理清除并生成 DeletionProof。
-341. 备份启用后最长 35 天，恢复时必须重放 tombstone。
+341. 备份启用后的滚动保留期由 BackupProfile 配置为 1～3650 天，禁用 Profile 的开发环境种子为 0 天；35 天仅为推荐示例，不是强制上限；恢复时必须重放 tombstone。
 342. tombstone 默认保留 1 年且不得包含可还原业务内容。
 343. 法律保留只阻止物理清除，不得恢复用户访问。
 344. 物理清除失败不得标记完成。
@@ -1019,7 +1028,7 @@ Outbox 发布器可以重试，消费者按 `event_id` 去重。事件顺序只�
 357. 未启用备份组件不得承诺 RPO/RTO 或计入成功率。
 358. 有效 RPO/RTO 必须来自最近成功备份和实际演练。
 359. PITR 依赖 Postgres 全量，异地依赖至少一个本地备份。
-360. 滚动备份最长 35 天，长期保留由归档承担。
+360. 滚动备份保留期由 BackupProfile 配置为 1～3650 天，禁用 Profile 的开发环境种子为 0 天；35 天仅为推荐示例，不是强制上限；长期保留由归档承担。
 361. 未配置备份时恢复必须返回 not_configured。
 362. 组件缺失时不得标记完整恢复。
 363. 升级跳过备份必须记录风险接受，不得伪造成功。

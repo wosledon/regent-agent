@@ -1,6 +1,6 @@
 # 跨功能关联关系与场景试用
 
-- 更新日期：2026-11-24
+- 更新日期：2026-11-28
 - 范围：当前本地实现的组织、项目、协作、记忆、预算、治理、身份、数据生命周期、计费与运维联动
 - 用途：区分权威数据、派生投影和事件链路，指导跨模块场景试用；本文不把本地实现表述为生产就绪
 
@@ -121,11 +121,11 @@ flowchart LR
 | 套餐 → 配额 → 本地支付 | Starter 创建项目到达上限、升级 Pro 后重试 | 上限前 429/409；本地支付只记一次账；升级后配额立即生效 |
 | OIDC → 紧急恢复 | required SSO、紧急凭据、普通 API 与 SSO 恢复 API | 密码/GitHub 被拒；紧急会话 15 分钟且只能访问恢复动作 |
 | 遥测 → SLO → 行动中心 | 推送失败样本、确认、恢复 | 告警去重、状态转换正确，行动中心只读投影随之出现/消失 |
-| 备份 → 恢复审批 | 启用组件备份、双人恢复演练 | 作业、manifest、RPO/RTO 和审批证据一致 |
+| 备份 → 恢复审批 | 启用本地组件备份，按当前契约执行 manifest-only 恢复审批验证 | 验证版本化 Profile、所有本地作业共享非空 `SnapshotAt` 且 `evidenceScope=local`、`isolated-manifest` 完整性、双人审批和证据持久化；审批保持 `MeasurementStatus=not_measured`、RPO/RTO 实际值为 `null` 且 RTO 为 `unverified`；不证明实测服务 RTO/RPO 或异地恢复 |
 
 ## 5. 场景发现与最终结论
 
-首轮自动试用只有 S-07 通过；修复实现断链并修正脚本的 HTTP 状态码、响应字段和测试隔离后，S-01～S-10 全部通过。详细证据见 [跨模块预设场景试用矩阵](./scenario-trial-matrix.md)。
+首轮自动试用只有 S-07 通过；修复实现断链并修正脚本的 HTTP 状态码、响应字段和测试隔离后，2026-11-24 的旧契约场景执行曾取得 S-01～S-10 **10/10 通过**。该历史结果不构成当前备份恢复契约证据。2026-11-28 修正后，当前 S-10 的 manifest-only 验证仍受环境阻塞：本地 demo 登录只签发单一 Operator，真实场景在独立 Operator 前置条件处显式失败；15 项 Python 契约测试通过，但不能替代真实双人场景。当前 S-10 的契约验证证明版本化 Profile、共享恢复点、manifest 完整性验证、双人审批/证据持久化，不证明实测服务 RTO/RPO 或异地恢复；其余场景未在本次修正中重跑。详细证据见 [跨模块预设场景试用矩阵](./scenario-trial-matrix.md)。
 
 | 初始怀疑 | 最终结论 | 修复或验证证据 |
 |---|---|---|
@@ -144,6 +144,6 @@ flowchart LR
 python3 scripts/scenario-trial.py
 ```
 
-- 场景使用独立租户、唯一 SLO/备份profile 和随机标记，不依赖上一步残留状态。
+- 场景使用独立租户、唯一 SLO 和随机标记，不依赖上一步残留状态；S-10 会按当前版本和强 `If-Match` 更新 seeded 备份 Profile，其他场景使用各自唯一标记。
 - 报告写入被 Git 忽略的 `data/scenario-trial-report.json`，只保留本地证据，不提交租户运行数据。
 - 当前验证仅覆盖本地 ControlPlane、Gateway、Operations 和确定性 Provider；不连接真实 IdP、Provider、Postgres、RustFS、支付或容器。

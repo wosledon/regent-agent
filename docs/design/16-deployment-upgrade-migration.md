@@ -41,6 +41,7 @@ systemd
 - 密钥不写入镜像、Compose 明文或普通配置。
 - 容器使用非 Root 用户、只读根文件系统和显式数据卷。
 - 两个前端保持独立认证、授权和审计。
+- 开发基础 Compose 只绑定回环端口并使用 SQLite/本地对象存储/本地 keyvault；生产 overlay 将四个后端设为 `Production`，强制 Postgres、S3 和 Postgres keyvault，并在运行期注入必需凭据、独立的 ControlPlane/Gateway Postgres runtime DSN、token 与精确 HTTPS origin；捆绑 Postgres 初始化用户不得作为应用 runtime 身份。生产构建单独使用 `docker compose --env-file /dev/null -f compose.yaml build`，不读取 `.env`；运行期校验与启动显式叠加 `compose.production.yaml`。生产 guard 会拒绝空白或已知开发 Postgres/RustFS 凭据，Gateway Postgres keyvault 的 `RequireTls` 固定为 `true`，`up` 通过依赖关系强制先完成 guard。Postgres、RustFS、Collector 和全部后端服务不发布宿主端口，两个前端只绑定 `127.0.0.1` 供宿主机 HTTPS 反向代理使用。
 
 ## 3. ReleaseManifest
 

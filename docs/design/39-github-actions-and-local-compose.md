@@ -81,16 +81,21 @@
 git fetch --tags
 git checkout vX.Y.Z
 校验 commit 和 Tag
-docker compose build
+docker compose --env-file /dev/null -f compose.yaml build
 生成本地 SBOM 和构建记录
 执行既有 Drain / Backup / Expand / Deploy / Smoke / Resume / Contract
+docker compose --env-file .env -f compose.yaml -f compose.production.yaml run --rm -T --no-deps production-config-guard
+docker compose --env-file .env -f compose.yaml -f compose.production.yaml config --quiet
+docker compose --env-file .env -f compose.yaml -f compose.production.yaml up -d
 ```
 
 - 不在 CI 中构建发布镜像。
 - 本地 Compose 使用版本 Tag 对应的 Dockerfile 和 lock file。
 - 基础镜像按发布记录固定；.NET SDK/ASP.NET runtime、Node、nginx 与 pgvector 已在 Dockerfile/Compose/CI 中按已验证 digest 固定。
-- 构建不得读取 CI Secrets。
+- 构建不得读取 CI Secrets 或本地 `.env`；生产构建只使用 `compose.yaml` 中固定的 build args，运行期 origin/token 不是构建输入。
 - 生产秘密只在运行阶段注入容器。
+- 生产校验与启动显式使用 `compose.yaml` 与 `compose.production.yaml`，不自动加载仅限本机的 `compose.override.yaml`。overlay 将 ControlPlane、Gateway、Runner 和 Operations 全部设为 `Production`，关闭 demo 登录，强制 Postgres、S3 和 Postgres keyvault，并要求数据库/对象存储凭据、独立的 ControlPlane/Gateway Postgres runtime DSN（均不得使用 `POSTGRES_USER`，且用户名与 DSN 必须互不相同）、Runner/Metering/Gateway admin/master key、`Telemetry__IngestToken`、精确 HTTPS `CONTROLPLANE_FRONTEND_ORIGIN` 与 `OPERATIONS_PUBLIC_ORIGIN`。`production-config-guard` 在运行期拒绝空白、首尾空白、已知开发 Postgres/RustFS 凭据以及 DSN 内嵌的已知开发凭据；Gateway keyvault 必须使用 `SslMode=VerifyFull`，`Gateway__KeyVault__RequireTls` 固定为 `true`，主密钥必须由 CSPRNG 生成（例如 `openssl rand -base64 32`），并通过 canonical base64、32 字节、64～192 置位位数、单字节最多出现 16 次和至少 8 个不同字节的熵健全性校验；该检查不证明随机性。两个 origin 必须是精确、非回环的 HTTPS origin，且在 scheme/host 大小写与默认端口归一化后必须不同，`CONTROLPLANE_FRONTEND_ORIGIN` 同时写入 ControlPlane 的 CORS allowlist 与 `Frontend__TenantUrl`，生产 OIDC/GitHub 回调不再回退到 localhost；`up` 通过依赖关系先完成 guard。overlay 还清除 Development CORS origin，并移除 Postgres、RustFS、Collector 和全部后端服务的宿主端口发布；两个前端端口只绑定回环地址，供宿主机 HTTPS 反向代理使用。
+- `scripts/test-production-compose.py` 在 CI 中验证开发基础配置、生产合并配置、每个服务的运行期必填变量、已知开发凭据（包括 DSN 内嵌值）的 guard/`up` 拒绝路径、首尾空白、主密钥熵、keyvault `VerifyFull`、精确 HTTPS origin、token/origin/storage/keyvault/observability 转发、端口边界及无秘密构建；两个 runtime DSN 的回归矩阵覆盖全部 Npgsql 10 关键字属性名、显示名和同义词（含用户名/密码、host/database、SSL、`Replication Mode`、负载均衡和兼容模式别名）、每个字段的别名重复对与完全重复、不支持的 `User` 别名、未知关键字、非法值、`postgres://`/`postgresql://` URI、引号和大小写变体以及合法控制样本；C# contract test 直接调用 guard 并断言 guard PASS 的 DSN 都能被 Npgsql 10 parser 接受。测试还覆盖 `POSTGRES_USER` 别名绕过、ControlPlane/Gateway 共享角色或等价 DSN、canonical origin 等价、master key guard/应用熵规则一致性和 GNU base64 可接受但 .NET 拒绝的未补齐编码。另在不含 `.env` 或 `compose.override.yaml` 的显式文件白名单临时目录中重跑生产配置与 guard，证明干净检出不依赖本机 override。
 
 ## 5. LocalBuild
 
@@ -172,10 +177,10 @@ operator_id
 
 ### 11.1 当前自动门禁
 
-- CI supply-chain job 固定所有第三方 Action commit，执行 LicenseInventory/SBOM 一致性、NuGet/pnpm 漏洞、Expand/Contract dry-run、N/N-1 升级演练和 ReleaseManifest 校验。
+- CI supply-chain job 固定所有第三方 Action commit，执行 LicenseInventory/SBOM 一致性、NuGet/pnpm 漏洞、生产 Compose 合并配置与无秘密构建校验、Dockerfile digest/构建参数/运行期模板静态检查、Expand/Contract dry-run、N/N-1 升级演练和 ReleaseManifest 校验。
 - `global.json` 将 SDK 精确锁定为 10.0.404 且禁止 roll-forward；所有 `setup-dotnet` 使用同版本，backend job 断言实际 SDK 一致。CI 与 Compose 的 pgvector 使用同一已验证 manifest digest，后端 Dockerfile 的 .NET SDK/ASP.NET runtime 和前端 Dockerfile 的 Node/nginx 也按 digest 固定。
 - `scripts/source-manifest.py` 在不读取或修改 Git 索引的情况下，对当前工作树全部 release-critical 已跟踪和未跟踪文件生成确定性 SHA-256 清单；CI 生成后立即复核，使未提交树内容可寻址，但不替代未来 commit/Tag。
-- CI 不构建或推送镜像；本地已完成六个应用容器构建、Compose 联调和真实 Postgres/RustFS 冒烟，但未生成不可变版本 Tag 的生产构建记录。
+- CI 不构建或推送发布镜像；backend job 构建后端 smoke 镜像，frontend job 构建 Tenant Dashboard 与 Ops Console smoke 镜像。前端产物运行 `tests/nginx/validate_telemetry_templates.py`，验证默认 `Cmd`、无显式 command 启动并持续运行、真实自定义入口、打包模板和 Token 渲染；全部 smoke 镜像运行 `tests/scripts/validate_image_secrets.py` 扫描文件系统和镜像配置中的已知开发凭据与私钥。`.dockerignore` 的递归 `**/.env`/`**/.env.*` 通过嵌套 canary 构建上下文测试验证。所有 smoke 镜像均不推送。本地已完成六个应用容器构建、Compose 联调和真实 Postgres/RustFS 冒烟，但未生成不可变版本 Tag 的生产构建记录。
 
 ## 12. 指标
 

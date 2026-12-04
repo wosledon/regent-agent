@@ -5,14 +5,15 @@
 - 读者：前端研发、设计、QA、架构
 - 关联文档：[后端技术文档](./Regent-Agent-后端技术文档.md)、[租户仪表盘信息架构](./design/35-tenant-dashboard-information-architecture.md)、[国际化与本地化](./design/37-internationalization-and-localization.md)、[内部通知中心](./design/41-internal-notification-center.md)、[前端页面与路由地图](./design/48-frontend-route-map.md)
 
-> 当前 React workspace、UI.Shared、组件展示页、Tenant Dashboard 全部 32 个路由和 Ops Console 全部 8 个页面已完成 Regent Ledger 视觉与交互重设计；完整 WCAG 2.2 AA 审计、真实 Provider 状态和生产发布仍在后续阶段。
+> 当前 React workspace、UI.Shared、组件展示页、Tenant Dashboard 全部 32 个路由和 Ops Console 当前路由页面已完成 Regent Ledger 视觉与交互重设计；完整 WCAG 2.2 AA 审计、真实 Provider 状态和生产发布仍在后续阶段。
 
 ### 当前本地实现
 
 - Tenant Dashboard 已提供组织管理、项目交付闭环、管家问答与报告、安全治理、数据生命周期、模型池、成本调度、评测 QA、合规、通知、消息、工作流、记忆、绩效和设置页面。
 - `/organization/collaboration` 提供办公室、组织图、协作网络和过程时间线四种可切换视图；员工、群聊和项目可下钻到工作、消息、回复、@、证据与审计哈希，并只读展示委派、交接、求助和打断状态及检查点包。当前数据库 Owner/CoOwner 无 employee identity 时以 `observer` 范围只读观察 Company/Project/Topic 共享内容；Direct/private 内容不进入页面。
 - 消息页只读展示 Agent 群成员、创建信息、回复、@ 和证据引用；群聊创建、成员管理和消息发送由员工 Agent 通过 `/agent/v1` 完成，控制面不代行。消息选中项只能从当前授权会话列表派生，未知 URL 会话 ID 不触发消息请求。
-- Ops Console 已提供公开状态页、运营状态刷新、租户启停、支持访问审批/撤销、备份、审计和可观测性页面；可观测性页展示 Elasticsearch 集群健康、版本和数据流文档数。
+- Ops Console 已提供六卡片运营总览、公开状态页、运营状态刷新、租户列表/详情与启停、支持访问审批/撤销、备份、审计和可观测性页面；租户状态写操作带必填原因和版本条件，支持授权展示完整生命周期并禁止自批准。备份页提供完整版本化 Profile、共享校验、Profile 作用域分页、Full/Tenant 恢复范围校验、双人审批证据、RPO/RTO 证据状态和移动端卡片操作。状态页区分健康快照、最近真实检查与响应生成时间，匿名公开页保持脱敏只读；运营页支持事件发布预览、确认、证据绑定解决和时间线详情。可观测性页覆盖 Elasticsearch 集群健康、版本、数据流文档数、SLO 定义与显式评估、告警历史和静默生命周期；遥测 Profile 对具备写能力的 Operator 也只读展示，并明确提示修改外部配置后重启 Operations。
+- 运营总览的六张卡片为部署配置、整体状态、活跃告警、待审批、备份覆盖和租户；只将已确认的 `Degraded`/`Down` 组件计入异常，`Unknown` 组件单独以中性未知文案展示。待审批摘要缺失或无效时使用未知/default tone，只有校验后的正数或零分别使用警告或成功。规范锚点为 `/platform#incidents`、`/observability#alerts` 和 `/observability#slos`。
 - Tenant Dashboard 已提供招聘面试/申诉/公平审计、绩效动作/员工改进、Agent 运行时、任务治理、Prompt/Skill 和 Tool 披露页面。
 - `UI.Shared` 已提供 `WorkspaceShell`、`ContentContainer`、`PageHeader`、`SectionHeader`、`Stack`、`Grid`、`FormField`、`Card`、`MetricCard`、`DetailList`、`DataTable`、`FilterBar`、`ConfirmDialog` 以及按钮、文本、输入、选择、状态、头像、分段视图控制器、SVG 图 canvas 和时间线组件，并进入组件注册表；`AuthLayout` 与 `LocaleSwitch` 作为 Candidate 组件提供可交互默认 Demo。
 - 两个应用使用同一套 Regent Ledger 设计令牌和 `createAppTheme({ appKind })` 主题工厂，但创建独立 Theme 实例；桌面共享深墨蓝持久导航，移动端共享临时抽屉，业务权限和导航数据仍由各应用提供。
@@ -93,9 +94,20 @@ frontend/
 
 ### 3.2 Ops Console
 
-- 用户：Operator、SRE、Ops Viewer、Security Auditor、Billing Admin、Break-glass Operator。
-- 内容：租户账户、资源池、事件、SupportGrant、备份和运营审计；Ops Viewer 只能读取，服务端对所有 `/ops` 写入返回 403。
-- 认证：独立 Operator Cookie；本地 demo 不含 MFA，生产 SSO/MFA/step-up 仍后置。
+- 用户：Operator 会话的 canonical role claim 值为 `SRE`、`Ops Viewer`、`OperationsAdmin`、`TenantAdmin`、`SecurityAuditor`、`BillingAdmin`、`BreakGlassOperator`，必须按 `Ordinal` 精确匹配；完整角色与能力矩阵见 [07 运营平台](./design/07-operations-platform.md)。
+- 内容：租户账户、支持授权、备份、运营审计、平台状态和可观测性；资源池、独立事件与值班、运营设置暂缓。导航、直接路由和页面动作使用服务端派生的领域能力：Ops Viewer 只读全部当前非审计领域，TenantAdmin 仅租户读/写，SecurityAuditor 只读支持/平台/可观测性调查和审计，BillingAdmin 当前无业务数据入口，BreakGlassOperator 仅有效紧急会话获得完整能力。
+- 租户列表使用 URL 保存搜索、状态、排序、方向和分页；详情路由 `/tenants/:tenantId` 展示账户、授权历史与最近安全审计摘要，并按服务端解析的 `tenant_id` 包含租户恢复审计。支持授权规范路由为 `/support-grants`，旧 `/support` 安全替换跳转。
+- 审计页消费 `GET /ops/audit` 的服务端过滤和有界 keyset 分页，筛选、排序与游标保存在 URL；详情使用 `GET /ops/audit/{id}`，只展示安全摘要、`reason_recorded`、`reason_sha256` 和封闭类型证据。前端不得请求或渲染原始 reason、Details、BeforeState、AfterState；备份目标只显示哈希，未知证据显示 Unknown。当前本地 JSON 存储不提供 WORM、哈希链、访问审计或完整导出，页面不得宣称这些能力。
+- 租户状态变更和支持授权审批/撤销使用稳定写意图；错误时对话框保持打开，成功后关闭。409/412 使用本地化恢复文案，移动端列表使用卡片和全宽 44px 操作。
+- 备份 Profile 保存发送完整配置、`expectedVersion`、变更原因和强 `If-Match`，dirty 状态可重置且只有共享校验通过才能保存；启停与运行作业均需确认。启用确认只说明配置将启用且组件任务可手动运行，不声称会恢复计划任务或恢复演练。总览与备份页共享 Profile 解析策略：`/backups?profileId=:profileId` 必须通过非空、长度和精确匹配校验；多个 Profile 未指定 ID 时要求显式选择，绝不回退到第一个；已认证部署 ID 已知时，`deploymentId` 不匹配会拒绝加载工作区并显示明确错误。总览只为唯一且部署匹配的 Profile 保留 `profileId` 下钻链接。
+- 作业和恢复按所选 Profile 使用有界游标分页，后台失败保留缓存并显示 stale。失效游标先重置到第一页，只有第一页重新查询成功后才提示快照过期；第一页查询失败时显示真实错误并保留分页控件，选择新游标或 Profile 时清除提示。运行备份按返回的 `BackupJob[]` 逐组件判断，只有全部作业为 `Completed` 才显示成功；`Blocked`/`Failed` 显示未完成组件摘要。
+- Full 恢复要求当前组件全覆盖，Tenant 恢复要求显式租户和匹配的 `Scope=Tenant` 证据；审批固定 `isolated-manifest`，禁止自批准并持久化结论与证据引用。请求绑定的备份 ID 不得重复，每个选中的 `Completed` 作业必须具有非空 `manifestRef` 和 `sha256`，否则审批证据不完整并 fail closed。
+- 平台状态消费 `snapshot_at`、`last_refreshed_at`、`generated_at` 与可空 `checked_at`；健康新鲜度只取真实组件检查时间，响应生成时间不替代健康检查。`Operational` 为成功，`Degraded`/`Unknown` 为警告，`MajorOutage`/`Down` 为错误，过期或后台读取失败覆盖为警告。公开状态仅消费匿名脱敏 DTO，运营状态使用完整事件分页和详情；事件指标 tone 取完整状态快照中的活动事件，而不是当前游标页。
+- 事件发布分离内部消息与公开影响，展示公开预览并在确认后使用稳定写意图；解决要求恢复结论和证据，SEV1/SEV2 还要求复盘跟进引用。确认、解决和详情时间线保留 Operator、请求 ID 与证据，错误时对话框不关闭。移动端事件和告警使用卡片及全宽 44px 操作。
+- SLO 评估保留可空实际值、通过状态和错误预算；无样本显示未知而不是失败，并展示评估时间与告警同步状态。GET 评估只读，显式评估需确认和稳定幂等键。SLO 保存发送 `expectedVersion` 与强 `If-Match`，删除发送强 `If-Match`；412 后只更新编辑器基础版本并保留未保存草稿，不通过重挂载丢弃编辑内容。
+- 告警展示活跃与已解决历史，详情包含租户、服务、指纹、Runbook、Trace、操作者和历史；解决发送 JSON `{ resolution }` 并保留原始影响消息。告警、SLO 定义、SLO 评估和静默使用有界游标分页与显式“加载更多”；服务端总数用于全局数量，缺少分类摘要时明确标注“已加载页”数量与 tone。静默使用专用对话框、明确原因和可选到期时间，同一指纹存在活动静默时禁止重复创建，撤销需确认。
+- 状态、告警、评估、Profile、Elasticsearch 与静默使用有界前台轮询和焦点刷新；后台失败保留缓存并显示 stale，初始错误只替换对应区域。Profile 只展示缓存加载时间，不声称服务端修改时间；告警历史动作和子操作全部使用 `zh-CN`/`en-US` 领域资源，DataTable 的 aria 与 loading 文案由 Ops 调用点本地化，所有新增文案通过本地化审计。
+- 认证：独立 Operator Cookie；本地 demo 不含 MFA，生产 SSO/MFA/step-up 仍后置。`/ops/auth/me` 的完整载荷必须通过角色、紧急上下文、能力集合和布尔标记一致性校验；普通请求 403 不清除全局缓存或触发登出。
 - API：Ops API。
 - 实时：SignalR 运营作用域 Hub。
 
@@ -290,8 +302,8 @@ WorkspaceShell（UI.Shared，路由无关）
 
 - 租户和运营会话使用 HttpOnly、Secure、SameSite Cookie。
 - 前端不把长期 Token 写入 localStorage。
-- Tenant AuthProvider 以 `GET /auth/me`、Ops AuthProvider 以 `GET /ops/auth/me` 为认证事实源，显式维护 checking/authenticated/anonymous/permission-denied/error；仅 401 视为匿名，403 保留 PermissionDenied，网络/5xx 保留可重试错误且登录后的重新认证不得把非 401 失败报告为成功。Tenant 会话摘要必须映射类型化的 `effectiveAccess.canReadChat`、`effectiveAccess.canReadCollaboration` 和 `effectiveAccess.collaborationScope`（`none|participant|observer`）；缺失、类型错误或语义不一致时fail closed 为全部拒绝。登录、租户切换和重新认证都会刷新 `/auth/me` 并清空 Query 缓存。完整刷新和新标签页都通过 Cookie 重新引导，sessionStorage 不作为认证依据。
-- API Client 对 401 分发独立应用事件，AuthProvider 清除本地摘要与 QueryClient 缓存并跳转登录；Ops 公共 `/status` 豁免该导航。403 分发 PermissionDenied 并清除缓存与写能力外壳；退出请求失败也在 finally 清理，避免残留已登录外壳和重定向循环。
+- Tenant AuthProvider 以 `GET /auth/me`、Ops AuthProvider 以 `GET /ops/auth/me` 为认证事实源，显式维护 checking/authenticated/anonymous/permission-denied/error；仅 401 视为匿名，403 保留 PermissionDenied，网络/5xx 保留可重试错误且登录后的重新认证不得把非 401 失败报告为成功。Tenant 会话摘要必须映射类型化的 `restricted`、`allowedActions`、`effectiveAccess.canReadChat`、`effectiveAccess.canReadCollaboration` 和 `effectiveAccess.collaborationScope`（`none|participant|observer`）；缺失、类型错误或语义不一致时 fail closed 为全部拒绝。普通能力以服务端 `restricted` 为权威，同时非 Standard `sessionKind` 继续 fail closed；SSO 恢复还要求 Owner/CoOwner 和 Ordinal 精确匹配的 `sso.restore` allowlist 动作，不能仅凭 Emergency kind 推断。登录、租户切换和重新认证都会刷新 `/auth/me` 并清空 Query 缓存。完整刷新和新标签页都通过 Cookie 重新引导，sessionStorage 不作为认证依据。
+- API Client 对 401 分发独立应用事件，AuthProvider 清除本地摘要与 QueryClient 缓存并跳转登录；Ops 公共 `/status` 豁免该导航。只有 `/ops/auth/me` 引导期间的 403 映射为全局 PermissionDenied；普通 Ops API 的 403 保持请求级 `ApiError`，由受影响面板显示安全错误，不清除 QueryClient 缓存、写能力外壳，也不派发全局权限失败事件。退出请求失败也在 finally 清理，避免残留已登录外壳和重定向循环。
 - 路由守卫等待引导完成，并仅保留同源相对 path/query/hash 返回目标；只有精确根路径 `/` 被省略，`/?tab=overview#summary` 等安全根 query/hash 目标会保留。绝对地址、protocol-relative、反斜杠、控制字符、跨源和归一化登录路径回环目标均拒绝。
 - Tenant AppShell 的打开导航、退出登录和已登录 caption，以及两个应用路由守卫的会话检查标签均使用 `zh-CN`/`en-US` 资源；显示名称、角色值和 API 标识不翻译。
 - `UI.Shared.createUuidV4()` 优先使用 `crypto.randomUUID`，否则用 `crypto.getRandomValues` 生成 RFC 4122 v4；没有 CSPRNG 时失败关闭，浏览器遥测不得因此抛异常。
@@ -300,16 +312,18 @@ WorkspaceShell（UI.Shared，路由无关）
 - Tenant 登录页覆盖会话检查、提交、已登录 Continue/Logout、密码、注册和紧急访问状态；注册恢复码与轮换后的紧急凭据必须先确认展示，再允许继续。两个 demo 登录开关都默认 `false`：Tenant 需 `Development` 加 `Identity:AllowDemoLogin=true`，Ops 需 `Development` 加 `Operations:AllowDemoLogin=true`，否则返回 404。CI e2e 只对临时 Development 进程显式启用；本地 Compose override 只启用 Operations demo，生产配置不启用。Ops 登录页不宣称生产 MFA。
 - OIDC 使用重定向流程，前端不接触 client secret。
 - 设置页提供 required SSO、Provider 激活、组能力映射/刷新和紧急凭据生命周期；登录页的紧急入口只展示轮换凭据并进入 15 分钟受限恢复会话。
-- 两个前端共享浏览器遥测 SDK，发送脱敏页面路径、Core Web Vitals、API 状态和匿名错误信号；生产摄入密钥只能由反向代理注入。
+- 两个前端共享浏览器遥测 SDK，发送脱敏页面路径、Core Web Vitals、API 状态和匿名错误信号；生产摄入密钥只能由反向代理注入。初始刷新与重试定时器分离，`pagehide` 不得清除或提前触发 pending 批量的指数退避或 `Retry-After` 截止时间。
 - Tenant Dashboard 新增 `/billing` 套餐/配额/发票/账本页面；设置页提供 Owner 数据导出、下载和校验，不展示凭据或 KeyVault 内容。
 - CSRF Token 仅用于写请求，不进入日志。
 - SignalR 连接复用同一 Cookie 认证，并使用独立 Hub 权限校验；首次连接失败按有界指数退避重试，恢复后失效查询快照。
 
 ### 7.3 权限呈现
 
-- 服务端返回 Capability 和可见导航；Operations 的 `/ops` 读取统一要求 `OperatorReader`，所有写入另要求 `OperatorWriter`。
+- 服务端返回 Capability 和可见导航；Operations 的每个端点要求一个显式领域能力。前端只信任 `/ops/auth/me` 的完整 `capabilities`，并独立重算角色/紧急上下文映射；`can_write` 与 `can_read_audit` 只作为兼容聚合标记。缺失、畸形、未知/重复能力或标记不一致时 fail closed。
 - Tenant Dashboard 根据 `effective_access.can_read_chat` 隐藏 `/messages` 导航并守卫直接路由，根据 `effective_access.can_read_collaboration` 隐藏 `/organization/collaboration` 导航并守卫直接路由；拒绝状态使用 `zh-CN`/`en-US` 资源，不泄露资源细节。
 - `CollaborationPage`、`CoordinationPanel`、`TracePanel` 和 `MessagesPage` 的查询与跨链接必须受有效访问开关控制；Trace 的消息查询和消息链接还要求 `canReadChat`。观察者空状态说明共享范围与私聊边界，不出现发送、创建或成员管理指导。
+- `/employees` 是可选增强查询，只有有效 Standard 会话且角色为 Owner/CoOwner 或具备 `employees.read` 时才请求。消息和协作页不得等待或传播员工查询失败，名称不可用时回退稳定员工 ID；评测页保持 suites/runs/QA 可读，绩效动作页保持动作和改进列表可读，仅禁用依赖员工选择的表单并显示本地化权限反馈。
+- 未知审批动作的 `approval.` 前缀匹配保持后端 `StartsWith("approval.", OrdinalIgnoreCase)` 语义，不 Trim 原始 capability：前导空白拒绝，尾随空白仍匹配。
 - 前端根据 Capability 隐藏或禁用入口；Ops Viewer 的只读边界由服务端强制，前端禁用写操作只改善体验。
 - 每次 API 调用仍由服务端重新鉴权。
 - 菜单隐藏不是安全边界。
@@ -454,7 +468,7 @@ WorkspaceShell（UI.Shared，路由无关）
 | `MetricCard` | 指标、提示、语义 tone、图标和操作 | `label`、`value`、`hint`、`icon`、`tone`、`action` |
 | `StatusChip` | 语义状态、图标和文本，默认 soft/outlined | `tone`、`soft`、`icon`、`label` |
 | `FreshnessBadge` | Live/Fresh/Stale/Unknown，可注入本地化 label | `freshness`、`label` |
-| `DataTable` | typed 表格、toolbar、density、loading/error/empty、sticky header | `rows`、`columns`、`getRowId`、`toolbar`、`density`、`loading`、`error` |
+| `DataTable` | typed 表格、toolbar、density、loading/error/empty、sticky header | `rows`、`columns`、`getRowId`、`toolbar`、`density`、`loading`、`loadingLabel`、`error`、`ariaLabel` |
 | `FilterBar` | 搜索、筛选、排序和重置的响应式容器 | `children`、`action` |
 | `DetailList` | 只读字段和复杂状态值 | `items`、`columns`、`dense` |
 | `AuditTimeline` | 审计事件、操作者和证据 | `events`、`emptyText` |

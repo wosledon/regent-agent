@@ -29,7 +29,7 @@
 - 本地身份使用 Argon2id 密码哈希、一次性恢复码、持久会话和登录限流；旧 PBKDF2 凭据在成功登录后升级，会话撤销会在后续请求生效。
 - OIDC/GitHub 默认使用本地适配；远程模式支持 state/PKCE/nonce 授权事务、code 交换、JWKS 校验和 subject 绑定，新用户必须有效邀请。租户可启用 required SSO，执行组能力、acr/amr/auth_time 和会话空闲策略；紧急凭据单次使用后轮换，只创建 15 分钟的 SSO 恢复/账户访问会话。
 - 租户邀请、Co-Owner、限时所有权委托和 Boss 展示后缀已提供 API 与设置页面。
-- 管家支持确定性问答、定时/事件报告和失败重试；Operations 提供本地健康检查、公开状态页、租户启停和支持访问审批。ControlPlane 与 Operations 的 demo 登录均默认关闭，分别只在 `Development` 且 `Identity:AllowDemoLogin=true`、`Operations:AllowDemoLogin=true` 时可用，否则 `POST /auth/dev-login` 返回 404；CI e2e 仅对临时 Development 进程显式 opt-in，本地 Compose override 只启用 Operations demo，跟踪的生产配置不启用任一选项。
+- 管家支持确定性问答、定时/事件报告和失败重试；Operations 提供本地健康检查、公开状态页、租户启停和支持访问审批。认证状态响应包含最小部署画像，公开状态页不包含部署画像、URL、版本或 manifest 数据。ControlPlane 与 Operations 的 demo 登录均默认关闭，分别只在 `Development` 且 `Identity:AllowDemoLogin=true`、`Operations:AllowDemoLogin=true` 时可用，否则 `POST /auth/dev-login` 返回 404；CI e2e 仅对临时 Development 进程显式 opt-in，本地 Compose override 只启用 Operations demo，跟踪的生产配置不启用任一选项。
 - 记忆模块提供确定性 256 维向量、关键词/向量/图混合召回、冲突提示、低风险降权、投毒隔离、独立纠错、影响记录和索引删除传播；Postgres 使用 schema 9 的 pgvector/HNSW 投影与强制 RLS，完整 ACL 候选查询的自然计划可为复合主键或顺序扫描；SQLite/InMemory 保留 JSON 向量，claim/Finding/图谱/纠错/影响/上下文绑定仍为 JSON，PostgreSQL 全文检索尚未接入。租户 GUID 文本形式按值等价。
 - 记忆检测、隔离、申诉、纠错和影响事件写入哈希审计与 Outbox，并通过站内通知提醒；SQLite Outbox 排序在内存执行以兼容当前本地提供程序。
 - 组织服务强制四层深度、20 人编制、岗位状态和合并防环，并维护规范 `Positions.Path`；Postgres 使用 ltree/GiST 子树与 `nlevel` 查询，其他提供程序使用 text/循环回退。离职释放槽位，章程、岗位、任职、委托和招聘变更写入哈希审计。
@@ -292,9 +292,19 @@ flowchart TB
 - 主要功能：
   - 租户账户、状态、配额和资源池。
   - Runner/Gateway 部署版本和 drain。
-  - 事件、值班、复盘和运营审计。
-  - SupportGrant 和双人紧急访问。
-  - 可选备份、恢复审批和演练报告。
+  - 事件、值班、复盘和运营审计；`GET /ops/audit` 提供有界服务端过滤与 keyset 分页，`GET /ops/audit/{id}` 只返回安全摘要和封闭类型证据。
+  - SupportGrant 和双人紧急访问；保留创建、批准、撤销时间与操作者，过期授权禁止批准，Active/Expired 撤销幂等，决策持久化 originating `request_id` 供 reconciliation 复用。
+  - 租户状态更新使用必填原因、请求体版本与 `If-Match` 原子条件更新，审计记录原因和变更前后状态；租户详情返回脱敏账户、授权历史和安全审计摘要，并按已解析 `tenant_id` 包含租户恢复审计。
+  - 租户、支持授权和审计列表使用白名单筛选、排序和绑定 Operator/筛选/排序/快照的 HMAC 签名游标分页。
+  - 当前 Operations 审计使用本地 JSON 文件和进程内快照；不提供 WORM、哈希链、访问审计、跨进程 cursor 或完整审计导出。
+  - 认证 `GET /ops/status` 与 `POST /ops/status/refresh` 返回 `deployment_profile`：可选 Trim 后的 `Operations:DeploymentId`、`IHostEnvironment.EnvironmentName`、Operations 程序集 informational version、固定 `json_files` 和同一 `TimeProvider` 读数；不读取 `Observability:ServiceVersion`、发布 Tag 或 ReleaseManifest。
+  - 状态刷新只探测 Operations JSON 文件系统和可选配置的 ControlPlane/Gateway `/health/ready`；未配置服务持久化为 `Unknown`，旧 `LocalStorage` 记录清理为 `OperationsStorage`。`/public-status` 保持匿名且不包含部署画像、URL、版本或 manifest 数据；组件使用名称/状态白名单的专用公开 DTO，未知或损坏值固定映射为 `Unknown`。匿名读取在反序列化前限制状态文件 2 MiB、事件 500 条、组件 16 个、JSON 标量 token（含属性名、字符串和数字）16 KiB 和 100,000 个 JSON token，以有界 Top-50 投影替代完整历史排序，序列化响应限制 64 KiB；JSON 对象属性在每个深度按大小写不敏感去重，重复事件或组件字段即使快照失败关闭。文件通过实际打开读取判断是否存在，仅状态文件本身不存在时映射为空 `{}`，父目录缺失、目录、未授权及其他 I/O 失败均返回固定 `Degraded` 空快照；认证状态读取和 reconciliation 行为不变。
+  - BackupProfile 的启用保留期为 1～3650 天，开发环境播种的禁用 Profile 为 0；35 天仅为推荐策略，不是运行时强制上限。
+  - Ops 错误边界将畸形 JSON、畸形原始类型查询绑定映射为带 `request_id` 的 `400 OpsErrorResponse`；`/ops` 的 `401`/`403` 同样返回该 JSON 模型，认证与授权语义不变。`POST /ops/backup-profile/validate` 对业务校验失败返回 `200 valid=false`，保存端点和恢复前 Profile 校验使用稳定 `422` 错误码。
+  - 备份覆盖以每个 `BackupSetId` 的共享非空 `SnapshotAt` 为恢复点，全部启用本地组件必须共享该时间；`LastSuccessfulAt`、`LastSuccessfulSnapshotAt` 和有效 RPO 不使用组件开始/完成时间极值。旧版缺失恢复点或恢复点不一致时 fail closed。
+  - 本地备份作业显式使用 `evidence_scope=local`。启用 offsite 时追加 Blocked 作业并记录目标；当前没有真实 offsite connector，覆盖响应通过 `EvidenceScope`、`OffsiteStatus`、`LastOffsiteVerifiedAt` 明确保持本地证据范围，缺少匹配证据时总体为 `unverified`。
+  - 当前恢复审批仅为 `isolated-manifest` 完整性验证，写入 `MeasurementStatus=not_measured` 且 RPO/RTO 实际值为 `null`；`VerifiedAt` 不是服务恢复时间。只有未来 `isolated-restore` 实测证据才可计入 RTO，当前 `LastVerifiedFullRestoreAt` 与组件 RTO 保持 `null`。
+  - 容量、Runner、Postgres、ObjectStore 探针，独立部署组件版本清单、`GET /ops/deployment-profile`、运行时 `ReleaseManifestReader`、可测量 RTO 与 offsite 恢复证明均后置；可选备份、manifest 恢复审批和演练报告不代表这些能力已完成。
 - 不负责：直接写租户业务表、读取模型密钥、代替主控管理公司。
 
 ### 5.3 基础与集成库
@@ -570,7 +580,7 @@ systemd
 
 - Human、Operator、Runner、Gateway、Butler 使用不同 audience 和 scope。
 - 租户 Token 不能访问 Ops API，Operator Token 不能直接访问 Tenant API；租户与 Operator 使用独立 Cookie 和 audience。
-- 整个 `/ops` 路由组（含 `/ops/auth/me`）统一应用 `OperatorReader`；所有 POST/PUT 等状态变更端点另加 `OperatorWriter`。Reader 保留 `SRE`、`Ops Viewer`、`OperationsAdmin`、`TenantAdmin`、`SecurityAuditor`、`BillingAdmin` 和 `BreakGlassOperator`，Writer 仅排除 `Ops Viewer`；因此 Ops Viewer 可读取全部 GET 与 `/ops/auth/me`，但写入返回 403。不引入新的按角色端点权限矩阵。
+- 每个 `/ops` 端点只应用一个显式领域能力策略：`ops.session.read`、`tenants.read/write`、`support.read/write`、`platform.read/write`、`observability.read/write`、`backups.read/write`、`restores.request`、`restores.approve`、`audit.read`。读权限不隐含写权限；`SecurityAuditor` 只读，`BillingAdmin` 当前无业务数据能力，`BreakGlassOperator` 必须同时具有有效双人审批紧急 grant。`/ops/auth/me` 的 `capabilities`、`can_write`、`can_read_audit` 和 `emergency` 均由服务端派生。完整角色矩阵见 [07 运营平台](./design/07-operations-platform.md)。
 - 两个应用的 demo 登录均不是生产身份方案；生产 Operator SSO、MFA/step-up 和服务端 Operator 会话撤销存储保持后置。
 - SupportGrant 必须绑定 operator、tenant、scope 和有效期。
 - 员工 Token 不包含模型管理、预算修改或审批权限。

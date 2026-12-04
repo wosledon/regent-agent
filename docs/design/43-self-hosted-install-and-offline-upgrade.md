@@ -1,6 +1,6 @@
 # 43 自托管安装与离线升级
 
-- 版本：v0.3（升级计划、Expand/Contract、回滚演练与脏树源码清单已实现）
+- 版本：v0.4（升级计划、Expand/Contract、回滚演练、脏树源码清单与浏览器遥测全局限流边界已实现）
 - 范围：Tag 源码安装、Compose/systemd、脚本、许可证、离线缓存和升级恢复
 - 对应需求：FR-087、BR-148、BR-149、BR-150、BR-151
 - 对应缺口：G-58
@@ -50,10 +50,12 @@ cp .env.example .env
 ./scripts/install.sh
   → 校验前置条件
   → 生成本地 secret 文件
-  → docker compose build
+  → docker compose --env-file /dev/null -f compose.yaml build
   → 初始化数据卷
   → 执行初始化迁移
-  → docker compose up -d
+  → docker compose --env-file .env -f compose.yaml -f compose.production.yaml run --rm -T --no-deps production-config-guard
+  → docker compose --env-file .env -f compose.yaml -f compose.production.yaml config --quiet
+  → docker compose --env-file .env -f compose.yaml -f compose.production.yaml up -d
   → health / ready / smoke
 ```
 
@@ -62,8 +64,14 @@ cp .env.example .env
 - 初始化迁移与日常启动分离。
 - 安装日志不得包含秘密。
 - 失败时保留诊断信息并返回非零退出码。
-- 生产 ControlPlane 必须配置 `Metering__Token`；Gateway 必须配置 `Gateway__ControlPlaneUrl` 和 `Gateway__MeteringToken`（Compose 默认复用 `Metering__Token`），否则启动失败。
+- 生产 ControlPlane 必须配置 `Runner__Token` 与 `Metering__Token`；Gateway 必须配置 `Gateway__AdminToken`、`Gateway__ControlPlaneUrl` 和 `Gateway__MeteringToken`（Compose 复用 `Metering__Token`），否则启动失败。生产 overlay 还要求非默认 Postgres 用户和密码、RustFS/S3 凭据、独立且已迁移的非 superuser `CONTROLPLANE_POSTGRES_DSN`、独立的 `Gateway__KeyVault__ConnectionString` 和 base64 编码的 32 字节 `Gateway__MasterKey`；`production-config-guard` 拒绝空白、首尾空白、已知开发 Postgres/RustFS 凭据及 DSN 内嵌的已知开发凭据，Gateway keyvault 固定使用 Postgres、`Gateway__KeyVault__RequireTls=true` 且 DSN 必须为 `SslMode=VerifyFull`；主密钥必须通过下条的熵健全性校验。开发 Postgres 凭据只由基础 Compose 或用户 secret 注入，镜像内的 `appsettings.json` 不保存密码。捆绑 Postgres 的初始化用户只用于 bootstrap/迁移，不得作为应用 runtime DSN；两个 runtime DSN 的有效用户名都不得等于 `POSTGRES_USER`，且 ControlPlane 与 Gateway 必须使用不同用户名和不同 DSN。
+- `Gateway__MasterKey` 必须由 CSPRNG 生成，例如 `openssl rand -base64 32`。guard 与 Gateway 使用同一套熵健全性规则：canonical base64（正确 padding、无空白、重新编码一致）解码后恰好 32 字节、置位位数在 64～192 之间、任一字节最多出现 16 次且至少包含 8 个不同字节；因此会拒绝全零、单字节重复、31 个零字节加 `0x01`、23 个零字节加 9 个 `0xFF`、16 个零字节加 16 个 `0xFF` 以及其他近常量或低/高汉明重量样本。Gateway 在启动、readiness 和首次 keyvault 操作前解析并校验配置密钥或密钥文件。该检查不证明随机性，也不能替代 CSPRNG。
+- 两个 runtime DSN 在重复字段检测前按 Npgsql 10 关键字属性名、显示名和同义词统一大小写与首尾空白，并映射 `User Name`、`UserID`、`User ID`、`UID`、`Server`、`DB`、`PSW`、`PWD`、`Load Balance Timeout`、`Replication Mode` 等显式别名；不支持的 `User` 别名、未知关键字、任一有效字段的别名重复和 URI 形式 DSN 都会被拒绝。guard 对接受的值执行保守类型/枚举校验，保证 guard PASS 的 DSN 能被 Npgsql 10 解析。ControlPlane 与 Gateway 启动时还共用严格 validator，并再次调用 Npgsql parser，直接生产启动不能绕过重复/别名/未知关键字检查。
 - Gateway 用量投影队列持久化到 `Gateway__UsageProjectionPath`，ControlPlane 不可用时保留事件并退避重试，不静默丢弃。
+- Operations 的 `Services:ControlPlane` 与 `Services:Gateway` 为可选 readiness 地址；空白表示未配置，非空值必须是带长度上限且无 userinfo、query、fragment 或控制字符的绝对 HTTP(S) URL，启动时拒绝非法值且不回显。Compose 使用 `http://controlplane:8080` 与 `http://gateway:8080`；`Operations:DeploymentId` 对应 `Operations__DeploymentId`，由 `DEPLOYMENT_ID` 提供，默认空。
+- Production 的 Operations 浏览器入口使用同源反向代理时，保持 `Operations:AllowedOrigins` 为空并通过 `Operations__PublicOrigin` 配置精确 HTTPS origin（例如 `https://ops.example.com`）。服务端只用该配置校验浏览器 `Origin`，不信任任意 `Host` 或未经配置验证的 forwarded headers；缺少该配置时 Production 启动失败，跨源请求仍返回 `403 ORIGIN_NOT_ALLOWED`。
+- 生产构建使用 `docker compose --env-file /dev/null -f compose.yaml build`，不读取 `.env` 或生产 overlay；运行期校验先执行 `production-config-guard`，再使用 `docker compose --env-file .env -f compose.yaml -f compose.production.yaml config --quiet`，启动使用同一组文件的 `up -d`，避免自动加载仅限本机的 `compose.override.yaml`。`compose.production.yaml` 将四个后端全部设为 `Production`、关闭 demo 登录、强制 Postgres/S3/Postgres keyvault、清除 Development CORS origin，并要求非空 token/凭据、精确 HTTPS `CONTROLPLANE_FRONTEND_ORIGIN` 与 `OPERATIONS_PUBLIC_ORIGIN`。guard 拒绝空白、首尾空白、已知开发凭据、DSN 内嵌开发凭据、bootstrap/共享 runtime 身份、非 `VerifyFull` keyvault TLS、非 canonical base64 或低熵主密钥、非精确/回环 HTTPS origin，以及归一化后相同的两个公开 origin；`CONTROLPLANE_FRONTEND_ORIGIN` 同时作为 `Frontend__TenantUrl`，生产外部登录回调缺失该配置时失败关闭而不是跳转 localhost。`up` 通过依赖关系强制 guard 成功。overlay 移除 Postgres、RustFS、Collector 和全部后端服务的宿主端口发布；两个前端端口只绑定 `127.0.0.1`，同源代理继续访问容器内的 `operations:8080`。
+- 四个后端的可观测性 Profile 是配置衍生的只读视图。`Observability__Signals__Metrics/Logs/Traces`、`Sampling`、`Redaction`、`Profile`、`MetricIntervalSeconds`、OTLP endpoint、Elasticsearch endpoint/凭据和 `ServiceVersion` 都由生产 Compose 转发；修改后必须重启服务。`MetricIntervalSeconds` 接受 5～300 的整数并实际控制指标导出间隔，旧 `observability-profile.json` 不再读取。
 
 ## 4. 仓库脚本
 
@@ -150,6 +158,8 @@ cp .env.example .env
 - 第三方 Action、基础镜像和依赖固定版本或 digest。
 - secret 文件最小权限，不进入 Git、镜像和日志。
 - 自托管默认不暴露运营平台。
+- 生产 Operations 必须设置非空 `Telemetry__IngestToken`。Compose 在运行期将同一个值传给 Operations 和两个前端 nginx 容器；nginx 模板仅向 `/telemetry/` 上游注入 `X-Regent-Telemetry-Key`，不得把该值放入 `VITE_*`、静态资源、镜像层或 Git。Token 最多 256 字符，且只允许 `A-Z a-z 0-9 . _ ~ + / - =`；Development 允许为空，Production 和 `compose.production.yaml` 要求非空。nginx 自定义入口和 Operations 启动时都会拒绝非法值，模板使用带引号的值，Development 的空默认值可以生成合法 nginx 配置。CI 使用 Dockerfile 构建两个前端镜像，并针对构建产物运行 nginx 校验，覆盖真实自定义入口、打包模板、envsubst 过滤和 Token 渲染。轮换时同时更新 Operations 与代理并重启相关容器。
+- 公开浏览器遥测只用于诊断：代理共享秘密不是调用方认证，样本由服务端标记为不可信，仅接受 `api.request`、`browser.error`、`web.page_view`、`web.vital.lcp`、`web.vital.cls`、`web.vital.inp`，且不参与权威 SLO 评估或告警同步。nginx 按直接对端 IP 默认限制每秒 2 请求、突发 5、最多 4 个并发连接；Operations 未配置显式可信代理时按全局固定窗口默认限制每分钟 60 请求（`Telemetry__BrowserRateLimitPermitLimit=60`、`Telemetry__BrowserRateLimitWindowSeconds=60`），不读取或信任任意 `X-Forwarded-For`；宿主机反向代理后的全部客户端共享该配额，超限返回 `429`。pending 遥测默认上限为 1000 批次、50000 样本、16 MiB 载荷、24 小时年龄，终态批次保留 24 小时；已提交样本另有默认 100000 条总量硬上限，超限返回 `503 TELEMETRY_BACKPRESSURE`。样本仍按 30 天窗口清理，超过窗口的 pending 意图恢复时隔离且不重新写入样本。浏览器摄入会先只读校验 SLO/Alert/Silence 存储，损坏时返回脱敏 `503`；成功摄入后触发有界 pending 恢复，未完成或隔离持久化失败的意图样本在解决前不参与评估。升级前没有不可信标记的历史浏览器样本无法可靠识别，运维必须在依赖历史 SLO 前人工隔离或清除这些数据。
 - 安装脚本不得关闭防火墙或降低 Docker 安全配置。
 
 ## 11. 实体
@@ -210,3 +220,10 @@ cp .env.example .env
 - `scripts/upgrade-drill.py` 覆盖成功、Deploy 失败、Smoke 失败和 Contract 失败；Contract 前允许恢复旧镜像/Tag，Contract 后只能前滚纠正迁移。
 - 所有升级与迁移脚本均提供 dry-run；本地已构建并运行六个应用容器，复用既有 Postgres/RustFS 完成注册、租户隔离、RLS 和导出冒烟，但未执行真实生产升级或回滚。
 - `scripts/configure-elasticsearch.py` 校验并配置本地 ES 原生 OTLP 端点、单节点 0 副本和索引模板；凭据只从环境变量读取，不写入仓库。
+
+### 14.2 Operations 状态与部署画像边界
+
+- 认证 `GET /ops/status` 与 `POST /ops/status/refresh` 只返回最小部署画像：可选部署 ID、宿主环境名、Operations 程序集 informational version、`json_files` 存储类型和读取时间；不读取发布 Tag 或 ReleaseManifest，也不返回路径、URL、主机名、连接串或秘密。
+- 当前 readiness 仅覆盖 Operations 本地进程、Operations JSON 文件系统，以及可选配置的 ControlPlane/Gateway `/health/ready`。容量、Runner、Postgres 和 ObjectStore 探针后置。
+- 独立部署组件版本清单、`GET /ops/deployment-profile` 和运行时 `ReleaseManifestReader` 后置；`scripts/verify-release.py` 生成发布 manifest 不代表 Operations 已加载或验证它。
+- RTO、异地恢复与 offsite 备份有效性后置，状态或部署画像不得作为这些能力的证明。

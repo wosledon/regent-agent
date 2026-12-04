@@ -172,7 +172,7 @@ OidcIdentityBinding
 - IdP 退出不自动等同本地退出。
 - 管理员可强制撤销单个或全部会话。
 - 密码找回和账户安全操作仍撤销全部会话。
-- 浏览器仍使用现有 Secure HttpOnly Cookie 和 CSRF 基线。
+- 浏览器仍使用现有 Secure HttpOnly Cookie 和 CSRF 基线。外部授权事务 Cookie `regent.external.tx` 使用 `SameSite=Lax`、`HttpOnly`，Production 始终带 `Secure`；回调在 `302` 跳转前删除该事务 Cookie，并签发同为 `Secure`/`HttpOnly`/`SameSite=Lax` 的 `regent.session`。
 - Tenant Dashboard 每次挂载通过 `GET /auth/me` 校验持久 Cookie 会话；Ops Console 使用独立的 `GET /ops/auth/me`。
 - 引导响应只包含安全会话摘要；缺失、过期、撤销和空闲超时会话返回 401，前端显式进入 anonymous。
 - 紧急会话的 `account.access` 范围包含 `/auth/me`，因此受限恢复页也能完成服务端会话引导。
