@@ -36,6 +36,8 @@ export function GovernancePage() {
   const [toolSignature, setToolSignature] = useState('');
   const [toolReviewer, setToolReviewer] = useState(session?.displayName ?? session?.email ?? '');
   const [pendingToolAdmission, setPendingToolAdmission] = useState<{ id: string; name: string; version: string } | null>(null);
+  const [showToolErrors, setShowToolErrors] = useState(false);
+  const [toolSbomTouched, setToolSbomTouched] = useState(false);
   const [scanContent, setScanContent] = useState('');
   const [scanResult, setScanResult] = useState<Awaited<ReturnType<typeof api.scanInjection>> | null>(null);
   const [dlpContent, setDlpContent] = useState('');
@@ -74,8 +76,17 @@ export function GovernancePage() {
         capabilities: toolCapabilities.split(',').map(value => value.trim()).filter(Boolean),
         sbomJson: toolSbom.trim(), digest: toolDigest.trim(), signature: toolSignature.trim(), status: 'Draft', createdAt: new Date().toISOString()
       }));
-    }, onSuccess: async () => { setToolName(''); setToolSbom(''); setToolDigest(''); setToolSignature(''); await invalidate(); }
+    }, onSuccess: async () => {
+      setToolName(''); setToolSbom(''); setToolDigest(''); setToolSignature('');
+      setShowToolErrors(false); setToolSbomTouched(false);
+      await invalidate();
+    }
   });
+  const submitTool = () => {
+    if (!canWriteTenant) return;
+    setShowToolErrors(true);
+    if (!toolManifestError) registerTool.mutate();
+  };
   const admitTool = useMutation({
     mutationFn: (id: string) => runWrite(() => api.admitTool(id, toolReviewer.trim())),
     onSuccess: async () => { setPendingToolAdmission(null); await invalidate(); }
@@ -142,11 +153,11 @@ export function GovernancePage() {
           <FormField label={t('governancePage.toolName')}><TextInput value={toolName} onChange={setToolName} placeholder={t('governancePage.researchSearch')} disabled={writeDisabled} /></FormField>
           <FormField label={t('common.version')}><TextInput value={toolVersion} onChange={setToolVersion} disabled={writeDisabled} /></FormField>
           <FormField label={t('governancePage.capabilities')}><TextInput value={toolCapabilities} onChange={setToolCapabilities} placeholder={t('governancePage.researchExecute')} disabled={writeDisabled} /></FormField>
-          <FormField label={t('governancePage.sbomJSON')} error={localizedJsonError(toolSbom, t('governancePage.sbomJSON'), t) ?? undefined}><TextInput value={toolSbom} onChange={setToolSbom} multiline minRows={3} disabled={writeDisabled} /></FormField>
+          <FormField label={t('governancePage.sbomJSON')} error={(showToolErrors || toolSbomTouched) ? localizedJsonError(toolSbom, t('governancePage.sbomJSON'), t) ?? undefined : undefined}><TextInput value={toolSbom} onChange={value => { setToolSbom(value); setToolSbomTouched(true); }} multiline minRows={3} disabled={writeDisabled} /></FormField>
           <FormField label={t('governancePage.digest')}><TextInput value={toolDigest} onChange={setToolDigest} disabled={writeDisabled} /></FormField>
           <FormField label={t('governancePage.signature')}><TextInput value={toolSignature} onChange={setToolSignature} disabled={writeDisabled} /></FormField>
-          <Button onClick={() => { if (canWriteTenant) registerTool.mutate(); }} disabled={writeDisabled || !!toolManifestError || registerTool.isPending} loading={registerTool.isPending}>{t('governancePage.registerImmutableTool')}</Button>
-          {toolManifestError ? <Text color="error">{toolManifestError}</Text> : null}
+          <Button onClick={submitTool} disabled={writeDisabled || registerTool.isPending} loading={registerTool.isPending}>{t('governancePage.registerImmutableTool')}</Button>
+          {showToolErrors && toolManifestError ? <Text color="error">{toolManifestError}</Text> : null}
           <LocalizedMutationFeedback mutation={registerTool} successMessage={t('governancePage.immutableToolRegistered')} />
           <LocalizedDataTable density="compact" rows={state?.tools ?? []} getRowId={row => row.id ?? ''} columns={[
             { id: 'name', header: t('governancePage.tool'), render: row => `${row.name ?? ''}@${row.version ?? ''}` },
