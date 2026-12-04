@@ -54,10 +54,17 @@ describe('LoginPage', () => {
     expect(screen.getByRole('heading', { name: 'Sign in to Regent Agent' })).toBeInTheDocument();
     expect(screen.getByRole('complementary')).toHaveTextContent('Autonomous work, with people in control');
     expect(screen.getByRole('main')).toContainElement(screen.getByPlaceholderText('owner@example.test'));
-    expect(screen.getByPlaceholderText('owner@example.test')).toHaveAttribute('required');
+    expect(screen.getByPlaceholderText('owner@example.test')).not.toHaveAttribute('required');
     expect(screen.getByPlaceholderText('owner@example.test')).toHaveAttribute('autocomplete', 'email');
     expect(screen.getByPlaceholderText('owner@example.test')).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('signs in with the demo account when the email field is left empty', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(authMocks.login).toHaveBeenCalledWith('owner@example.test');
   });
 
   it('defaults to Password and excludes Local development in production', async () => {
@@ -69,6 +76,7 @@ describe('LoginPage', () => {
     vi.stubEnv('PROD', true);
     const user = userEvent.setup();
     renderPage();
+    expect(screen.getByPlaceholderText('owner@example.test')).toHaveAttribute('required');
     const mode = screen.getByRole('combobox', { name: 'Authentication mode' });
     expect(mode).toHaveTextContent('Password');
     await user.click(mode);

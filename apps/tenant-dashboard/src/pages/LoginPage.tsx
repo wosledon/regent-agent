@@ -221,14 +221,14 @@ export function LoginPage() {
             </FormField>
           </Stack>
         </Card> : <>
-          <FormField label={t('auth.email')} required>
+          <FormField label={t('auth.email')} required={mode !== 'dev'}>
             <TextInput
               value={email}
               onChange={setEmail}
               type="email"
               placeholder={t('auth.emailPlaceholder')}
               disabled={loading}
-              required
+              required={mode !== 'dev'}
               inputProps={{ 'aria-label': t('auth.email'), autoComplete: 'email' }}
             />
           </FormField>
