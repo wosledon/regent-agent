@@ -112,8 +112,8 @@ public sealed partial class OperationsApiTests
 
             var blockedParent = Path.Combine(root, "blocked-parent");
             File.WriteAllText(blockedParent, "not a directory");
-            var inaccessible = new JsonDocumentStore<TelemetrySample>(Path.Combine(blockedParent, "samples.json"));
-            await Assert.ThrowsAsync<JsonStorageException>(() => inaccessible.GetAllAsync(CancellationToken.None));
+            Assert.Throws<JsonStorageException>(() =>
+                new JsonDocumentStore<TelemetrySample>(Path.Combine(blockedParent, "samples.json")));
         }
         finally { Directory.Delete(root, recursive: true); }
     }
