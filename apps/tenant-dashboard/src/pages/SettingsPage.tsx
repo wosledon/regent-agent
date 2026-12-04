@@ -11,6 +11,7 @@ import {
   Grid,
   PageHeader,
   SectionHeader,
+  SegmentedControl,
   Select,
   Stack,
   StatusChip,
@@ -79,6 +80,7 @@ export function SettingsPage() {
   const [delegateUserId, setDelegateUserId] = useState('');
   const [suffixDraft, setSuffixDraft] = useState<string | null>(null);
   const [sessionToRevoke, setSessionToRevoke] = useState<string | null>(null);
+  const [section, setSection] = useState<'general' | 'signin' | 'access' | 'data'>('general');
   const suffixSaving = useRef(false);
   const serverSuffix = suffix.data?.suffix ?? '';
   const suffixValue = suffixDraft ?? serverSuffix;
@@ -187,6 +189,19 @@ export function SettingsPage() {
           </>}
         />
 
+        <SegmentedControl
+          value={section}
+          onChange={setSection}
+          ariaLabel={t('settingsPage.sections')}
+          options={[
+            { value: 'general', label: t('settingsPage.preferences') },
+            { value: 'signin', label: t('settingsPage.signInAndSso') },
+            { value: 'access', label: t('settingsPage.sessionsAndAccess') },
+            ...(canExport ? [{ value: 'data' as const, label: t('settingsPage.dataAndExport') }] : [])
+          ]}
+        />
+
+        {section === 'general' ? (
         <Grid columns={2}>
           <Stack spacing={1.5}>
             <SectionHeader title={t('settingsPage.preferences')} />
@@ -234,10 +249,14 @@ export function SettingsPage() {
             </Card>
           </Stack>
         </Grid>
+        ) : null}
 
-        <AuthenticationPolicyPanel tenantId={tenantId} canManage={canManageIdentity} />
-        {canExport ? <DataExportPanel canManage /> : null}
+        {section === 'signin' ? <AuthenticationPolicyPanel tenantId={tenantId} canManage={canManageIdentity} /> : null}
 
+        {section === 'data' && canExport ? <DataExportPanel canManage /> : null}
+
+        {section === 'access' ? (
+        <>
         <Grid columns={2}>
           <Stack spacing={1.5}>
             <SectionHeader title={t('settingsPage.sessions')} />
@@ -289,6 +308,8 @@ export function SettingsPage() {
             </Stack>}
           </Card>
         </Stack>
+        </>
+        ) : null}
 
         <ConfirmDialog
           open={sessionToRevoke !== null}

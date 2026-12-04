@@ -51,6 +51,10 @@ beforeEach(() => {
   apiMocks.createOwnershipDelegation.mockResolvedValue({});
 });
 
+function openSection(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }));
+}
+
 describe('SettingsPage identity sections', () => {
   it('renders account access and only SSO recovery controls for an Emergency Owner session', async () => {
     authMocks.session = makeSessionSummary({
@@ -123,6 +127,7 @@ describe('SettingsPage identity sections', () => {
     expect(await screen.findByText('Tenant One')).toBeInTheDocument();
     await waitFor(() => expect(apiMocks.invitations).toHaveBeenCalled());
     expect(apiMocks.ownershipDelegations).toHaveBeenCalled();
+    openSection('Sign-in & SSO');
     expect(panelMocks.authenticationPolicyPanel).toHaveBeenCalledWith(expect.objectContaining({ canManage: true }));
     expect(screen.queryByTestId('data-export-panel')).not.toBeInTheDocument();
     expect(panelMocks.dataExportPanel).not.toHaveBeenCalled();
@@ -130,6 +135,7 @@ describe('SettingsPage identity sections', () => {
 
   it('shows tenant data export only to the primary Owner', async () => {
     renderPage(<SettingsPage />);
+    openSection('Data & export');
 
     expect(await screen.findByTestId('data-export-panel')).toBeInTheDocument();
     expect(panelMocks.dataExportPanel).toHaveBeenCalledWith(expect.objectContaining({ canManage: true }));
@@ -142,6 +148,7 @@ describe('SettingsPage identity sections', () => {
     expect(await screen.findByText('Tenant One')).toBeInTheDocument();
     expect(apiMocks.invitations).not.toHaveBeenCalled();
     expect(apiMocks.ownershipDelegations).not.toHaveBeenCalled();
+    openSection('Sessions & access');
     expect(screen.getAllByText('Permission denied: owner access is required.')).toHaveLength(2);
   });
 
@@ -152,6 +159,7 @@ describe('SettingsPage identity sections', () => {
 
     expect(await screen.findByDisplayValue('[Boss]')).toBeInTheDocument();
     expect(screen.getByText('Tenant One')).toBeInTheDocument();
+    openSection('Sessions & access');
     expect(screen.getByRole('heading', { name: 'Sessions' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Revoke' })).toBeInTheDocument();
     expect(screen.getByText('Invitation query failed')).toBeInTheDocument();
@@ -245,6 +253,7 @@ describe('SettingsPage identity sections', () => {
     fireEvent.click(savePreferences);
     expect(apiMocks.updateLocalization).toHaveBeenCalledTimes(1);
 
+    openSection('Sessions & access');
     fireEvent.change(field('Email'), { target: { value: 'invitee@example.test' } });
     const invite = screen.getByRole('button', { name: 'Create invitation' });
     fireEvent.click(invite);
@@ -327,11 +336,13 @@ describe('SettingsPage identity sections', () => {
 
   it('switches page copy, document language and tenant time-zone formatting immediately', async () => {
     const { client } = renderPage(<SettingsPage />);
+    openSection('Sessions & access');
     await screen.findByRole('heading', { name: 'Sessions' });
-    expect(screen.getByRole('heading', { name: 'Preferences' })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('en-US');
     expect(await screen.findByText(/11\/25\/2026/)).toBeInTheDocument();
     expect(screen.getByText(/12:00:00/)).toBeInTheDocument();
+    openSection('Preferences');
+    expect(screen.getByRole('heading', { name: 'Preferences' })).toBeInTheDocument();
 
     const chinese = { locale: 'zh-CN', timeZone: 'Asia/Shanghai', currency: 'CNY', version: 2 };
     apiMocks.localization.mockResolvedValue(chinese);
@@ -342,6 +353,7 @@ describe('SettingsPage identity sections', () => {
 
     await waitFor(() => expect(document.documentElement.lang).toBe('zh-CN'));
     expect(screen.getByRole('heading', { name: '偏好设置' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '会话与访问' }));
     expect(screen.getByText(/2026\/11\/25/)).toBeInTheDocument();
     expect(screen.getByText(/20:00:00/)).toBeInTheDocument();
     expect(client.getQueryData(['localization'])).toEqual(chinese);
