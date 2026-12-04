@@ -1,7 +1,11 @@
 import { defineConfig } from 'vitest/config';
+import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', '');
+  const backend = env.OPS_BACKEND_URL || 'http://localhost:5082';
+  return {
   plugins: [react()],
   build: {
     rollupOptions: {
@@ -17,9 +21,10 @@ export default defineConfig({
   server: {
     port: 4173,
     proxy: {
-      '/ops': 'http://localhost:5082', '/auth': 'http://localhost:5082', '/telemetry': 'http://localhost:5082',
-      '/health': 'http://localhost:5082', '/public-status': 'http://localhost:5082'
+      '/ops': backend, '/auth': backend, '/telemetry': backend,
+      '/health': backend, '/public-status': backend
     }
   },
   test: { environment: 'jsdom', setupFiles: ['./src/test/setup.ts'] }
+  };
 });

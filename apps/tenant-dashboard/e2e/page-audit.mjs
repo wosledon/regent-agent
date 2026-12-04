@@ -444,6 +444,10 @@ async function cleanupTenant() {
     report.cleanup = 'not-required: no disposable tenant was created';
     return;
   }
+  if (process.env.PAGE_AUDIT_SKIP_PURGE === '1') {
+    report.cleanup = 'skipped: PAGE_AUDIT_SKIP_PURGE=1';
+    return;
+  }
   report.cleanup = 'attempting approved ControlPlane tenant purge';
   const result = await new Promise(resolve => {
     const child = spawn('docker', [
@@ -580,7 +584,7 @@ function tenantRouteList(fixtures) {
   ];
 }
 
-const opsRoutes = ['/', '/tenants', '/support', '/backups', '/audit', '/platform', '/observability', '/status'];
+const opsRoutes = ['/', '/tenants', '/support-grants', '/backups', '/audit', '/platform', '/observability', '/status'];
 
 await mkdir(path.dirname(reportPath), { recursive: true });
 try {

@@ -1,7 +1,12 @@
 import { defineConfig } from 'vitest/config';
+import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', '');
+  const backend = env.TENANT_BACKEND_URL || 'http://localhost:5080';
+  const telemetry = env.TENANT_TELEMETRY_URL || 'http://localhost:5082';
+  return {
   plugins: [react()],
   build: {
     rollupOptions: {
@@ -18,12 +23,12 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/v1': 'http://localhost:5080',
-      '/agent/v1': 'http://localhost:5080',
-      '/auth': 'http://localhost:5080',
-      '/telemetry': 'http://localhost:5082',
-      '/hubs': { target: 'http://localhost:5080', ws: true },
-      '/openapi': 'http://localhost:5080'
+      '/v1': backend,
+      '/agent/v1': backend,
+      '/auth': backend,
+      '/telemetry': telemetry,
+      '/hubs': { target: backend, ws: true },
+      '/openapi': backend
     }
   },
   test: {
@@ -32,4 +37,5 @@ export default defineConfig({
     exclude: ['e2e/**', 'node_modules/**'],
     testTimeout: 15_000
   }
+  };
 });
