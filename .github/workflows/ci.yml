@@ -141,7 +141,8 @@ jobs:
           curl -fsS -X POST http://127.0.0.1:5173/auth/dev-login \
             -H 'Content-Type: application/json' \
             -d '{"email":"owner@example.test"}'
-      - run: corepack pnpm test:e2e
+      - name: Run Playwright E2E
+        run: corepack pnpm --filter @regent/tenant-dashboard exec playwright test --workers=1
         env:
           E2E_USE_EXISTING_DEV_SERVERS: 'true'
           TENANT_BACKEND_URL: http://127.0.0.1:5080
