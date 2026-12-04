@@ -20,7 +20,6 @@ import type {
 type Schema = components['schemas'];
 
 export const TENANT_UNAUTHORIZED_EVENT = 'regent:tenant:unauthorized';
-export const TENANT_PERMISSION_DENIED_EVENT = 'regent:tenant:permission-denied';
 
 export type TenantSessionSummary = Schema['TenantSessionSummaryDto'];
 
@@ -50,9 +49,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const response = await fetch(path, { credentials: 'include', ...init, signal: requestSignal.signal, headers });
     if (response.status === 401 && typeof window !== 'undefined') {
       window.dispatchEvent(new Event(TENANT_UNAUTHORIZED_EVENT));
-    }
-    if (response.status === 403 && typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(TENANT_PERMISSION_DENIED_EVENT));
     }
     trackBrowserApiOutcome(response.status, response.headers.get('X-Request-Id') ?? undefined);
     if (!response.ok) {
@@ -178,8 +174,8 @@ const apiMethods = {
   memoryReviewQueue: () => request<Schema['MemoryClaim'][]>('/v1/memory/review-queue'),
   nominateMemory: (id: string, scopePositionId: string) =>
     post<Schema['MemoryClaim']>(`/v1/memory/claims/${id}/nominate`, { scopePositionId }),
-  publishMemory: (id: string, decision: 'Approve' | 'Reject', reviewerId = 'Boss') =>
-    post<Schema['MemoryClaim']>(`/v1/memory/claims/${id}/publish`, { decision, reviewerId, note: 'Independent publication review' }),
+  publishMemory: (id: string, decision: 'Approve' | 'Reject', reviewerId: string, note: string) =>
+    post<Schema['MemoryClaim']>(`/v1/memory/claims/${id}/publish`, { decision, reviewerId, note }),
   archiveMemory: (id: string) => post<void>(`/v1/memories/${id}/archive`),
   memoryFindings: () => request<Schema['MemoryFinding'][]>('/v1/memory/findings'),
   detectMemoryPoisoning: (claimId: string) => post<Schema['MemoryFinding'][]>('/v1/memory/findings', { claimId }),
@@ -251,10 +247,8 @@ const apiMethods = {
     post<Schema['DecompositionPlan']>(`/v1/projects/${projectId}/delivery/plans/${planId}/approve`, {}),
   reportDefect: (projectId: string, defect: Schema['Defect']) =>
     post<Schema['Defect']>(`/v1/projects/${projectId}/delivery/defects`, defect),
-  fixDefect: (projectId: string, defectId: string) =>
-    post<Schema['Defect']>(`/v1/projects/${projectId}/delivery/defects/${defectId}/fix`, {
-      evidence: { id: `fix:${defectId}`, kind: 'test', location: 'local:fix-evidence' }
-    }),
+  fixDefect: (projectId: string, defectId: string, evidence: Schema['EvidenceRef']) =>
+    post<Schema['Defect']>(`/v1/projects/${projectId}/delivery/defects/${defectId}/fix`, { evidence }),
   addReview: (projectId: string, review: Schema['Review']) =>
     post<Schema['Review']>(`/v1/projects/${projectId}/delivery/reviews`, review),
   addAcceptanceReport: (projectId: string, report: Schema['AcceptanceReport']) =>
@@ -274,7 +268,7 @@ const apiMethods = {
   scanInjection: (content: string) => post<Schema['InjectionScanResult']>('/v1/governance/injections/scan', { content }),
   redactDlp: (content: string) => post<Schema['DlpRedactionResult']>('/v1/governance/dlp/redact', { content }),
   reviewContent: (contentRef: string, content: string) => post<Schema['ContentSafetyFinding']>('/v1/governance/content-safety/review', { contentRef, content }),
-  appealContent: (findingId: string, reason: string) => post<Schema['ContentSafetyFinding']>('/v1/governance/content-safety/appeals', { findingId, reason, requester: 'Owner' }),
+  appealContent: (findingId: string, reason: string, requester: string) => post<Schema['ContentSafetyFinding']>('/v1/governance/content-safety/appeals', { findingId, reason, requester }),
   resolveContentAppeal: (findingId: string, upheld: boolean) => post<Schema['ContentSafetyFinding']>(`/v1/governance/content-safety/findings/${findingId}/resolve`, { upheld }),
   sealIncidentEvidence: (incidentId: string, evidence: string) => post<Schema['SecurityIncident']>(`/v1/governance/incidents/${incidentId}/evidence`, { evidence }),
   verifyIncidentEvidence: (incidentId: string) => request<Schema['EvidenceVerificationDto']>(`/v1/governance/incidents/${incidentId}/evidence/verify`),
@@ -326,17 +320,13 @@ const apiMethods = {
   performAction: (employeeId: string, actionType: string, reason: string, approvalId?: string) =>
     post<Schema['PerformanceActionRecord']>('/v1/performance-actions', { employeeId, actionType, reason, approvalId }),
   appealPerformanceAction: (id: string, reason: string) => post<Schema['PerformanceActionRecord']>(`/v1/performance-actions/${id}/appeal`, { reason }),
-  resolvePerformanceAppeal: (id: string, upheld: boolean) =>
-    post<Schema['PerformanceActionRecord']>(`/v1/performance-actions/${id}/appeal/resolve`, {
-      reviewer: 'Independent Reviewer', resolution: upheld ? 'Original action upheld' : 'Action reversed after review', upheld
-    }),
+  resolvePerformanceAppeal: (id: string, upheld: boolean, reviewer: string, resolution: string) =>
+    post<Schema['PerformanceActionRecord']>(`/v1/performance-actions/${id}/appeal/resolve`, { reviewer, resolution, upheld }),
   improvements: () => request<Schema['ImprovementProposal'][]>('/v1/improvements'),
   proposeImprovement: (employeeId: string, category: string, summary: string, expectedBenefit: string) =>
     post<Schema['ImprovementProposal']>('/v1/improvements', { employeeId, category, summary, expectedBenefit }),
-  reviewImprovement: (id: string, approved: boolean, reviewer = 'Leader') =>
-    post<Schema['ImprovementProposal']>(`/v1/improvements/${id}/review`, {
-      approved, reviewer, note: approved ? 'Evidence supports adoption' : 'More evidence required'
-    }),
+  reviewImprovement: (id: string, approved: boolean, reviewer: string, note: string) =>
+    post<Schema['ImprovementProposal']>(`/v1/improvements/${id}/review`, { approved, reviewer, note }),
   agentRuntimeContext: (body: Schema['BuildContextRequest']) => post<Schema['AgentContextSnapshot']>('/v1/agent-runtime/context', body),
   runToolLoop: (body: Schema['ToolLoopRequest']) => post<Schema['ToolLoopResult']>('/v1/agent-runtime/tool-loop', body),
   taskGovernance: () => request<Schema['TaskGovernanceState']>('/v1/task-governance'),
@@ -344,10 +334,8 @@ const apiMethods = {
   assessCapability: (body: Schema['CapabilityAssessment']) => post<Schema['CapabilityAssessment']>('/v1/task-governance/capabilities', body),
   scoreClaim: (body: Schema['ClaimScoreRequest']) => post<Schema['ClaimScoreDto']>('/v1/task-governance/claim-score', body),
   recordWork: (body: Schema['WorkLedgerEntry']) => post<Schema['WorkLedgerEntry']>('/v1/task-governance/ledger', body),
-  reassignTask: (taskId: string, employeeId: string, approvalId: string) =>
-    post<Schema['TaskAssignmentRecord']>(`/v1/task-governance/tasks/${taskId}/reassign`, {
-      employeeId, approvalId, reason: 'Approved workload reassignment'
-    }),
+  reassignTask: (taskId: string, employeeId: string, approvalId: string, reason: string) =>
+    post<Schema['TaskAssignmentRecord']>(`/v1/task-governance/tasks/${taskId}/reassign`, { employeeId, approvalId, reason }),
   createReviewTask: (body: Schema['ReviewTaskRecord']) => post<Schema['ReviewTaskRecord']>('/v1/task-governance/reviews', body),
   approveReviewTask: (id: string, approver: string) => post<Schema['ReviewTaskRecord']>(`/v1/task-governance/reviews/${id}/approve`, { approver }),
   agentEvolution: () => request<Schema['AgentEvolutionState']>('/v1/agent-evolution'),
@@ -355,11 +343,12 @@ const apiMethods = {
     post<Schema['PromptBundle']>('/v1/agent-evolution/prompts', { name, content, kind }),
   createOnboardingBaseline: (employeeId: string, promptBundleId: string) =>
     post<Schema['OnboardingBaseline']>('/v1/agent-evolution/onboarding', { employeeId, promptBundleId }),
-  publishAgentAsset: (assetType: 'Prompt' | 'Skill', assetId: string) =>
-    post<Schema['PublicAsset']>('/v1/agent-evolution/assets', { assetType, assetId, publisher: 'Owner' }),
+  publishAgentAsset: (assetType: 'Prompt' | 'Skill', assetId: string, publisher: string) =>
+    post<Schema['PublicAsset']>('/v1/agent-evolution/assets', { assetType, assetId, publisher }),
   activatePrompt: (id: string) => post<Schema['PromptBundle']>(`/v1/agent-evolution/prompts/${id}/activate`),
   createSkill: (name: string, promptBundleId: string, configJson: string) => post<Schema['SkillDefinition']>('/v1/agent-evolution/skills', { name, promptBundleId, configJson }),
-  discloseTools: () => post<Schema['ToolDisclosureResult']>('/v1/agent-evolution/tools/disclose', { capabilities: [], restrictedActivated: false }),
+  discloseTools: (capabilities: string[], restrictedActivated: boolean) =>
+    post<Schema['ToolDisclosureResult']>('/v1/agent-evolution/tools/disclose', { capabilities, restrictedActivated }),
   activateSkill: (id: string) => post<Schema['SkillDefinition']>(`/v1/agent-evolution/skills/${id}/activate`),
   setToolPolicy: (policy: Schema['ToolDisclosurePolicy']) => post<Schema['ToolDisclosurePolicy']>('/v1/agent-evolution/tool-policies', policy),
   createDebate: (body: Schema['DebateTaskRecord']) => post<Schema['DebateTaskRecord']>('/v1/task-governance/debates', body),

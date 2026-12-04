@@ -7,6 +7,7 @@ import {
 } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app/useAuth';
+import { canReadCollaboration as hasCollaborationAccess, canReadEmployees as hasEmployeeReadAccess, getTenantAccess } from '../../app/accessPolicy';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { localizedCount } from '../../lib/localizedCount';
 import { useDomainLabels } from '../../lib/domainLabels';
@@ -14,6 +15,7 @@ import { projectCollaborationNode } from './localizedCollaboration';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
 import { LocalizedFreshnessBadge } from '../common/LocalizedFreshnessBadge';
+import { LocalizedPermissionDenied } from '../common/LocalizedPermissionDenied';
 import { api } from '../../lib/api-client/api';
 import type { CollaborationActivity, CollaborationNode } from '../../lib/domain-types';
 import { ActivityTimeline } from './ActivityTimeline';
@@ -27,8 +29,9 @@ import type { CollaborationView } from './collaborationView';
 
 export function CollaborationPage() {
   const { session } = useAuth();
-  const canReadCollaboration = session?.effectiveAccess?.canReadCollaboration === true;
-  const isObserver = session?.effectiveAccess?.collaborationScope === 'observer';
+  const canReadCollaboration = hasCollaborationAccess(session);
+  const canReadEmployees = hasEmployeeReadAccess(getTenantAccess(session));
+  const isObserver = canReadCollaboration && session?.effectiveAccess?.collaborationScope === 'observer';
   const format = useTenantFormatting(canReadCollaboration);
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
@@ -36,7 +39,8 @@ export function CollaborationPage() {
   const [query, setQuery] = useState('');
   const [nodeType, setNodeType] = useState('all');
   const graph = useQuery({ queryKey: ['collaboration', 'graph'], queryFn: api.collaborationGraph, enabled: canReadCollaboration });
-  const employees = useQuery({ queryKey: ['employees'], queryFn: api.employees, enabled: canReadCollaboration });
+  const employees = useQuery({ queryKey: ['employees'], queryFn: api.employees, enabled: canReadCollaboration && canReadEmployees });
+  const employeeRows = canReadEmployees ? employees.data ?? [] : [];
   const requestedView = searchParams.get('view') ?? 'office';
   const view: CollaborationView = isCollaborationView(requestedView) ? requestedView : 'office';
   const selectedType = searchParams.get('entityType');
@@ -79,10 +83,10 @@ export function CollaborationPage() {
   };
 
   if (!canReadCollaboration) {
-    return <EmptyState title={t('access.permissionDenied.title')} description={t('access.permissionDenied.description')} />;
+    return <ContentContainer><LocalizedPermissionDenied compact /></ContentContainer>;
   }
-  if (graph.isLoading || employees.isLoading) return <LocalizedLoadingState />;
-  if (graph.error || employees.error) return <LocalizedErrorState error={(graph.error ?? employees.error)} />;
+  if (graph.isLoading) return <LocalizedLoadingState />;
+  if (graph.error) return <LocalizedErrorState error={graph.error} />;
   if (!graph.data) return <EmptyState title={t('collaborationPage.noCollaborationData')} description={t('collaborationPage.noCollaborationDataDescription')} />;
   const freshness = collaborationFreshness(graph.data.generatedAt);
 
@@ -143,8 +147,8 @@ export function CollaborationPage() {
         {view === 'org' ? <OrgChartView nodes={filteredNodes} edges={filteredEdges} selectedId={selectedNode?.id} onSelect={selectNode} /> : null}
         {view === 'network' ? <NetworkView nodes={filteredNodes} edges={filteredEdges} selectedId={selectedNode?.id} onSelect={selectNode} /> : null}
         {view === 'timeline' ? <ActivityTimeline activities={filteredActivities} onActivitySelect={selectActivity} /> : null}
-        <CoordinationPanel employees={employees.data ?? []} />
-        <TracePanel node={selectedNode} employees={employees.data ?? []} onClose={() => {
+        <CoordinationPanel employees={employeeRows} />
+        <TracePanel node={selectedNode} employees={employeeRows} onClose={() => {
           const next = new URLSearchParams(searchParams);
           next.delete('entityType');
           next.delete('entityId');

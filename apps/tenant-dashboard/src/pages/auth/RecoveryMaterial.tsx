@@ -6,10 +6,11 @@ interface RegistrationRecoveryProps {
   title: string;
   description: string;
   continueLabel: string;
+  acknowledgementLabel: string;
   onContinue: () => void;
 }
 
-export function RegistrationRecovery({ codes, title, description, continueLabel, onContinue }: RegistrationRecoveryProps) {
+export function RegistrationRecovery({ codes, title, description, continueLabel, acknowledgementLabel, onContinue }: RegistrationRecoveryProps) {
   const [acknowledged, setAcknowledged] = useState(false);
   return (
     <Stack spacing={2.5}>
@@ -25,7 +26,7 @@ export function RegistrationRecovery({ codes, title, description, continueLabel,
       </Card>
       <label>
         <input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />
-        I saved these recovery codes in a secure location.
+        {acknowledgementLabel}
       </label>
       <Button type="button" tone="secondary" disabled={!acknowledged} onClick={onContinue}>{continueLabel}</Button>
     </Stack>
@@ -37,10 +38,11 @@ interface EmergencyRecoveryProps {
   title: string;
   description: string;
   continueLabel: string;
+  acknowledgementLabel: string;
   onContinue: () => void;
 }
 
-export function EmergencyRecovery({ credential, title, description, continueLabel, onContinue }: EmergencyRecoveryProps) {
+export function EmergencyRecovery({ credential, title, description, continueLabel, acknowledgementLabel, onContinue }: EmergencyRecoveryProps) {
   const [acknowledged, setAcknowledged] = useState(false);
   return (
     <Stack spacing={2.5}>
@@ -54,7 +56,7 @@ export function EmergencyRecovery({ credential, title, description, continueLabe
       </Card>
       <label>
         <input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />
-        I stored the rotated emergency credential securely.
+        {acknowledgementLabel}
       </label>
       <Button type="button" disabled={!acknowledged} onClick={onContinue}>{continueLabel}</Button>
     </Stack>

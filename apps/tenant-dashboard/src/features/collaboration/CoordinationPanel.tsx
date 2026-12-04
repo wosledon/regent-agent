@@ -6,6 +6,7 @@ import {
 } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app/useAuth';
+import { canReadCollaboration as hasCollaborationAccess } from '../../app/accessPolicy';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
@@ -28,7 +29,7 @@ function coordinationTone(status: string): ChipTone {
 
 export function CoordinationPanel({ employees }: CoordinationPanelProps) {
   const { session } = useAuth();
-  const canReadCollaboration = session?.effectiveAccess?.canReadCollaboration === true;
+  const canReadCollaboration = hasCollaborationAccess(session);
   const format = useTenantFormatting(canReadCollaboration);
   const { t } = useTranslation();
   const [kind, setKind] = useState('all');

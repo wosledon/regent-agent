@@ -4,6 +4,9 @@ import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
 import { AppShell } from './AppShell';
 import { ComponentGalleryPage, EmptyState, ErrorState, LoadingState, buildLoginPath } from '@regent/ui-shared';
+import type { ReactNode } from 'react';
+import { LocalizedPermissionDenied } from '../features/common/LocalizedPermissionDenied';
+import { canAccessTenantSection, canReadChat, canReadCollaboration, getTenantAccess, type TenantSection } from './accessPolicy';
 import { LoginPage } from '../pages/LoginPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
@@ -38,18 +41,22 @@ import { ModelsPage } from '../features/models/ModelsPage';
 import { JournalPage } from '../features/journal/JournalPage';
 
 function ReadAccessDenied() {
-  const { t } = useTranslation();
-  return <EmptyState title={t('access.permissionDenied.title')} description={t('access.permissionDenied.description')} />;
+  return <LocalizedPermissionDenied compact />;
+}
+
+function SectionRoute({ section, children }: { section: TenantSection; children: ReactNode }) {
+  const { session } = useAuth();
+  return canAccessTenantSection(getTenantAccess(session), section) ? children : <ReadAccessDenied />;
 }
 
 function CollaborationRoute() {
   const { session } = useAuth();
-  return session?.effectiveAccess?.canReadCollaboration === true ? <CollaborationPage /> : <ReadAccessDenied />;
+  return canReadCollaboration(session) ? <CollaborationPage /> : <ReadAccessDenied />;
 }
 
 function MessagesRoute() {
   const { session } = useAuth();
-  return session?.effectiveAccess?.canReadChat === true ? <MessagesPage /> : <ReadAccessDenied />;
+  return canReadChat(session) ? <MessagesPage /> : <ReadAccessDenied />;
 }
 
 function ProtectedShell() {
@@ -57,8 +64,9 @@ function ProtectedShell() {
   const { t } = useTranslation();
   const location = useLocation();
   if (status === 'checking') return <LoadingState label={t('auth.loading.checking')} />;
-  if (status === 'permission-denied' || status === 'error') {
-    return <ErrorState message={error ?? 'Session verification failed.'} onRetry={() => void retry().catch(() => undefined)} />;
+  if (status === 'permission-denied') return <LocalizedPermissionDenied />;
+  if (status === 'error') {
+    return <ErrorState message={error ?? t('auth.errors.unexpected')} onRetry={() => void retry().catch(() => undefined)} />;
   }
   if (status === 'anonymous') {
     const target = `${location.pathname}${location.search}${location.hash}`;
@@ -73,38 +81,38 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route element={<ProtectedShell />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="butler" element={<ButlerPage />} />
-          <Route path="projects" element={<ProjectListPage />} />
-          <Route path="projects/:projectId" element={<ProjectDetailPage />} />
-          <Route path="projects/:projectId/delivery" element={<DeliveryPage />} />
-          <Route path="organization" element={<EmployeeListPage />} />
-          <Route path="organization/manage" element={<OrganizationPage />} />
+          <Route index element={<SectionRoute section="dashboard"><DashboardPage /></SectionRoute>} />
+          <Route path="butler" element={<SectionRoute section="butler"><ButlerPage /></SectionRoute>} />
+          <Route path="projects" element={<SectionRoute section="projects"><ProjectListPage /></SectionRoute>} />
+          <Route path="projects/:projectId" element={<SectionRoute section="projects"><ProjectDetailPage /></SectionRoute>} />
+          <Route path="projects/:projectId/delivery" element={<SectionRoute section="projectsWrite"><DeliveryPage /></SectionRoute>} />
+          <Route path="organization" element={<SectionRoute section="organization"><EmployeeListPage /></SectionRoute>} />
+          <Route path="organization/manage" element={<SectionRoute section="organizationManage"><OrganizationPage /></SectionRoute>} />
           <Route path="organization/collaboration" element={<CollaborationRoute />} />
-          <Route path="organization/employees/:employeeId" element={<EmployeeDetailPage />} />
-          <Route path="governance/approvals" element={<ApprovalListPage />} />
-          <Route path="governance/approvals/:approvalId" element={<ApprovalPage />} />
-          <Route path="governance/action-center" element={<ActionCenterPage />} />
-          <Route path="governance/notifications" element={<NotificationsPage />} />
-          <Route path="governance/incidents" element={<IncidentsPage />} />
-          <Route path="governance/compliance" element={<CompliancePage />} />
-          <Route path="governance/security" element={<GovernancePage />} />
-          <Route path="governance/lifecycle" element={<LifecyclePage />} />
+          <Route path="organization/employees/:employeeId" element={<SectionRoute section="organization"><EmployeeDetailPage /></SectionRoute>} />
+          <Route path="governance/approvals" element={<SectionRoute section="governance"><ApprovalListPage /></SectionRoute>} />
+          <Route path="governance/approvals/:approvalId" element={<SectionRoute section="approvalDetail"><ApprovalPage /></SectionRoute>} />
+          <Route path="governance/action-center" element={<SectionRoute section="actionCenter"><ActionCenterPage /></SectionRoute>} />
+          <Route path="governance/notifications" element={<SectionRoute section="notifications"><NotificationsPage /></SectionRoute>} />
+          <Route path="governance/incidents" element={<SectionRoute section="incidents"><IncidentsPage /></SectionRoute>} />
+          <Route path="governance/compliance" element={<SectionRoute section="compliance"><CompliancePage /></SectionRoute>} />
+          <Route path="governance/security" element={<SectionRoute section="security"><GovernancePage /></SectionRoute>} />
+          <Route path="governance/lifecycle" element={<SectionRoute section="lifecycle"><LifecyclePage /></SectionRoute>} />
           <Route path="messages" element={<MessagesRoute />} />
-          <Route path="workflows" element={<WorkflowsPage />} />
-          <Route path="knowledge" element={<MemoryPage />} />
-          <Route path="performance" element={<PerformancePage />} />
-          <Route path="performance/actions" element={<PerformanceActionsPage />} />
-          <Route path="recruitment" element={<RecruitmentPage />} />
-          <Route path="agent-governance" element={<AgentGovernancePage />} />
-          <Route path="evaluations" element={<EvaluationPage />} />
-          <Route path="budget" element={<BudgetPage />} />
-          <Route path="budget/runtime" element={<RuntimePolicyPage />} />
-          <Route path="billing" element={<BillingPage />} />
-          <Route path="models" element={<ModelsPage />} />
-          <Route path="journal" element={<JournalPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          {import.meta.env.DEV ? <Route path="dev/components" element={<ComponentGalleryPage />} /> : null}
+          <Route path="workflows" element={<SectionRoute section="workflows"><WorkflowsPage /></SectionRoute>} />
+          <Route path="knowledge" element={<SectionRoute section="knowledge"><MemoryPage /></SectionRoute>} />
+          <Route path="performance" element={<SectionRoute section="performance"><PerformancePage /></SectionRoute>} />
+          <Route path="performance/actions" element={<SectionRoute section="performanceActions"><PerformanceActionsPage /></SectionRoute>} />
+          <Route path="recruitment" element={<SectionRoute section="recruitment"><RecruitmentPage /></SectionRoute>} />
+          <Route path="agent-governance" element={<SectionRoute section="agentGovernance"><AgentGovernancePage /></SectionRoute>} />
+          <Route path="evaluations" element={<SectionRoute section="evaluations"><EvaluationPage /></SectionRoute>} />
+          <Route path="budget" element={<SectionRoute section="budget"><BudgetPage /></SectionRoute>} />
+          <Route path="budget/runtime" element={<SectionRoute section="runtimePolicy"><RuntimePolicyPage /></SectionRoute>} />
+          <Route path="billing" element={<SectionRoute section="billing"><BillingPage /></SectionRoute>} />
+          <Route path="models" element={<SectionRoute section="models"><ModelsPage /></SectionRoute>} />
+          <Route path="journal" element={<SectionRoute section="journal"><JournalPage /></SectionRoute>} />
+          <Route path="settings" element={<SectionRoute section="settings"><SettingsPage /></SectionRoute>} />
+          {import.meta.env.DEV ? <Route path="dev/components" element={<SectionRoute section="development"><ComponentGalleryPage /></SectionRoute>} /> : null}
         </Route>
         {!import.meta.env.DEV ? <Route path="dev/components" element={
           <EmptyState title="Component gallery unavailable" description="This gallery is available only in development builds." />

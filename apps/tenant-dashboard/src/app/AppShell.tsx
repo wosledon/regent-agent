@@ -4,25 +4,24 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button, Icon, LocaleSwitch, Text, WorkspaceShell, resolveLocale, trackBrowserPageView } from '@regent/ui-shared';
 import { useAuth } from './useAuth';
-import { isRestrictedSessionKind } from './AuthContext';
 import { useTenantHub } from '../hooks/useTenantHub';
 import { buildTenantNavigation } from './navigation';
+import { canReadChat as hasChatAccess, canReadCollaboration as hasCollaborationAccess, getTenantAccess } from './accessPolicy';
 
 export function AppShell() {
   const { t, i18n } = useTranslation();
   const { session, logout } = useAuth();
-  const restricted = isRestrictedSessionKind(session?.sessionKind);
-  const hubState = useTenantHub(Boolean(session) && !restricted);
+  const access = getTenantAccess(session);
+  const hubState = useTenantHub(access.sessionDataValid && !access.restricted);
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => { trackBrowserPageView(location.pathname); }, [location.pathname]);
 
-  const canReadChat = !restricted && session?.effectiveAccess?.canReadChat === true;
-  const canReadCollaboration = !restricted && session?.effectiveAccess?.canReadCollaboration === true;
   const navigation = buildTenantNavigation({
     translate: key => t(key),
-    canReadChat,
-    canReadCollaboration,
+    access,
+    canReadChat: hasChatAccess(session),
+    canReadCollaboration: hasCollaborationAccess(session),
     development: import.meta.env.DEV
   });
   const connectionTone = hubState === 'connected' ? 'success' : hubState === 'reconnecting' ? 'warning' : 'error';

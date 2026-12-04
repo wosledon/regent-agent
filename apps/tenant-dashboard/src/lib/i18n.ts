@@ -98,12 +98,14 @@ await i18n.use(initReactI18next).init({
         recovery: {
           title: '保存恢复码',
           description: '这些恢复码仅显示一次，请妥善保存到安全的密码管理器中。',
-          continue: '继续'
+          continue: '继续',
+          acknowledgement: '我已将这些恢复码保存到安全位置。'
         },
         emergencyResult: {
           title: '保存轮换后的紧急凭据',
           description: '紧急会话仅限用于 SSO 恢复和账户访问，有效期为 15 分钟。',
-          continue: '继续前往恢复设置'
+          continue: '继续前往恢复设置',
+          acknowledgement: '我已安全保存轮换后的紧急凭据。'
         },
         signedIn: {
           title: '已登录：{{name}}',
@@ -201,12 +203,14 @@ await i18n.use(initReactI18next).init({
         recovery: {
           title: 'Save recovery codes',
           description: 'These codes are shown once. Store them in a secure password manager.',
-          continue: 'Continue'
+          continue: 'Continue',
+          acknowledgement: 'I saved these recovery codes in a secure location.'
         },
         emergencyResult: {
           title: 'Store the rotated emergency credential',
           description: 'The emergency session is restricted to SSO recovery and account access for 15 minutes.',
-          continue: 'Continue to recovery settings'
+          continue: 'Continue to recovery settings',
+          acknowledgement: 'I stored the rotated emergency credential securely.'
         },
         signedIn: {
           title: 'Signed in as {{name}}',

@@ -10,6 +10,8 @@ import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
 import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
+import { LocalizedReadOnlyNotice } from '../common/LocalizedReadOnlyNotice';
+import { useTenantPermissions } from '../../hooks/useTenantPermissions';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 
@@ -18,7 +20,10 @@ export function ButlerPage() {
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const queryClient = useQueryClient();
-  const reports = useQuery({ queryKey: ['butler-reports'], queryFn: api.butlerReports });
+  const { access, canWriteTenant, canReadButlerReports, runWrite } = useTenantPermissions();
+  const canReadReports = canReadButlerReports;
+  const canAsk = access.authenticated && !access.restricted && access.sessionDataValid && access.capabilityDataValid;
+  const reports = useQuery({ queryKey: ['butler-reports'], queryFn: api.butlerReports, enabled: canReadReports });
   const schedules = useQuery({ queryKey: ['butler-schedules'], queryFn: api.butlerSchedules });
   const [question, setQuestion] = useState(() => t('butlerPage.defaultQuestion'));
   const [answer, setAnswer] = useState<Awaited<ReturnType<typeof api.butlerAsk>> | null>(null);
@@ -28,14 +33,20 @@ export function ButlerPage() {
     queryClient.invalidateQueries({ queryKey: ['butler-reports'] }),
     queryClient.invalidateQueries({ queryKey: ['butler-schedules'] })
   ]);
-  const ask = useMutation({ mutationFn: () => api.butlerAsk(question), onSuccess: setAnswer });
-  const generate = useMutation({ mutationFn: () => api.generateButlerReport(kind), onSuccess: invalidate });
-  const retry = useMutation({ mutationFn: (id: string) => api.retryButlerReport(id), onSuccess: invalidate });
-  const saveSchedule = useMutation({
-    mutationFn: (enabled: boolean) => api.saveButlerSchedule(kind, frequency, enabled), onSuccess: invalidate
+  const ask = useMutation({
+    mutationFn: () => {
+      if (!canAsk) throw new Error(t('access.permissionDenied.description'));
+      return api.butlerAsk(question);
+    },
+    onSuccess: setAnswer
   });
-  if (reports.isLoading || schedules.isLoading) return <LocalizedLoadingState />;
-  if (reports.error || schedules.error) return <LocalizedErrorState error={(reports.error ?? schedules.error)} />;
+  const generate = useMutation({ mutationFn: () => runWrite(() => api.generateButlerReport(kind)), onSuccess: invalidate });
+  const retry = useMutation({ mutationFn: (id: string) => runWrite(() => api.retryButlerReport(id)), onSuccess: invalidate });
+  const saveSchedule = useMutation({
+    mutationFn: (enabled: boolean) => runWrite(() => api.saveButlerSchedule(kind, frequency, enabled)), onSuccess: invalidate
+  });
+  if (schedules.isLoading || (canReadReports && reports.isLoading)) return <LocalizedLoadingState />;
+  if (schedules.error || (canReadReports && reports.error)) return <LocalizedErrorState error={(reports.error ?? schedules.error)} />;
 
   const reportRows = reports.data ?? [];
   const scheduleRows = schedules.data ?? [];
@@ -51,20 +62,24 @@ export function ButlerPage() {
           description={t('butlerPage.askAboutTheCompanyAndManageDeterministicScheduledReports')}
           meta={<FreshnessBadge freshness="unknown" label={t('common.freshness.unknown')} />}
         />
-        <Grid columns={4}>
-          <MetricCard label={t('butlerPage.reports')} value={format.number(reportRows.length)} icon="journal" />
-          <MetricCard label={t('common.domain.completed')} value={format.number(completedReports)} tone="success" icon="success" />
-          <MetricCard label={t('common.domain.backlog')} value={format.number(retryableReports)} tone={retryableReports > 0 ? 'warning' : 'default'} icon="refresh" />
+        <Grid columns={canReadReports ? 4 : 1}>
+          {canReadReports ? <>
+            <MetricCard label={t('butlerPage.reports')} value={format.number(reportRows.length)} icon="journal" />
+            <MetricCard label={t('common.domain.completed')} value={format.number(completedReports)} tone="success" icon="success" />
+            <MetricCard label={t('common.domain.backlog')} value={format.number(retryableReports)} tone={retryableReports > 0 ? 'warning' : 'default'} icon="refresh" />
+          </> : null}
           <MetricCard label={t('butlerPage.reportSchedule')} value={format.number(enabledSchedules)} tone={enabledSchedules > 0 ? 'info' : 'default'} icon="schedule" />
         </Grid>
         <Grid columns={2}>
           <Card title={t('butlerPage.askTheButler')} headingLevel="h2" padding="small">
             <Stack spacing={2}>
               <FormField label={t('butlerPage.question')}>
-                <TextInput value={question} onChange={setQuestion} multiline minRows={3} placeholder={t('butlerPage.question')} />
+                <TextInput value={question} onChange={setQuestion} multiline minRows={3} placeholder={t('butlerPage.question')} disabled={!canAsk || ask.isPending} />
               </FormField>
               <Stack direction="row" spacing={1.5} wrap alignItems="center">
-                <Button size="small" onClick={() => ask.mutate()} disabled={!question} loading={ask.isPending}>{t('butlerPage.ask')}</Button>
+                <Button size="small" onClick={() => {
+                  if (canAsk) ask.mutate();
+                }} disabled={!canAsk || !question} loading={ask.isPending}>{t('butlerPage.ask')}</Button>
                 <LocalizedMutationFeedback mutation={ask} showSuccess={false} />
               </Stack>
               {answer ? (
@@ -82,14 +97,15 @@ export function ButlerPage() {
           </Card>
           <Card title={t('butlerPage.reportSchedule')} headingLevel="h2" padding="small">
             <Stack spacing={2}>
+              {!canWriteTenant ? <LocalizedReadOnlyNotice /> : null}
               <Grid columns={2}>
-                <Select label={t('butlerPage.reportKind')} value={kind} onChange={setKind} options={['Daily', 'Weekly', 'Budget', 'Incident', 'Custom'].map(value => ({ value, label: domainLabel(value) }))} />
-                <Select label={t('common.frequency')} value={frequency} onChange={setFrequency} options={['Daily', 'Weekly', 'Manual'].map(value => ({ value, label: domainLabel(value) }))} />
+                <Select label={t('butlerPage.reportKind')} value={kind} onChange={setKind} options={['Daily', 'Weekly', 'Budget', 'Incident', 'Custom'].map(value => ({ value, label: domainLabel(value) }))} disabled={!canWriteTenant || saveSchedule.isPending} />
+                <Select label={t('common.frequency')} value={frequency} onChange={setFrequency} options={['Daily', 'Weekly', 'Manual'].map(value => ({ value, label: domainLabel(value) }))} disabled={!canWriteTenant || saveSchedule.isPending} />
               </Grid>
               <Stack direction="row" wrap spacing={1}>
-                <Button size="small" onClick={() => saveSchedule.mutate(true)} loading={saveSchedule.isPending}>{t('butlerPage.enable')}</Button>
-                <Button tone="neutral" size="small" onClick={() => saveSchedule.mutate(false)} loading={saveSchedule.isPending}>{t('butlerPage.disable')}</Button>
-                <Button tone="secondary" size="small" onClick={() => generate.mutate()} loading={generate.isPending}>{t('butlerPage.generateNow')}</Button>
+                <Button size="small" onClick={() => saveSchedule.mutate(true)} disabled={!canWriteTenant || saveSchedule.isPending} loading={saveSchedule.isPending}>{t('butlerPage.enable')}</Button>
+                <Button tone="neutral" size="small" onClick={() => saveSchedule.mutate(false)} disabled={!canWriteTenant || saveSchedule.isPending} loading={saveSchedule.isPending}>{t('butlerPage.disable')}</Button>
+                <Button tone="secondary" size="small" onClick={() => generate.mutate()} disabled={!canWriteTenant || generate.isPending} loading={generate.isPending}>{t('butlerPage.generateNow')}</Button>
               </Stack>
               <LocalizedMutationFeedback mutation={saveSchedule} successMessage={t('butlerPage.reportScheduleSaved')} />
               <LocalizedMutationFeedback mutation={generate} successMessage={t('butlerPage.reportGenerated')} />
@@ -102,7 +118,7 @@ export function ButlerPage() {
             </Stack>
           </Card>
         </Grid>
-        <Stack spacing={2}>
+        {canReadReports ? <Stack spacing={2}>
           <SectionHeader title={t('butlerPage.reports')} action={<StatusChip label={format.number(reportRows.length)} tone={retryableReports > 0 ? 'warning' : 'neutral'} />} />
           <Card padding="small">
             <LocalizedDataTable rows={reportRows} getRowId={row => row.id ?? ''} density="compact" minWidth={980} emptyTitle={t('butlerPage.noReportsYet')} emptyDescription={t('butlerPage.generateAReportOrWaitForTheScheduler')} columns={[
@@ -113,12 +129,14 @@ export function ButlerPage() {
               { id: 'created', header: t('common.created'), render: row => format.dateTime(row.createdAt) },
               { id: 'actions', header: t('common.actions'), render: row => <Stack spacing={0.5}>
                 <Text variant="caption">{t('common.nextAction', { action: row.status === 'Completed' ? t('common.domain.completed') : t('common.retry') })}</Text>
-                <Button tone="neutral" size="small" onClick={() => retry.mutate(row.id ?? '')} disabled={row.status === 'Completed' || retry.isPending} loading={retry.isPending && retry.variables === row.id}>{t('common.retry')}</Button>
+                <Button tone="neutral" size="small" onClick={() => {
+                  if (canWriteTenant) retry.mutate(row.id ?? '');
+                }} disabled={!canWriteTenant || row.status === 'Completed' || retry.isPending} loading={retry.isPending && retry.variables === row.id}>{t('common.retry')}</Button>
               </Stack> }
             ]} />
             <LocalizedMutationFeedback mutation={retry} successMessage={t('butlerPage.reportRetried')} />
           </Card>
-        </Stack>
+        </Stack> : null}
       </Stack>
     </ContentContainer>
   );

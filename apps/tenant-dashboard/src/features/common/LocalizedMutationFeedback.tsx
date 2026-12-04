@@ -11,6 +11,7 @@ interface LocalizedMutationFeedbackProps {
   successMessage?: string;
   successTone?: ChipTone;
   showSuccess?: boolean;
+  showError?: boolean;
   errorMessage?: string;
 }
 
@@ -19,12 +20,13 @@ export function LocalizedMutationFeedback({
   successMessage,
   successTone = 'success',
   showSuccess = true,
+  showError = true,
   errorMessage
 }: LocalizedMutationFeedbackProps) {
   return <>
     {showSuccess && mutation.isSuccess && successMessage
       ? <StatusChip label={successMessage} tone={successTone} />
       : null}
-    {mutation.error ? <LocalizedErrorState error={errorMessage ?? mutation.error} /> : null}
+    {showError && mutation.error ? <LocalizedErrorState error={errorMessage ?? mutation.error} /> : null}
   </>;
 }

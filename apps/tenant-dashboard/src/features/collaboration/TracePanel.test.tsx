@@ -6,6 +6,8 @@ import { TracePanel } from './TracePanel';
 const apiMocks = vi.hoisted(() => ({ messages: vi.fn(), collaborationTrace: vi.fn() }));
 const authMocks = vi.hoisted(() => ({
   session: {
+    email: 'member@example.test', displayName: 'Member', tenantId: '11111111-1111-1111-1111-111111111111',
+    role: 'Member', authMethod: 'Password', sessionKind: 'Standard', restricted: false, allowedActions: [] as string[], capabilities: [] as string[],
     effectiveAccess: { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' }
   }
 }));
@@ -14,6 +16,11 @@ vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 
 beforeEach(() => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
+  authMocks.session.email = 'member@example.test';
+  authMocks.session.sessionKind = 'Standard';
+  authMocks.session.restricted = false;
+  authMocks.session.allowedActions = [];
+  authMocks.session.capabilities = [];
   authMocks.session.effectiveAccess = { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' };
   apiMocks.messages.mockRejectedValue(new Error('Trace messages unavailable'));
   apiMocks.collaborationTrace.mockResolvedValue({ activities: [] });

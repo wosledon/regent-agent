@@ -2,12 +2,16 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { field, renderPage } from '../../test/renderPage';
 import i18n from '../../lib/i18n';
+import type { SessionSummary } from '../../app/AuthContext';
+import { makeSessionSummary } from '../../test/authSession';
 import { ModelsPage } from './ModelsPage';
 
+const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({
   modelPool: vi.fn(), setManualPrice: vi.fn(), assignModelTier: vi.fn(), bindModel: vi.fn(),
   testModel: vi.fn(), addModel: vi.fn(), rotateModel: vi.fn(), deleteModel: vi.fn(), localization: vi.fn()
 }));
+vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
 
 const catalog = [
@@ -17,6 +21,7 @@ const catalog = [
 
 beforeEach(async () => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
+  authMocks.session = makeSessionSummary({ role: 'Member', capabilities: ['tenant.write'] });
   apiMocks.modelPool.mockResolvedValue({ catalog, bindings: [], unavailableEvents: [] });
   apiMocks.setManualPrice.mockResolvedValue({});
   apiMocks.assignModelTier.mockResolvedValue({});
@@ -146,7 +151,7 @@ describe('ModelsPage catalog drafts', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/OpenAI\/model-a/, { selector: 'p' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled();
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'OpenAI/model-a' }), { target: { value: 'OpenAI/model-a' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Type OpenAI/model-a to confirm' }), { target: { value: 'OpenAI/model-a' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(apiMocks.deleteModel).toHaveBeenCalledWith('OpenAI', 'model-a'));
@@ -214,7 +219,7 @@ describe('ModelsPage catalog drafts', () => {
     apiMocks.modelPool.mockReturnValueOnce(new Promise(resolve => { completeRefetch = resolve; }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'OpenAI/model-a' }), { target: { value: 'OpenAI/model-a' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Type OpenAI/model-a to confirm' }), { target: { value: 'OpenAI/model-a' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(apiMocks.modelPool).toHaveBeenCalledTimes(2));
 
@@ -286,5 +291,54 @@ describe('ModelsPage catalog drafts', () => {
     fireEvent.change(field('Currency'), { target: { value: 'USD' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save manual price' }));
     expect(await screen.findByText('Price conflict')).toBeInTheDocument();
+  });
+});
+
+describe('ModelsPage write permissions', () => {
+  it('keeps catalog data readable while disabling every model mutation for a member without tenant.write', async () => {
+    authMocks.session = makeSessionSummary({ role: 'Member', capabilities: [] });
+    renderPage(<ModelsPage />);
+
+    expect((await screen.findAllByText('model-a')).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Your current role can view this data but does not have permission to make changes/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add model' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save manual price' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Assign tier' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bind employee' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Rotate' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Test local contract' })).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Delete' })[0]).toBeDisabled();
+    expect(field('Input price / million')).toBeDisabled();
+    expect(field('Employee ID')).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save manual price' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test local contract' }));
+    expect(apiMocks.setManualPrice).not.toHaveBeenCalled();
+    expect(apiMocks.testModel).not.toHaveBeenCalled();
+  });
+
+  it('allows a member with tenant.write to save a model price', async () => {
+    renderPage(<ModelsPage />);
+    const input = await screen.findByDisplayValue('1.5');
+    fireEvent.change(input, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save manual price' }));
+
+    await waitFor(() => expect(apiMocks.setManualPrice).toHaveBeenCalledWith(expect.objectContaining({ inputPricePerMillion: 4 })));
+  });
+
+  it.each([
+    ['restricted', makeSessionSummary({ role: 'Owner', sessionKind: 'Emergency', restricted: true, allowedActions: [] })],
+    ['malformed', makeSessionSummary({ role: 'Member', capabilities: ['tenant.write', ''] })]
+  ])('never mutates model data for a %s session', async (_label, session) => {
+    authMocks.session = session;
+    renderPage(<ModelsPage />);
+
+    expect((await screen.findAllByText('model-a')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Add model' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save manual price' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Test local contract' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save manual price' }));
+    expect(apiMocks.setManualPrice).not.toHaveBeenCalled();
+    expect(apiMocks.testModel).not.toHaveBeenCalled();
   });
 });

@@ -8,7 +8,8 @@ import { collaborationFreshness, collaborationStaleAfterMs, isCollaborationView 
 const apiMocks = vi.hoisted(() => ({ collaborationGraph: vi.fn(), employees: vi.fn() }));
 const authMocks = vi.hoisted(() => ({
   session: {
-    sessionKind: 'Standard',
+    email: 'member@example.test', displayName: 'Member', tenantId: '11111111-1111-1111-1111-111111111111',
+    role: 'Member', authMethod: 'Password', sessionKind: 'Standard', restricted: false, allowedActions: [] as string[], capabilities: [] as string[],
     effectiveAccess: { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' }
   }
 }));
@@ -23,7 +24,12 @@ vi.mock('./TracePanel', () => ({ TracePanel: () => null }));
 
 beforeEach(() => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
+  authMocks.session.email = 'member@example.test';
+  authMocks.session.tenantId = '11111111-1111-1111-1111-111111111111';
   authMocks.session.sessionKind = 'Standard';
+  authMocks.session.restricted = false;
+  authMocks.session.allowedActions = [];
+  authMocks.session.capabilities = [];
   authMocks.session.effectiveAccess = { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' };
   apiMocks.collaborationGraph.mockResolvedValue({
     nodes: [], edges: [], activities: [], generatedAt: new Date().toISOString(),
@@ -33,14 +39,43 @@ beforeEach(() => {
 });
 
 describe('CollaborationPage view and freshness', () => {
+  it('does not issue collaboration queries when session data is malformed', async () => {
+    authMocks.session.tenantId = '';
+    renderPage(<CollaborationPage />);
+
+    expect(await screen.findByText('Permission denied')).toBeInTheDocument();
+    expect(apiMocks.collaborationGraph).not.toHaveBeenCalled();
+    expect(apiMocks.employees).not.toHaveBeenCalled();
+  });
+
   it('does not issue collaboration queries for an emergency session with denied effective access', async () => {
     authMocks.session.sessionKind = 'Emergency';
+    authMocks.session.restricted = true;
+    authMocks.session.allowedActions = ['account.access'];
     authMocks.session.effectiveAccess = { canReadChat: false, canReadCollaboration: false, collaborationScope: 'none' };
     renderPage(<CollaborationPage />);
 
     expect(await screen.findByText('Permission denied')).toBeInTheDocument();
     expect(apiMocks.collaborationGraph).not.toHaveBeenCalled();
     expect(apiMocks.employees).not.toHaveBeenCalled();
+  });
+
+  it('loads the collaboration graph without employees.read', async () => {
+    renderPage(<CollaborationPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Organization collaboration' })).toBeInTheDocument();
+    expect(apiMocks.collaborationGraph).toHaveBeenCalledOnce();
+    expect(apiMocks.employees).not.toHaveBeenCalled();
+  });
+
+  it('does not fail the graph when the optional employee lookup fails', async () => {
+    authMocks.session.capabilities = ['employees.read'];
+    apiMocks.employees.mockRejectedValue(new Error('Employee lookup unavailable'));
+    renderPage(<CollaborationPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Organization collaboration' })).toBeInTheDocument();
+    expect(apiMocks.employees).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Employee lookup unavailable')).not.toBeInTheDocument();
   });
 
   it('labels observer access without write guidance', async () => {

@@ -44,7 +44,7 @@ async function saveProviderDraft() {
 async function confirmActivation() {
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(/Oidc v5/)).toBeInTheDocument();
-  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Oidc' }), { target: { value: 'Oidc' } });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Type Oidc to confirm' }), { target: { value: 'Oidc' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Activate provider' }));
 }
 
@@ -53,6 +53,27 @@ describe('AuthenticationPolicyPanel activation guard', () => {
     renderPage(<AuthenticationPolicyPanel tenantId="tenant-1" canManage localizationEnabled={false} />);
     await findField('Issuer');
     expect(apiMocks.localization).not.toHaveBeenCalled();
+  });
+
+  it('keeps SSO recovery controls but hides and never invokes emergency configuration in recovery-only mode', async () => {
+    renderPage(<AuthenticationPolicyPanel tenantId="tenant-1" canManage localizationEnabled={false} recoveryOnly />);
+
+    await findField('Issuer');
+    expect(await screen.findByRole('button', { name: 'Save authentication policy' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Emergency access' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Configure emergency credential' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(apiMocks.configureEmergencyAccess).not.toHaveBeenCalled();
+  });
+
+  it('hides emergency configuration when it is explicitly disallowed', async () => {
+    renderPage(<AuthenticationPolicyPanel tenantId="tenant-1" canManage allowEmergencyConfiguration={false} />);
+
+    await findField('Issuer');
+    expect(screen.queryByRole('heading', { name: 'Emergency access' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Configure emergency credential' })).not.toBeInTheDocument();
+    expect(apiMocks.configureEmergencyAccess).not.toHaveBeenCalled();
   });
 
   it('requires a saved provider and blocks activation while edits are unsaved', async () => {

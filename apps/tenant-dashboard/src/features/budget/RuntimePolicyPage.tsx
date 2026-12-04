@@ -10,6 +10,8 @@ import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
 import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
+import { LocalizedReadOnlyNotice } from '../common/LocalizedReadOnlyNotice';
+import { useTenantPermissions } from '../../hooks/useTenantPermissions';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import type { components } from '../../lib/api-client/schema';
@@ -59,6 +61,8 @@ export function RuntimePolicyPage() {
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const queryClient = useQueryClient();
+  const { canWriteTenant, runWrite } = useTenantPermissions();
+  const writeDisabled = !canWriteTenant;
   const policy = useQuery({ queryKey: ['runtime-policy'], queryFn: api.runtimePolicy });
   const summary = useQuery({ queryKey: ['cost-summary'], queryFn: () => api.costSummary() });
   const [projectId, setProjectId] = useState('');
@@ -103,21 +107,21 @@ export function RuntimePolicyPage() {
   }, [policy.data?.capacity, capacityDirty]);
 
   const setBudget = useMutation({
-    mutationFn: () => api.setBudget({ projectId: projectId.trim(), softLimit: Number(softLimit), hardLimit: Number(hardLimit), currency: currency.trim(), carryForward: false }),
+    mutationFn: () => runWrite(() => api.setBudget({ projectId: projectId.trim(), softLimit: Number(softLimit), hardLimit: Number(hardLimit), currency: currency.trim(), carryForward: false })),
     onSuccess: async () => { setProjectId(''); await invalidate(); }
   });
   const recordCost = useMutation({
-    mutationFn: () => api.recordCost({
+    mutationFn: () => runWrite(() => api.recordCost({
       id: createUuidV4(), sourceEventId: sourceEventId.trim(), taskId: null, projectId: projectId.trim() || null,
       employeeId: null, model: 'local-cheap', amount: Number(amount), currency: currency.trim(), category,
       allocationStatus: 'Direct', correctionOf: null, reason: null, createdAt: new Date().toISOString()
-    }), onSuccess: async () => { setSourceEventId(''); await invalidate(); }
+    })), onSuccess: async () => { setSourceEventId(''); await invalidate(); }
   });
   const updateSchedule = useMutation({
-    mutationFn: () => {
+    mutationFn: () => runWrite(() => {
       if (!scheduleDraft) throw new Error(t('runtimePolicyPage.scheduleRequired'));
       return api.updateSchedule(scheduleDraft);
-    },
+    }),
     onSuccess: result => {
       if (!isOlderVersion(result.version, scheduleVersionRef.current)) setScheduleDraft(result);
       scheduleVersionRef.current = savedVersionBoundary(scheduleVersionRef.current, result.version);
@@ -126,10 +130,10 @@ export function RuntimePolicyPage() {
     }
   });
   const updateCapacity = useMutation({
-    mutationFn: () => {
+    mutationFn: () => runWrite(() => {
       if (!capacityDraft) throw new Error(t('runtimePolicyPage.capacityRequired'));
       return api.updateCapacity(capacityDraft);
-    },
+    }),
     onSuccess: result => {
       if (!isOlderVersion(result.version, capacityVersionRef.current)) setCapacityDraft(result);
       capacityVersionRef.current = savedVersionBoundary(capacityVersionRef.current, result.version);
@@ -174,12 +178,12 @@ export function RuntimePolicyPage() {
       ?? localizedIntegerRangeError(String(capacityDraft.noisyNeighborCpuPercent ?? ''), t('runtimePolicyPage.noisyNeighborCpuPercent'), 0, 100, t);
 
   const updateScheduleField = <K extends keyof WorkSchedule>(key: K, value: WorkSchedule[K]) => {
-    if (!scheduleDraft) return;
+    if (!canWriteTenant || !scheduleDraft) return;
     setScheduleDraft({ ...scheduleDraft, [key]: value });
     setScheduleDirty(true);
   };
   const updateWindowField = <K extends keyof WorkWindow>(key: K, value: WorkWindow[K]) => {
-    if (!scheduleDraft) return;
+    if (!canWriteTenant || !scheduleDraft) return;
     const windows = scheduleDraft.windows ?? [];
     setScheduleDraft({
       ...scheduleDraft,
@@ -188,7 +192,7 @@ export function RuntimePolicyPage() {
     setScheduleDirty(true);
   };
   const updateCapacityField = <K extends keyof CapacityPolicy>(key: K, value: CapacityPolicy[K]) => {
-    if (!capacityDraft) return;
+    if (!canWriteTenant || !capacityDraft) return;
     setCapacityDraft({ ...capacityDraft, [key]: value === '' ? '' : Number(value) });
     setCapacityDirty(true);
   };
@@ -200,6 +204,7 @@ export function RuntimePolicyPage() {
           title={t('runtimePolicyPage.budgetCostScheduling')}
           description={t('runtimePolicyPage.originalCurrencyAccountingDeterministicBudgetsWorkWindowsAndBackpressure')}
         />
+        {writeDisabled ? <LocalizedReadOnlyNotice /> : null}
         <Grid columns={4}>
           <MetricCard label={t('runtimePolicyPage.costLedger')} value={format.number(state.costs?.length ?? 0)} icon="billing" />
           <MetricCard label={t('runtimePolicyPage.originalCurrencyTotals')} value={format.number(summary.data?.totals.length ?? 0)} icon="wallet" />
@@ -225,25 +230,26 @@ export function RuntimePolicyPage() {
             <Card title={t('runtimePolicyPage.costLedger')} padding="small">
               <Grid columns={2}>
                 <FormField label={t('runtimePolicyPage.sourceEventID')}>
-                  <TextInput value={sourceEventId} onChange={setSourceEventId} placeholder={t('runtimePolicyPage.usageUniqueEvent')} />
+                  <TextInput value={sourceEventId} onChange={setSourceEventId} placeholder={t('runtimePolicyPage.usageUniqueEvent')} disabled={writeDisabled || recordCost.isPending} />
                 </FormField>
                 <FormField label={t('runtimePolicyPage.projectIDOptional')}>
-                  <TextInput value={projectId} onChange={setProjectId} />
+                  <TextInput value={projectId} onChange={setProjectId} disabled={writeDisabled || recordCost.isPending} />
                 </FormField>
                 <FormField label={t('common.amount')}>
-                  <TextInput value={amount} onChange={setAmount} inputProps={{ inputMode: 'decimal' }} />
+                  <TextInput value={amount} onChange={setAmount} inputProps={{ inputMode: 'decimal' }} disabled={writeDisabled || recordCost.isPending} />
                 </FormField>
                 <FormField label={t('common.currency')}>
-                  <TextInput value={currency} onChange={setCurrency} />
+                  <TextInput value={currency} onChange={setCurrency} disabled={writeDisabled || recordCost.isPending} />
                 </FormField>
                 <Select
                   label={t('common.category')}
                   value={category}
                   onChange={setCategory}
+                  disabled={writeDisabled || recordCost.isPending}
                   options={['Model', 'Tool', 'Storage', 'Correction'].map(value => ({ value, label: domainLabel(value) }))}
                 />
               </Grid>
-              <Button onClick={() => recordCost.mutate()} disabled={!!costError || recordCost.isPending} loading={recordCost.isPending}>
+              <Button onClick={() => recordCost.mutate()} disabled={writeDisabled || !!costError || recordCost.isPending} loading={recordCost.isPending}>
                 {t('runtimePolicyPage.recordCostOnce')}
               </Button>
               {costError ? <Text color="error">{costError}</Text> : null}
@@ -284,12 +290,12 @@ export function RuntimePolicyPage() {
 
         <Card title={t('runtimePolicyPage.projectBudget')} padding="small">
           <Grid columns={4}>
-            <FormField label={t('runtimePolicyPage.projectID')}><TextInput value={projectId} onChange={setProjectId} /></FormField>
-            <FormField label={t('runtimePolicyPage.softLimit')}><TextInput value={softLimit} onChange={setSoftLimit} inputProps={{ inputMode: 'decimal' }} /></FormField>
-            <FormField label={t('runtimePolicyPage.hardLimit')}><TextInput value={hardLimit} onChange={setHardLimit} inputProps={{ inputMode: 'decimal' }} /></FormField>
-            <FormField label={t('common.currency')}><TextInput value={currency} onChange={setCurrency} /></FormField>
+            <FormField label={t('runtimePolicyPage.projectID')}><TextInput value={projectId} onChange={setProjectId} disabled={writeDisabled || setBudget.isPending} /></FormField>
+            <FormField label={t('runtimePolicyPage.softLimit')}><TextInput value={softLimit} onChange={setSoftLimit} inputProps={{ inputMode: 'decimal' }} disabled={writeDisabled || setBudget.isPending} /></FormField>
+            <FormField label={t('runtimePolicyPage.hardLimit')}><TextInput value={hardLimit} onChange={setHardLimit} inputProps={{ inputMode: 'decimal' }} disabled={writeDisabled || setBudget.isPending} /></FormField>
+            <FormField label={t('common.currency')}><TextInput value={currency} onChange={setCurrency} disabled={writeDisabled || setBudget.isPending} /></FormField>
           </Grid>
-          <Button onClick={() => setBudget.mutate()} disabled={!!budgetError || setBudget.isPending} loading={setBudget.isPending}>
+          <Button onClick={() => setBudget.mutate()} disabled={writeDisabled || !!budgetError || setBudget.isPending} loading={setBudget.isPending}>
             {t('runtimePolicyPage.saveBudget')}
           </Button>
           {budgetError ? <Text color="error">{budgetError}</Text> : null}
@@ -315,15 +321,15 @@ export function RuntimePolicyPage() {
               : <StatusChip label={`${t('common.version')} ${format.number(toFiniteNumber(scheduleDraft?.version))}`} tone="neutral" />}
           >
             <Grid columns={2}>
-              <Select label={t('runtimePolicyPage.availability')} value={scheduleDraft?.alwaysAvailable ? 'true' : 'false'} disabled={!scheduleDraft || updateSchedule.isPending} onChange={value => updateScheduleField('alwaysAvailable', value === 'true')} options={[{ value: 'true', label: t('runtimePolicyPage.24x7Configurable') }, { value: 'false', label: t('runtimePolicyPage.useWindows') }]} />
-              <FormField label={t('runtimePolicyPage.iANATimeZone')}><TextInput value={scheduleDraft?.timeZone ?? ''} disabled={!scheduleDraft || updateSchedule.isPending} onChange={value => updateScheduleField('timeZone', value)} /></FormField>
-              <FormField label={t('runtimePolicyPage.windowDays')}><TextInput value={windowDraft.days ?? ''} disabled={!scheduleDraft || updateSchedule.isPending} onChange={value => updateWindowField('days', value)} /></FormField>
-              <FormField label={t('runtimePolicyPage.windowStart')}><TextInput value={windowDraft.startLocal ?? ''} disabled={!scheduleDraft || updateSchedule.isPending} onChange={value => updateWindowField('startLocal', value)} placeholder={t('runtimePolicyPage.defaultStartTime')} /></FormField>
-              <FormField label={t('runtimePolicyPage.windowEnd')}><TextInput value={windowDraft.endLocal ?? ''} disabled={!scheduleDraft || updateSchedule.isPending} onChange={value => updateWindowField('endLocal', value)} placeholder={t('runtimePolicyPage.defaultEndTime')} /></FormField>
-              <Select label={t('runtimePolicyPage.windowKind')} value={windowDraft.kind ?? 'Silent'} disabled={!scheduleDraft || updateSchedule.isPending} onChange={value => updateWindowField('kind', value)} options={[{ value: 'Silent', label: t('runtimePolicyPage.silent') }, { value: 'Cheap', label: t('runtimePolicyPage.cheapPrice') }]} />
-              <Select label={t('runtimePolicyPage.emergencyWake')} value={scheduleDraft?.emergencyWake ? 'true' : 'false'} disabled={!scheduleDraft || updateSchedule.isPending} onChange={value => updateScheduleField('emergencyWake', value === 'true')} options={[{ value: 'true', label: t('common.enabled') }, { value: 'false', label: t('common.disabled') }]} />
+              <Select label={t('runtimePolicyPage.availability')} value={scheduleDraft?.alwaysAvailable ? 'true' : 'false'} disabled={writeDisabled || !scheduleDraft || updateSchedule.isPending} onChange={value => updateScheduleField('alwaysAvailable', value === 'true')} options={[{ value: 'true', label: t('runtimePolicyPage.24x7Configurable') }, { value: 'false', label: t('runtimePolicyPage.useWindows') }]} />
+              <FormField label={t('runtimePolicyPage.iANATimeZone')}><TextInput value={scheduleDraft?.timeZone ?? ''} disabled={writeDisabled || !scheduleDraft || updateSchedule.isPending} onChange={value => updateScheduleField('timeZone', value)} /></FormField>
+              <FormField label={t('runtimePolicyPage.windowDays')}><TextInput value={windowDraft.days ?? ''} disabled={writeDisabled || !scheduleDraft || updateSchedule.isPending} onChange={value => updateWindowField('days', value)} /></FormField>
+              <FormField label={t('runtimePolicyPage.windowStart')}><TextInput value={windowDraft.startLocal ?? ''} disabled={writeDisabled || !scheduleDraft || updateSchedule.isPending} onChange={value => updateWindowField('startLocal', value)} placeholder={t('runtimePolicyPage.defaultStartTime')} /></FormField>
+              <FormField label={t('runtimePolicyPage.windowEnd')}><TextInput value={windowDraft.endLocal ?? ''} disabled={writeDisabled || !scheduleDraft || updateSchedule.isPending} onChange={value => updateWindowField('endLocal', value)} placeholder={t('runtimePolicyPage.defaultEndTime')} /></FormField>
+              <Select label={t('runtimePolicyPage.windowKind')} value={windowDraft.kind ?? 'Silent'} disabled={writeDisabled || !scheduleDraft || updateSchedule.isPending} onChange={value => updateWindowField('kind', value)} options={[{ value: 'Silent', label: t('runtimePolicyPage.silent') }, { value: 'Cheap', label: t('runtimePolicyPage.cheapPrice') }]} />
+              <Select label={t('runtimePolicyPage.emergencyWake')} value={scheduleDraft?.emergencyWake ? 'true' : 'false'} disabled={writeDisabled || !scheduleDraft || updateSchedule.isPending} onChange={value => updateScheduleField('emergencyWake', value === 'true')} options={[{ value: 'true', label: t('common.enabled') }, { value: 'false', label: t('common.disabled') }]} />
             </Grid>
-            <Button onClick={() => updateSchedule.mutate()} disabled={!scheduleDraft || !!scheduleError || updateSchedule.isPending} loading={updateSchedule.isPending}>
+            <Button onClick={() => updateSchedule.mutate()} disabled={writeDisabled || !scheduleDraft || !!scheduleError || updateSchedule.isPending} loading={updateSchedule.isPending}>
               {t('runtimePolicyPage.saveSchedule')}
             </Button>
             {scheduleError ? <Text color="error">{scheduleError}</Text> : null}
@@ -338,10 +344,10 @@ export function RuntimePolicyPage() {
               : <StatusChip label={`${t('common.version')} ${format.number(toFiniteNumber(capacityDraft?.version))}`} tone="neutral" />}
           >
             <Grid columns={2}>
-              <FormField label={t('runtimePolicyPage.maxConcurrentTasks')}><TextInput type="number" value={String(capacityDraft?.maxConcurrentTasks ?? '')} disabled={!capacityDraft || updateCapacity.isPending} onChange={value => updateCapacityField('maxConcurrentTasks', value)} inputProps={{ inputMode: 'numeric' }} /></FormField>
-              <FormField label={t('runtimePolicyPage.maxQueueLength')}><TextInput type="number" value={String(capacityDraft?.maxQueueLength ?? '')} disabled={!capacityDraft || updateCapacity.isPending} onChange={value => updateCapacityField('maxQueueLength', value)} inputProps={{ inputMode: 'numeric' }} /></FormField>
+              <FormField label={t('runtimePolicyPage.maxConcurrentTasks')}><TextInput type="number" value={String(capacityDraft?.maxConcurrentTasks ?? '')} disabled={writeDisabled || !capacityDraft || updateCapacity.isPending} onChange={value => updateCapacityField('maxConcurrentTasks', value)} inputProps={{ inputMode: 'numeric' }} /></FormField>
+              <FormField label={t('runtimePolicyPage.maxQueueLength')}><TextInput type="number" value={String(capacityDraft?.maxQueueLength ?? '')} disabled={writeDisabled || !capacityDraft || updateCapacity.isPending} onChange={value => updateCapacityField('maxQueueLength', value)} inputProps={{ inputMode: 'numeric' }} /></FormField>
             </Grid>
-            <Button tone="secondary" onClick={() => updateCapacity.mutate()} disabled={!capacityDraft || !!capacityError || updateCapacity.isPending} loading={updateCapacity.isPending}>
+            <Button tone="secondary" onClick={() => updateCapacity.mutate()} disabled={writeDisabled || !capacityDraft || !!capacityError || updateCapacity.isPending} loading={updateCapacity.isPending}>
               {t('runtimePolicyPage.saveCapacityPolicy')}
             </Button>
             {capacityError ? <Text color="error">{capacityError}</Text> : null}

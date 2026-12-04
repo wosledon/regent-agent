@@ -35,11 +35,24 @@ function providerTone(status: string): ChipTone {
   return 'neutral';
 }
 
-export function AuthenticationPolicyPanel({ tenantId, canManage, localizationEnabled = true }: { tenantId: string; canManage: boolean; localizationEnabled?: boolean }) {
+export function AuthenticationPolicyPanel({
+  tenantId,
+  canManage,
+  localizationEnabled = true,
+  recoveryOnly = false,
+  allowEmergencyConfiguration = !recoveryOnly
+}: {
+  tenantId: string;
+  canManage: boolean;
+  localizationEnabled?: boolean;
+  recoveryOnly?: boolean;
+  allowEmergencyConfiguration?: boolean;
+}) {
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const format = useTenantFormatting(localizationEnabled);
   const queryClient = useQueryClient();
+  const canConfigureEmergency = !recoveryOnly && allowEmergencyConfiguration;
   const policy = useQuery({
     queryKey: ['authentication-policy', tenantId],
     queryFn: () => api.authenticationPolicy(tenantId),
@@ -81,7 +94,7 @@ export function AuthenticationPolicyPanel({ tenantId, canManage, localizationEna
   });
   const activate = useMutation({
     mutationFn: () => api.activateIdentityProvider(tenantId, savedProvider!.provider),
-    onSuccess: result => { setSavedProvider(result); return invalidate(); }
+    onSuccess: result => { setSavedProvider(result); setActivationConfirmOpen(false); return invalidate(); }
   });
   const saveMapping = useMutation({
     mutationFn: () => api.updateGroupMapping(tenantId, mapping),
@@ -95,10 +108,15 @@ export function AuthenticationPolicyPanel({ tenantId, canManage, localizationEna
     onSuccess: result => { setRefreshResult(result); return invalidate(); }
   });
   const emergency = useMutation({
-    mutationFn: () => api.configureEmergencyAccess(tenantId),
-    onSuccess: result => setEmergencyCredential(result.credential)
+    mutationFn: () => {
+      if (!canConfigureEmergency) throw new Error(t('common.notAvailable'));
+      return api.configureEmergencyAccess(tenantId);
+    },
+    onSuccess: result => { setEmergencyCredential(result.credential); setEmergencyConfirmOpen(false); }
   });
   const providerPending = configure.isPending || activate.isPending || saveMapping.isPending || refresh.isPending;
+  const activationFeedback = <LocalizedMutationFeedback mutation={activate} successMessage={t('identityPage.savedProviderActivated')} />;
+  const emergencyFeedback = <LocalizedMutationFeedback mutation={emergency} successMessage={t('identityPage.emergencyCredentialConfiguredStoreItNow')} successTone="warning" />;
 
   if (!canManage) return null;
 
@@ -144,7 +162,7 @@ export function AuthenticationPolicyPanel({ tenantId, canManage, localizationEna
         {providerDirty ? <Text color="warning">{t('identityPage.unsavedProviderChangesAreShownActivationIsDisabledUntilTheyAreSaved')}</Text> : null}
         <Stack spacing={1}>
           <LocalizedMutationFeedback mutation={configure} successMessage={t('identityPage.providerDraftSaved')} />
-          <LocalizedMutationFeedback mutation={activate} successMessage={t('identityPage.savedProviderActivated')} />
+          {activationConfirmOpen ? null : activationFeedback}
           <LocalizedMutationFeedback mutation={saveMapping} successMessage={t('identityPage.groupMappingSaved')} />
           <LocalizedMutationFeedback mutation={refresh} successMessage={t('identityPage.groupMappingsRefreshed')} />
         </Stack>
@@ -155,18 +173,18 @@ export function AuthenticationPolicyPanel({ tenantId, canManage, localizationEna
         })}</Text> : null}
       </Card>
 
-      <Card title={t('identityPage.emergencyAccess')} headingLevel="h2" tone="warning" padding="small" action={<Icon name="security" sx={{ color: 'warning.main' }} />}>
+      {canConfigureEmergency ? <Card title={t('identityPage.emergencyAccess')} headingLevel="h2" tone="warning" padding="small" action={<Icon name="security" sx={{ color: 'warning.main' }} />}>
         <Text>{t('identityPage.configuringANewCredentialSupersedesThePreviousOneUseItOnlyWhenTheIdentit')}</Text>
         <Stack direction="row" wrap spacing={1.5} alignItems="center">
           <Button tone="danger" onClick={() => setEmergencyConfirmOpen(true)} loading={emergency.isPending}>{t('identityPage.configureEmergencyCredential')}</Button>
-          <LocalizedMutationFeedback mutation={emergency} successMessage={t('identityPage.emergencyCredentialConfiguredStoreItNow')} successTone="warning" />
+          {emergencyConfirmOpen ? null : emergencyFeedback}
         </Stack>
         {emergencyCredential ? <Card title={t('identityPage.storeThisCredentialNow')} tone="warning" padding="small">
           <Text>{t('identityPage.itIsShownOnceAndExpiresIn90Days')}</Text>
           <Text component="pre" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{emergencyCredential}</Text>
           <Button tone="secondary" onClick={() => setEmergencyCredential('')}>{t('identityPage.iStoredIt')}</Button>
         </Card> : null}
-      </Card>
+      </Card> : null}
 
       <ConfirmDialog
         open={activationConfirmOpen}
@@ -176,24 +194,29 @@ export function AuthenticationPolicyPanel({ tenantId, canManage, localizationEna
           version: format.number(toFiniteNumber(savedProvider.version))
         }) : ''}</Text>}
         confirmLabel={t('identityPage.activateProvider')}
-        cancelLabel={t('common.no')}
+        cancelLabel={t('common.cancel')}
         tone="danger"
         loading={activate.isPending}
         requireText={savedProvider?.provider}
-        onConfirm={() => { setActivationConfirmOpen(false); activate.mutate(); }}
+        requireTextLabel={savedProvider ? t('common.typeToConfirm', { value: savedProvider.provider }) : undefined}
+        onConfirm={() => { if (!activate.isPending) activate.mutate(); }}
         onClose={() => { if (!activate.isPending) setActivationConfirmOpen(false); }}
-      />
-      <ConfirmDialog
+      >
+        {activationFeedback}
+      </ConfirmDialog>
+      {canConfigureEmergency ? <ConfirmDialog
         open={emergencyConfirmOpen}
         title={t('identityPage.configureEmergencyCredential')}
         description={t('identityPage.configuringANewCredentialSupersedesThePreviousOneUseItOnlyWhenTheIdentit')}
         confirmLabel={t('identityPage.configureEmergencyCredential')}
-        cancelLabel={t('common.no')}
+        cancelLabel={t('common.cancel')}
         tone="danger"
         loading={emergency.isPending}
-        onConfirm={() => { setEmergencyConfirmOpen(false); emergency.mutate(); }}
+        onConfirm={() => { if (!emergency.isPending) emergency.mutate(); }}
         onClose={() => { if (!emergency.isPending) setEmergencyConfirmOpen(false); }}
-      />
+      >
+        {emergencyFeedback}
+      </ConfirmDialog> : null}
     </Stack>
   );
 }

@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Button, Card, ContentContainer, DetailList, EmptyState, Grid, MetricCard,
+  Button, Card, ConfirmDialog, ContentContainer, DetailList, EmptyState, Grid, MetricCard,
   PageHeader, Stack, StatusChip, Text
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
@@ -20,9 +21,19 @@ export function BillingPage() {
   const queryClient = useQueryClient();
   const summary = useQuery({ queryKey: ['billing'], queryFn: api.billing });
   const plans = useQuery({ queryKey: ['billing-plans'], queryFn: api.billingPlans });
+  const [pendingPlanId, setPendingPlanId] = useState<string | null>(null);
+  const [pendingInvoiceId, setPendingInvoiceId] = useState<string | null>(null);
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['billing'] });
-  const checkout = useMutation({ mutationFn: (planId: string) => api.checkout(planId), onSuccess: invalidate });
-  const pay = useMutation({ mutationFn: (invoiceId: string) => api.payLocal(invoiceId), onSuccess: invalidate });
+  const checkout = useMutation({
+    mutationFn: (planId: string) => api.checkout(planId),
+    onSuccess: async () => { setPendingPlanId(null); await invalidate(); }
+  });
+  const pay = useMutation({
+    mutationFn: (invoiceId: string) => api.payLocal(invoiceId),
+    onSuccess: async () => { setPendingInvoiceId(null); await invalidate(); }
+  });
+  const checkoutFeedback = <LocalizedMutationFeedback mutation={checkout} successMessage={t('billingPage.planSelected')} />;
+  const payFeedback = <LocalizedMutationFeedback mutation={pay} successMessage={t('billingPage.invoicePaidLocally')} />;
   if (summary.isLoading || plans.isLoading) return <LocalizedLoadingState />;
   const error = summary.error ?? plans.error;
   if (error) return <LocalizedErrorState error={error} />;
@@ -112,7 +123,7 @@ export function BillingPage() {
               { id: 'action', header: t('common.action'), render: row => (
                 <Button
                   size="small"
-                  onClick={() => checkout.mutate(row.id)}
+                  onClick={() => setPendingPlanId(row.id)}
                   disabled={row.id === billing.plan.id || checkout.isPending}
                   loading={checkout.isPending && checkout.variables === row.id}
                 >
@@ -135,7 +146,7 @@ export function BillingPage() {
                 { id: 'amount', header: t('common.amount'), render: row => format.moneyMinor(toFiniteNumber(row.amountMinor), row.currency), numeric: true },
                 { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone={row.status === 'Pending' ? 'warning' : 'success'} /> },
                 { id: 'action', header: t('common.action'), render: row => row.status === 'Pending'
-                  ? <Button size="small" tone="secondary" onClick={() => pay.mutate(row.id)} loading={pay.isPending && pay.variables === row.id}>{t('billingPage.payLocally')}</Button>
+                  ? <Button size="small" tone="secondary" onClick={() => setPendingInvoiceId(row.id)} loading={pay.isPending && pay.variables === row.id}>{t('billingPage.payLocally')}</Button>
                   : '—' }
               ]}
             />
@@ -153,8 +164,33 @@ export function BillingPage() {
             />
           </Grid>
         </Card>
-        <LocalizedMutationFeedback mutation={checkout} successMessage={t('billingPage.planSelected')} />
-        <LocalizedMutationFeedback mutation={pay} successMessage={t('billingPage.invoicePaidLocally')} />
+        {pendingPlanId === null ? checkoutFeedback : null}
+        {pendingInvoiceId === null ? payFeedback : null}
+        <ConfirmDialog
+          open={pendingPlanId !== null}
+          title={t('common.select')}
+          description={pendingPlanId ? `${t('billingPage.plan')}: ${plans.data?.find(plan => plan.id === pendingPlanId)?.name ?? pendingPlanId}` : undefined}
+          confirmLabel={t('common.select')}
+          cancelLabel={t('common.cancel')}
+          loading={checkout.isPending}
+          onConfirm={() => { if (pendingPlanId && !checkout.isPending) checkout.mutate(pendingPlanId); }}
+          onClose={() => { if (!checkout.isPending) setPendingPlanId(null); }}
+        >
+          {checkoutFeedback}
+        </ConfirmDialog>
+        <ConfirmDialog
+          open={pendingInvoiceId !== null}
+          title={t('billingPage.payLocally')}
+          description={pendingInvoiceId ? `${t('billingPage.invoicesAndLedger')}: ${pendingInvoiceId}` : undefined}
+          confirmLabel={t('billingPage.payLocally')}
+          cancelLabel={t('common.cancel')}
+          tone="danger"
+          loading={pay.isPending}
+          onConfirm={() => { if (pendingInvoiceId && !pay.isPending) pay.mutate(pendingInvoiceId); }}
+          onClose={() => { if (!pay.isPending) setPendingInvoiceId(null); }}
+        >
+          {payFeedback}
+        </ConfirmDialog>
       </Stack>
     </ContentContainer>
   );

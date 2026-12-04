@@ -13671,6 +13671,8 @@ export interface components {
             role: string;
             auth_method: string;
             session_kind: string;
+            restricted: boolean;
+            allowed_actions: string[];
             capabilities: string[];
             effective_access: components["schemas"]["EffectiveAccessDto"];
         };

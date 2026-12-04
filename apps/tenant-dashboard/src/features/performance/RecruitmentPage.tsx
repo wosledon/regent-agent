@@ -23,6 +23,8 @@ import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
 import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
+import { LocalizedReadOnlyNotice } from '../common/LocalizedReadOnlyNotice';
+import { useTenantPermissions } from '../../hooks/useTenantPermissions';
 import { api } from '../../lib/api-client/api';
 import {
   localizedFiniteNumberError,
@@ -68,6 +70,8 @@ export function RecruitmentPage() {
   const domainLabel = useDomainLabels();
   const format = useTenantFormatting();
   const queryClient = useQueryClient();
+  const { canWriteTenant, runWrite } = useTenantPermissions();
+  const writeDisabled = !canWriteTenant;
   const interviews = useQuery({ queryKey: ['recruitment-interviews'], queryFn: () => api.recruitmentInterviews() });
   const appeals = useQuery({ queryKey: ['recruitment-appeals'], queryFn: api.recruitmentAppeals });
   const audits = useQuery({ queryKey: ['fairness-audits'], queryFn: api.fairnessAudits });
@@ -98,26 +102,26 @@ export function RecruitmentPage() {
     queryClient.invalidateQueries({ queryKey: ['candidates'] })
   ]);
   const updateRejectionDraft = (field: keyof RejectionDraft, value: string) => {
-    if (!rejectionCandidateId) return;
+    if (!canWriteTenant || !rejectionCandidateId) return;
     setRejectionDrafts(current => ({
       ...current,
       [rejectionCandidateId]: { ...emptyRejectionDraft, ...current[rejectionCandidateId], [field]: value }
     }));
   };
   const updateResolution = (value: string) => {
-    if (!resolutionAppealId) return;
+    if (!canWriteTenant || !resolutionAppealId) return;
     setResolutionDrafts(current => ({ ...current, [resolutionAppealId]: value }));
   };
   const record = useMutation({
-    mutationFn: () => api.recordInterview({ id: createUuidV4(), candidateId, stage, status: 'Completed', score: Number(score), evidenceJson: evidence, createdAt: new Date().toISOString() }),
+    mutationFn: () => runWrite(() => api.recordInterview({ id: createUuidV4(), candidateId, stage, status: 'Completed', score: Number(score), evidenceJson: evidence, createdAt: new Date().toISOString() })),
     onSuccess: invalidate
   });
   const appeal = useMutation({
-    mutationFn: () => api.createCandidateAppeal(candidateId, appealReason.trim()),
+    mutationFn: () => runWrite(() => api.createCandidateAppeal(candidateId, appealReason.trim())),
     onSuccess: async () => { setAppealReason(''); await invalidate(); }
   });
   const resolve = useMutation({
-    mutationFn: ({ appealId, resolution: appealResolution }: AppealResolutionVariables) => api.resolveCandidateAppeal(appealId, appealResolution.trim()),
+    mutationFn: ({ appealId, resolution: appealResolution }: AppealResolutionVariables) => runWrite(() => api.resolveCandidateAppeal(appealId, appealResolution.trim())),
     onSuccess: async (_data, { appealId }) => {
       setResolutionDrafts(current => {
         const next = { ...current };
@@ -129,12 +133,12 @@ export function RecruitmentPage() {
     }
   });
   const audit = useMutation({
-    mutationFn: () => api.runFairnessAudit(positionId, period.trim(), Number(sampleSize), Number(ratio)),
+    mutationFn: () => runWrite(() => api.runFairnessAudit(positionId, period.trim(), Number(sampleSize), Number(ratio))),
     onSuccess: invalidate
   });
   const rejectCandidate = useMutation({
     mutationFn: ({ candidateId: targetId, reason, evidence: rejectionEvidence }: RejectionVariables) =>
-      api.rejectCandidate(targetId, `${reason.trim()}\nEvidence: ${rejectionEvidence.trim()}`),
+      runWrite(() => api.rejectCandidate(targetId, `${reason.trim()}\nEvidence: ${rejectionEvidence.trim()}`)),
     onSuccess: async (_data, { candidateId: targetId }) => {
       setRejectionDrafts(current => {
         const next = { ...current };
@@ -142,10 +146,11 @@ export function RecruitmentPage() {
         return next;
       });
       setRejectionCandidateId(current => current === targetId ? '' : current);
+      setRejectionConfirmOpen(false);
       await invalidate();
     }
   });
-  const retryCandidate = useMutation({ mutationFn: api.retryCandidate, onSuccess: invalidate });
+  const retryCandidate = useMutation({ mutationFn: (id: string) => runWrite(() => api.retryCandidate(id)), onSuccess: invalidate });
 
   if (interviews.isLoading || appeals.isLoading || audits.isLoading || positions.isLoading || candidates.isLoading) return <LocalizedLoadingState />;
   const error = interviews.error ?? appeals.error ?? audits.error ?? positions.error ?? candidates.error;
@@ -189,6 +194,7 @@ export function RecruitmentPage() {
             <StatusChip label={t('common.status')} tone="info" />
           </>}
         />
+        {writeDisabled ? <LocalizedReadOnlyNotice /> : null}
         <Grid columns={4}>
           <MetricCard label={t('common.candidate')} value={format.number(candidateRows.length)} hint={t('recruitmentPage.candidates')} icon="people" />
           <MetricCard label={t('common.appeal')} value={format.number(openAppeals)} hint={t('recruitmentPage.candidateAppeal')} icon="approval" tone={openAppeals > 0 ? 'warning' : 'default'} />
@@ -199,29 +205,29 @@ export function RecruitmentPage() {
         <Grid columns={2}>
           <Card title={t('recruitmentPage.interviewStage')} headingLevel="h2" padding="small" action={<StatusChip label={domainLabel(stage)} tone="info" />}>
             <Grid columns={2}>
-              <Select label={t('recruitmentPage.interviewCandidate')} value={candidateId} onChange={setCandidateId} options={candidateOptions} />
-              <Select label={t('common.stage')} value={stage} onChange={setStage} options={['Screening', 'Written', 'Practical', 'Interview', 'Offer'].map(value => ({ value, label: domainLabel(value) }))} />
+              <Select label={t('recruitmentPage.interviewCandidate')} value={candidateId} onChange={setCandidateId} options={candidateOptions} disabled={writeDisabled || record.isPending} />
+              <Select label={t('common.stage')} value={stage} onChange={setStage} options={['Screening', 'Written', 'Practical', 'Interview', 'Offer'].map(value => ({ value, label: domainLabel(value) }))} disabled={writeDisabled || record.isPending} />
             </Grid>
             <FormField label={t('recruitmentPage.score')} error={recordError && validCandidate ? recordError : undefined}>
-              <TextInput value={score} onChange={setScore} inputProps={{ inputMode: 'decimal' }} />
+              <TextInput value={score} onChange={setScore} inputProps={{ inputMode: 'decimal' }} disabled={writeDisabled || record.isPending} />
             </FormField>
             <FormField label={t('recruitmentPage.evidenceJSON')} error={recordError && validCandidate ? recordError : undefined}>
-              <TextInput value={evidence} onChange={setEvidence} multiline minRows={3} />
+              <TextInput value={evidence} onChange={setEvidence} multiline minRows={3} disabled={writeDisabled || record.isPending} />
             </FormField>
             <Stack direction="row" spacing={1.5} alignItems="center" wrap>
-              <Button onClick={() => record.mutate()} disabled={!!recordError || record.isPending} loading={record.isPending}>{t('recruitmentPage.recordStage')}</Button>
+              <Button onClick={() => record.mutate()} disabled={writeDisabled || !!recordError || record.isPending} loading={record.isPending}>{t('recruitmentPage.recordStage')}</Button>
               <LocalizedMutationFeedback mutation={record} successMessage={t('recruitmentPage.interviewStageRecorded')} />
             </Stack>
             {recordError ? <Text color="error">{recordError}</Text> : null}
           </Card>
 
           <Card title={t('recruitmentPage.candidateAppeal')} headingLevel="h2" padding="small" action={<StatusChip label={format.number(openAppeals)} tone="warning" />}>
-            <Select label={t('recruitmentPage.appealCandidate')} value={candidateId} onChange={setCandidateId} options={candidateOptions} />
+            <Select label={t('recruitmentPage.appealCandidate')} value={candidateId} onChange={setCandidateId} options={candidateOptions} disabled={writeDisabled || appeal.isPending} />
             <FormField label={t('common.reason')}>
-              <TextInput value={appealReason} onChange={setAppealReason} multiline minRows={4} />
+              <TextInput value={appealReason} onChange={setAppealReason} multiline minRows={4} disabled={writeDisabled || appeal.isPending} />
             </FormField>
             <Stack direction="row" spacing={1.5} alignItems="center" wrap>
-              <Button tone="secondary" onClick={() => appeal.mutate()} disabled={!!appealError || appeal.isPending} loading={appeal.isPending}>{t('recruitmentPage.openAppeal')}</Button>
+              <Button tone="secondary" onClick={() => appeal.mutate()} disabled={writeDisabled || !!appealError || appeal.isPending} loading={appeal.isPending}>{t('recruitmentPage.openAppeal')}</Button>
               <LocalizedMutationFeedback mutation={appeal} successMessage={t('recruitmentPage.candidateAppealOpened')} />
             </Stack>
             {appealError ? <Text color="error">{appealError}</Text> : null}
@@ -241,20 +247,22 @@ export function RecruitmentPage() {
               { id: 'reason', header: t('common.reason'), render: row => <Text sx={{ minWidth: 240, whiteSpace: 'pre-wrap' }}>{row.reason}</Text> },
               { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status ?? '')} tone={appealTone(row.status ?? '')} /> },
               { id: 'resolution', header: t('recruitmentPage.appealResolution'), render: row => <Text sx={{ minWidth: 240, whiteSpace: 'pre-wrap' }}>{row.resolution || t('common.notAvailable')}</Text> },
-              { id: 'actions', header: t('common.actions'), render: row => <Button size="small" tone="neutral" disabled={row.status !== 'Open' || resolve.isPending} onClick={() => setResolutionAppealId(row.id ?? '')}>{t('recruitmentPage.prepareResolution')}</Button> }
+              { id: 'actions', header: t('common.actions'), render: row => <Button size="small" tone="neutral" disabled={writeDisabled || row.status !== 'Open' || resolve.isPending} onClick={() => {
+                if (canWriteTenant) setResolutionAppealId(row.id ?? '');
+              }}>{t('recruitmentPage.prepareResolution')}</Button> }
             ]}
           />
         </Card>
-        <Card title={t('recruitmentPage.appealResolution')} headingLevel="h2" padding="small">
-          <Select label={t('recruitmentPage.appealToResolve')} value={resolutionAppealId} onChange={setResolutionAppealId} options={[
+        <Card title={t('recruitmentPage.appealResolution')} headingLevel="h3" padding="small">
+          <Select label={t('recruitmentPage.appealToResolve')} value={resolutionAppealId} onChange={setResolutionAppealId} disabled={writeDisabled} options={[
             { value: '', label: t('recruitmentPage.selectOpenAppeal') },
             ...appealRows.filter(item => item.status === 'Open').map(item => ({ value: item.id ?? '', label: `${item.candidateId ?? ''} · ${item.reason ?? ''}` }))
           ]} />
           <FormField label={t('recruitmentPage.appealResolution')}>
-            <TextInput value={resolution} onChange={updateResolution} multiline minRows={3} placeholder={t('recruitmentPage.describeTheActualReviewAndResolution')} />
+            <TextInput value={resolution} onChange={updateResolution} multiline minRows={3} placeholder={t('recruitmentPage.describeTheActualReviewAndResolution')} disabled={writeDisabled} />
           </FormField>
           <Stack direction="row" spacing={1.5} alignItems="center" wrap>
-            <Button tone="secondary" onClick={() => resolve.mutate({ appealId: resolutionAppealId, resolution })} disabled={!!resolutionError || resolve.isPending} loading={resolve.isPending}>{t('recruitmentPage.resolveAppeal')}</Button>
+            <Button tone="secondary" onClick={() => resolve.mutate({ appealId: resolutionAppealId, resolution })} disabled={writeDisabled || !!resolutionError || resolve.isPending} loading={resolve.isPending}>{t('recruitmentPage.resolveAppeal')}</Button>
             <LocalizedMutationFeedback mutation={resolve} successMessage={t('recruitmentPage.appealResolutionRecorded')} />
           </Stack>
           {resolutionError ? <Text color="error">{resolutionError}</Text> : null}
@@ -273,24 +281,32 @@ export function RecruitmentPage() {
               { id: 'jd', header: t('recruitmentPage.jobDescription'), render: row => <Text sx={{ minWidth: 280, whiteSpace: 'pre-wrap' }}>{row.jobDescription}</Text> },
               { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone={candidateTone(row.status)} /> },
               { id: 'actions', header: t('common.actions'), render: row => <Stack direction="row" spacing={1} wrap>
-                <Button size="small" tone="danger" disabled={row.status === 'Hired' || row.status === 'Rejected' || rejectCandidate.isPending} onClick={() => setRejectionCandidateId(row.id)}>{t('recruitmentPage.prepareRejection')}</Button>
-                <Button size="small" tone="secondary" disabled={row.status !== 'Rejected' || retryCandidate.isPending} loading={retryCandidate.isPending && retryCandidate.variables === row.id} onClick={() => retryCandidate.mutate(row.id)}>{t('common.retry')}</Button>
+                <Button size="small" tone="danger" disabled={writeDisabled || row.status === 'Hired' || row.status === 'Rejected' || rejectCandidate.isPending} onClick={() => {
+                  if (canWriteTenant) setRejectionCandidateId(row.id);
+                }}>{t('recruitmentPage.prepareRejection')}</Button>
+                <Button size="small" tone="secondary" disabled={writeDisabled || row.status !== 'Rejected' || retryCandidate.isPending} loading={retryCandidate.isPending && retryCandidate.variables === row.id} onClick={() => {
+                  if (canWriteTenant) retryCandidate.mutate(row.id);
+                }}>{t('common.retry')}</Button>
               </Stack> }
             ]}
           />
         </Card>
 
-        <Card title={t('recruitmentPage.prepareRejection')} headingLevel="h2" tone="warning" padding="small">
-          <Select label={t('recruitmentPage.candidateToReject')} value={rejectionCandidateId} onChange={setRejectionCandidateId} options={candidateOptions} />
+        <Card title={t('recruitmentPage.prepareRejection')} headingLevel="h3" tone="warning" padding="small">
+          <Select label={t('recruitmentPage.candidateToReject')} value={rejectionCandidateId} onChange={setRejectionCandidateId} options={candidateOptions} disabled={writeDisabled || rejectCandidate.isPending} />
           <FormField label={t('recruitmentPage.jobRelatedRejectionReason')}>
-            <TextInput value={rejectionReason} onChange={value => updateRejectionDraft('reason', value)} multiline minRows={3} />
+            <TextInput value={rejectionReason} onChange={value => updateRejectionDraft('reason', value)} multiline minRows={3} disabled={writeDisabled || rejectCandidate.isPending} />
           </FormField>
           <FormField label={t('recruitmentPage.rejectionEvidence')}>
-            <TextInput value={rejectionEvidence} onChange={value => updateRejectionDraft('evidence', value)} multiline minRows={3} />
+            <TextInput value={rejectionEvidence} onChange={value => updateRejectionDraft('evidence', value)} multiline minRows={3} disabled={writeDisabled || rejectCandidate.isPending} />
           </FormField>
           <Stack direction="row" spacing={1.5} alignItems="center" wrap>
-            <Button tone="danger" disabled={!!rejectionError || rejectCandidate.isPending} loading={rejectCandidate.isPending} onClick={() => setRejectionConfirmOpen(true)}>{t('recruitmentPage.rejectCandidate')}</Button>
-            <LocalizedMutationFeedback mutation={rejectCandidate} successMessage={t('recruitmentPage.candidateRejectedWithJobRelatedEvidence')} />
+            <Button tone="danger" disabled={writeDisabled || !!rejectionError || rejectCandidate.isPending} loading={rejectCandidate.isPending} onClick={() => {
+              if (!canWriteTenant) return;
+              rejectCandidate.reset();
+              setRejectionConfirmOpen(true);
+            }}>{t('recruitmentPage.rejectCandidate')}</Button>
+            <LocalizedMutationFeedback mutation={rejectCandidate} showError={false} successMessage={t('recruitmentPage.candidateRejectedWithJobRelatedEvidence')} />
           </Stack>
           {rejectionError ? <Text color="error">{rejectionError}</Text> : null}
         </Card>
@@ -298,15 +314,15 @@ export function RecruitmentPage() {
 
         <SectionHeader title={t('recruitmentPage.fairnessAudit')} action={<StatusChip label={format.number(auditRows.length)} tone="neutral" />} />
         <Grid columns={2}>
-          <Card title={t('recruitmentPage.fairnessAudit')} headingLevel="h2" padding="small">
-            <Select label={t('common.position')} value={positionId} onChange={setPositionId} options={[{ value: '', label: t('recruitmentPage.selectPosition') }, ...(positions.data ?? []).map(position => ({ value: position.id, label: position.name }))]} />
+          <Card title={t('recruitmentPage.fairnessAudit')} headingLevel="h3" padding="small">
+            <Select label={t('common.position')} value={positionId} onChange={setPositionId} options={[{ value: '', label: t('recruitmentPage.selectPosition') }, ...(positions.data ?? []).map(position => ({ value: position.id, label: position.name }))]} disabled={writeDisabled || audit.isPending} />
             <Grid columns={2}>
-              <FormField label={t('recruitmentPage.period')}><TextInput value={period} onChange={setPeriod} /></FormField>
-              <FormField label={t('recruitmentPage.sampleSize')}><TextInput value={sampleSize} onChange={setSampleSize} inputProps={{ inputMode: 'numeric' }} /></FormField>
+              <FormField label={t('recruitmentPage.period')}><TextInput value={period} onChange={setPeriod} disabled={writeDisabled || audit.isPending} /></FormField>
+              <FormField label={t('recruitmentPage.sampleSize')}><TextInput value={sampleSize} onChange={setSampleSize} inputProps={{ inputMode: 'numeric' }} disabled={writeDisabled || audit.isPending} /></FormField>
             </Grid>
-            <FormField label={t('recruitmentPage.selectionRateRatio')}><TextInput value={ratio} onChange={setRatio} inputProps={{ inputMode: 'decimal' }} /></FormField>
+            <FormField label={t('recruitmentPage.selectionRateRatio')}><TextInput value={ratio} onChange={setRatio} inputProps={{ inputMode: 'decimal' }} disabled={writeDisabled || audit.isPending} /></FormField>
             <Stack direction="row" spacing={1.5} alignItems="center" wrap>
-              <Button onClick={() => audit.mutate()} disabled={!!auditError || audit.isPending} loading={audit.isPending}>{t('recruitmentPage.runAudit')}</Button>
+              <Button onClick={() => audit.mutate()} disabled={writeDisabled || !!auditError || audit.isPending} loading={audit.isPending}>{t('recruitmentPage.runAudit')}</Button>
               <LocalizedMutationFeedback mutation={audit} successMessage={t('recruitmentPage.fairnessAuditCompleted')} />
             </Stack>
             {auditError ? <Text color="error">{auditError}</Text> : null}
@@ -339,13 +355,19 @@ export function RecruitmentPage() {
             evidence: rejectionEvidence.trim()
           })}</Text>}
           confirmLabel={t('recruitmentPage.rejectCandidate')}
-          cancelLabel={t('common.no')}
+          cancelLabel={t('common.cancel')}
           tone="danger"
           loading={rejectCandidate.isPending}
           requireText={rejectionCandidate?.displayName ?? rejectionCandidateId}
-          onConfirm={() => { setRejectionConfirmOpen(false); rejectCandidate.mutate({ candidateId: rejectionCandidateId, ...rejectionDraft }); }}
+          requireTextLabel={rejectionCandidate ? t('common.typeToConfirm', { value: rejectionCandidate.displayName }) : undefined}
+          onConfirm={() => {
+            if (!canWriteTenant || rejectCandidate.isPending || rejectionError) return;
+            rejectCandidate.mutate({ candidateId: rejectionCandidateId, ...rejectionDraft });
+          }}
           onClose={() => { if (!rejectCandidate.isPending) setRejectionConfirmOpen(false); }}
-        />
+        >
+          <LocalizedMutationFeedback mutation={rejectCandidate} successMessage={t('recruitmentPage.candidateRejectedWithJobRelatedEvidence')} />
+        </ConfirmDialog>
       </Stack>
     </ContentContainer>
   );

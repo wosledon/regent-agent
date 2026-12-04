@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
   Card,
+  ConfirmDialog,
   ContentContainer,
   DetailList,
   EmptyState,
@@ -13,6 +14,7 @@ import {
   SemanticLink,
   Stack,
   StatusChip,
+  Text,
   TextInput,
   type ChipTone
 } from '@regent/ui-shared';
@@ -27,6 +29,7 @@ import { api } from '../../lib/api-client/api';
 import type { components } from '../../lib/api-client/schema';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { toFiniteNumber } from '../../lib/formatting';
+import { requiresTransitionEvidence, validProjectTransitions } from '../../lib/projectStages';
 
 type ProjectDetail = components['schemas']['ProjectDetail'];
 
@@ -49,16 +52,8 @@ function statusTone(status: string): ChipTone {
 
 export function ProjectDetailPage() {
   const { t } = useTranslation();
-  const domainLabel = useDomainLabels();
   const { projectId = '' } = useParams();
-  const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({ queryKey: ['projects', projectId], queryFn: () => api.project(projectId) });
-  const [stage, setStage] = useState('Approved');
-  const [evidence, setEvidence] = useState('');
-  const transition = useMutation({
-    mutationFn: () => api.transitionProject(projectId, stage, evidence),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['projects', projectId] })
-  });
   if (isLoading) return <LocalizedLoadingState />;
   if (error) return <LocalizedErrorState error={error} />;
   if (!data)
@@ -69,37 +64,86 @@ export function ProjectDetailPage() {
     <ContentContainer>
       <Stack spacing={3}>
         <ProjectDetailView project={data} />
-        <Card title={t('projectsPage.projectState')} headingLevel="h2">
-          <Stack spacing={2}>
-            <Stack direction="row" spacing={2} wrap>
-              <Stack sx={{ flex: '1 1 220px' }}>
-                <Select
-                  label={t('common.stage')}
-                  value={stage}
-                  onChange={setStage}
-                  options={['Proposed', 'Approved', 'Active', 'Paused', 'Completed', 'Cancelled'].map((value) => ({
-                    value,
-                    label: domainLabel(value)
-                  }))}
-                />
-              </Stack>
-              <Stack sx={{ flex: '2 1 360px' }}>
-                <FormField label={t('common.evidence')}>
-                  <TextInput value={evidence} onChange={setEvidence} multiline minRows={2} />
-                </FormField>
-              </Stack>
-            </Stack>
-            <Stack direction="row" spacing={2} wrap alignItems="center">
-              <Button onClick={() => transition.mutate()} loading={transition.isPending}>
-                {t('projectsPage.transition')}
-              </Button>
-              <LocalizedMutationFeedback mutation={transition} successMessage={t('projectsPage.projectTransitioned')} />
-            </Stack>
-          </Stack>
-        </Card>
+        <ProjectTransitionCard
+          key={`${projectId}:${data.project.stage}`}
+          projectId={projectId}
+          projectName={data.project.name}
+          currentStage={data.project.stage}
+        />
       </Stack>
     </ContentContainer>
   );
+}
+
+function ProjectTransitionCard({ projectId, projectName, currentStage }: { projectId: string; projectName: string; currentStage: string }) {
+  const { t } = useTranslation();
+  const domainLabel = useDomainLabels();
+  const queryClient = useQueryClient();
+  const [stage, setStage] = useState('');
+  const [evidence, setEvidence] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const availableStages = validProjectTransitions(currentStage);
+  const transitionError = !availableStages.includes(stage)
+    ? t('projectsPage.selectValidTransition')
+    : requiresTransitionEvidence(stage) && !evidence.trim() ? t('projectsPage.transitionEvidenceRequired') : null;
+  const transition = useMutation({
+    mutationFn: () => {
+      if (transitionError) throw new Error(transitionError);
+      return api.transitionProject(projectId, stage, evidence.trim());
+    },
+    onSuccess: async () => {
+      setConfirmOpen(false);
+      setEvidence('');
+      await queryClient.invalidateQueries({ queryKey: ['projects', projectId] });
+    }
+  });
+  const transitionFeedback = <LocalizedMutationFeedback mutation={transition} successMessage={t('projectsPage.projectTransitioned')} />;
+  return <>
+    <Card title={t('projectsPage.projectState')} headingLevel="h2">
+      <Stack spacing={2}>
+        <Stack direction="row" spacing={2} wrap>
+          <Stack sx={{ flex: '1 1 220px' }}>
+            <Select
+              label={t('common.stage')}
+              value={stage}
+              onChange={setStage}
+              options={[
+                { value: '', label: t('projectsPage.selectTransition') },
+                ...availableStages.map(value => ({ value, label: domainLabel(value) }))
+              ]}
+            />
+          </Stack>
+          <Stack sx={{ flex: '2 1 360px' }}>
+            <FormField label={t('common.evidence')}>
+              <TextInput value={evidence} onChange={setEvidence} multiline minRows={2} />
+            </FormField>
+          </Stack>
+        </Stack>
+        <Stack direction="row" spacing={2} wrap alignItems="center">
+          <Button onClick={() => setConfirmOpen(true)} disabled={!!transitionError} loading={transition.isPending}>
+            {t('projectsPage.transition')}
+          </Button>
+          {transitionError ? <Text color="error">{transitionError}</Text> : null}
+          {confirmOpen ? null : transitionFeedback}
+        </Stack>
+      </Stack>
+    </Card>
+    <ConfirmDialog
+      open={confirmOpen}
+      title={t('projectsPage.transition')}
+      description={`${projectName}: ${domainLabel(currentStage)} → ${domainLabel(stage)}`}
+      confirmLabel={t('projectsPage.transition')}
+      cancelLabel={t('common.cancel')}
+      tone={stage === 'Cancelled' ? 'danger' : 'primary'}
+      loading={transition.isPending}
+      requireText={stage === 'Cancelled' ? projectName : undefined}
+      requireTextLabel={stage === 'Cancelled' ? t('common.typeToConfirm', { value: projectName }) : undefined}
+      onConfirm={() => { if (!transition.isPending) transition.mutate(); }}
+      onClose={() => { if (!transition.isPending) setConfirmOpen(false); }}
+    >
+      {transitionFeedback}
+    </ConfirmDialog>
+  </>;
 }
 
 function ProjectDetailView({ project }: { project: ProjectDetail }) {

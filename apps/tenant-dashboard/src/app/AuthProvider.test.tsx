@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
+import { makeTenantSessionSummary } from '../test/authSession';
 
 const apiMocks = vi.hoisted(() => ({
   session: vi.fn(),
@@ -17,20 +18,14 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock('../lib/api-client/api', () => ({
   TENANT_UNAUTHORIZED_EVENT: 'regent:tenant:unauthorized',
-  TENANT_PERMISSION_DENIED_EVENT: 'regent:tenant:permission-denied',
   api: apiMocks
 }));
 
-const summary = {
+const summary = makeTenantSessionSummary({
   email: 'owner@example.test',
   display_name: 'Owner',
-  tenant_id: '11111111-1111-1111-1111-111111111111',
-  role: 'Owner',
-  auth_method: 'Password',
-  session_kind: 'Standard',
-  capabilities: [],
-  effective_access: { can_read_chat: true, can_read_collaboration: true, collaboration_scope: 'observer' }
-};
+  role: 'Owner'
+});
 
 function Probe() {
   const { status, session, error, retry, passwordLogin, logout, switchTenant } = useAuth();
@@ -39,6 +34,7 @@ function Probe() {
     <output data-testid="status">{status}</output>
     <output data-testid="session">{session?.displayName ?? 'none'}</output>
     <output data-testid="session-kind">{session?.sessionKind ?? 'none'}</output>
+    <output data-testid="restriction">{String(session?.restricted ?? false)}:{session?.allowedActions.join(',') ?? ''}</output>
     <output data-testid="access">{session?.effectiveAccess.canReadChat === true ? 'chat' : 'no-chat'}:{session?.effectiveAccess.canReadCollaboration === true ? 'collaboration' : 'no-collaboration'}:{session?.effectiveAccess.collaborationScope ?? 'none'}</output>
     <output data-testid="error">{error ?? 'none'}</output>
     <output data-testid="location">{location.pathname}{location.search}{location.hash}</output>
@@ -140,26 +136,27 @@ describe('Tenant AuthProvider cookie lifecycle', () => {
     expect(screen.getByTestId('session')).toHaveTextContent('none');
   });
 
-  it('clears the authenticated write shell and cache on centralized 403', async () => {
+  it('keeps the authenticated shell and cache when a legacy permission event is dispatched', async () => {
     apiMocks.session.mockResolvedValue(summary);
     const client = new QueryClient();
-    client.setQueryData(['private'], 'stale');
     renderProvider('/settings', client);
     await screen.findByText('authenticated');
+    client.setQueryData(['private'], 'stale');
 
     act(() => window.dispatchEvent(new Event('regent:tenant:permission-denied')));
 
-    expect(screen.getByTestId('status')).toHaveTextContent('permission-denied');
-    expect(screen.getByTestId('session')).toHaveTextContent('none');
-    expect(screen.getByTestId('error')).toHaveTextContent('Permission denied');
+    expect(screen.getByTestId('status')).toHaveTextContent('authenticated');
+    expect(screen.getByTestId('session')).toHaveTextContent('Owner');
     expect(screen.getByTestId('location')).toHaveTextContent('/settings');
-    expect(client.getQueryData(['private'])).toBeUndefined();
+    expect(client.getQueryData(['private'])).toBe('stale');
   });
 
   it('fails closed for emergency sessions even when the server reports observer access', async () => {
     apiMocks.session.mockResolvedValue({
       ...summary,
       session_kind: 'Emergency',
+      restricted: true,
+      allowed_actions: ['sso.restore', 'account.access'],
       effective_access: { can_read_chat: true, can_read_collaboration: true, collaboration_scope: 'observer' }
     });
     renderProvider();
@@ -168,6 +165,34 @@ describe('Tenant AuthProvider cookie lifecycle', () => {
 
     expect(screen.getByTestId('session-kind')).toHaveTextContent('Emergency');
     expect(screen.getByTestId('access')).toHaveTextContent('no-chat:no-collaboration:none');
+  });
+
+  it('fails closed for a server-restricted Standard session and preserves its allowlist', async () => {
+    apiMocks.session.mockResolvedValue({
+      ...summary,
+      restricted: true,
+      allowed_actions: ['account.access', 'sso.restore']
+    });
+    renderProvider();
+
+    await screen.findByText('authenticated');
+
+    expect(screen.getByTestId('session-kind')).toHaveTextContent('Standard');
+    expect(screen.getByTestId('restriction')).toHaveTextContent('true:account.access,sso.restore');
+    expect(screen.getByTestId('access')).toHaveTextContent('no-chat:no-collaboration:none');
+  });
+
+  it('maps an unrestricted session with a non-empty allowlist to permission denied', async () => {
+    apiMocks.session.mockResolvedValue({
+      ...summary,
+      restricted: false,
+      allowed_actions: ['sso.restore']
+    });
+    renderProvider();
+
+    expect(await screen.findByText('permission-denied')).toBeInTheDocument();
+    expect(screen.getByTestId('session')).toHaveTextContent('none');
+    expect(screen.getByTestId('error')).toHaveTextContent('Permission denied');
   });
 
   it('cleans up and routes to login when logout transport fails', async () => {
@@ -185,18 +210,52 @@ describe('Tenant AuthProvider cookie lifecycle', () => {
     expect(client.getQueryData(['private'])).toBeUndefined();
   });
 
-  it('fails closed when effective access is missing or malformed', async () => {
-    apiMocks.session.mockResolvedValue({ ...summary, effective_access: undefined });
+  it.each<[string, Record<string, unknown>]>([
+    ['missing email', { email: undefined }],
+    ['blank display name', { display_name: '   ' }],
+    ['missing tenant', { tenant_id: '' }],
+    ['non-string role', { role: 42 }],
+    ['missing auth method', { auth_method: undefined }],
+    ['missing session kind', { session_kind: undefined }],
+    ['non-string session kind', { session_kind: 42 }],
+    ['missing restricted', { restricted: undefined }],
+    ['non-boolean restricted', { restricted: 'false' }],
+    ['missing allowed actions', { allowed_actions: undefined }],
+    ['non-array allowed actions', { allowed_actions: 'sso.restore' }],
+    ['malformed allowed actions', { allowed_actions: ['sso.restore', 42] }],
+    ['blank allowed action', { allowed_actions: [' '] }],
+    ['missing capabilities', { capabilities: undefined }],
+    ['malformed capabilities', { capabilities: ['dashboard.read', 42] }],
+    ['missing effective access', { effective_access: undefined }],
+    ['malformed effective access', { effective_access: { can_read_chat: 'yes', can_read_collaboration: true, collaboration_scope: 'observer' } }]
+  ])('maps a summary with %s to permission denied', async (_label, patch) => {
+    apiMocks.session.mockResolvedValue({ ...summary, ...patch });
+    renderProvider();
+
+    expect(await screen.findByText('permission-denied')).toBeInTheDocument();
+    expect(screen.getByTestId('session')).toHaveTextContent('none');
+    expect(screen.getByTestId('error')).toHaveTextContent('Permission denied');
+  });
+
+  it.each([null, []])('maps a non-object summary %s to permission denied', async value => {
+    apiMocks.session.mockResolvedValue(value);
+    renderProvider();
+
+    expect(await screen.findByText('permission-denied')).toBeInTheDocument();
+    expect(screen.getByTestId('session')).toHaveTextContent('none');
+  });
+
+  it('accepts case-insensitive Standard but treats padded Standard as restricted', async () => {
+    apiMocks.session.mockResolvedValueOnce({ ...summary, session_kind: 'sTaNdArD' });
+    const first = renderProvider();
+    await screen.findByText('authenticated');
+    expect(screen.getByTestId('access')).toHaveTextContent('chat:collaboration:observer');
+    first.unmount();
+
+    apiMocks.session.mockResolvedValueOnce({ ...summary, session_kind: ' Standard ' });
     renderProvider();
     await screen.findByText('authenticated');
-    expect(screen.getByTestId('access')).toHaveTextContent('no-chat:no-collaboration:none');
-
-    apiMocks.session.mockResolvedValue({
-      ...summary,
-      effective_access: { can_read_chat: 'yes', can_read_collaboration: true, collaboration_scope: 'observer' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'retry' }));
-    await screen.findByText('authenticated');
+    expect(screen.getByTestId('session-kind')).toHaveTextContent('Standard');
     expect(screen.getByTestId('access')).toHaveTextContent('no-chat:no-collaboration:none');
   });
 

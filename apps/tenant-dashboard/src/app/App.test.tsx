@@ -6,17 +6,16 @@ import { AppThemeProvider } from '@regent/ui-shared';
 import { App } from './App';
 import i18n from '../lib/i18n';
 
-const apiMocks = vi.hoisted(() => ({ session: vi.fn() }));
+const apiMocks = vi.hoisted(() => ({ session: vi.fn(), governance: vi.fn() }));
 vi.mock('../lib/api-client/api', () => ({
   TENANT_UNAUTHORIZED_EVENT: 'regent:tenant:unauthorized',
-  TENANT_PERMISSION_DENIED_EVENT: 'regent:tenant:permission-denied',
   api: apiMocks
 }));
 vi.mock('../hooks/useTenantHub', () => ({ useTenantHub: () => 'connected' }));
 
 const session = {
   email: 'owner@example.test', display_name: 'Owner', tenant_id: '11111111-1111-1111-1111-111111111111',
-  role: 'Owner', auth_method: 'Password', session_kind: 'Standard', capabilities: [],
+  role: 'Owner', auth_method: 'Password', session_kind: 'Standard', restricted: false, allowed_actions: [], capabilities: [],
   effective_access: { can_read_chat: true, can_read_collaboration: true, collaboration_scope: 'observer' }
 };
 
@@ -28,6 +27,8 @@ function LocationProbe() {
 beforeEach(async () => {
   await i18n.changeLanguage('en-US');
   apiMocks.session.mockReset();
+  apiMocks.governance.mockReset();
+  apiMocks.governance.mockResolvedValue({ incidents: [], tools: [], approvalDelegations: [], contentFindings: [] });
   apiMocks.session.mockRejectedValue({ status: 401 });
 });
 
@@ -77,6 +78,15 @@ describe('Tenant route guard', () => {
     expect(screen.queryByRole('heading', { name: 'Security & governance' })).not.toBeInTheDocument();
   });
 
+  it('denies the billing direct route to CoOwner', async () => {
+    apiMocks.session.mockResolvedValue({ ...session, role: 'CoOwner', capabilities: [] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/billing']}><AppThemeProvider><App /></AppThemeProvider></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByRole('heading', { name: 'Permission denied' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Plan & Billing' })).not.toBeInTheDocument();
+  });
+
   it('denies direct message and collaboration routes when effective access is missing', async () => {
     apiMocks.session.mockResolvedValue({
       ...session,
@@ -87,6 +97,37 @@ describe('Tenant route guard', () => {
 
     expect(await screen.findByRole('heading', { name: 'Permission denied' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Messages & collaboration' })).not.toBeInTheDocument();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['/messages', { capabilities: ['dashboard.read', 42] }],
+    ['/messages', { restricted: 'false' }],
+    ['/messages', { allowed_actions: ['sso.restore', 42] }],
+    ['/organization/collaboration', { email: '' }],
+    ['/messages', { session_kind: ' Standard ' }]
+  ])('denies %s for malformed or restricted session data', async (path, patch) => {
+    apiMocks.session.mockResolvedValue({ ...session, ...patch });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><AppThemeProvider><App /></AppThemeProvider></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByRole('heading', { name: 'Permission denied' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Messages & collaboration' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Organization collaboration' })).not.toBeInTheDocument();
+  });
+
+  it.each(['/projects', '/knowledge', '/governance/incidents'])('denies restricted direct access to %s', async path => {
+    apiMocks.session.mockResolvedValue({
+      ...session,
+      role: 'Owner',
+      session_kind: 'Emergency',
+      restricted: true,
+      allowed_actions: ['account.access'],
+      capabilities: ['unknown.future']
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><AppThemeProvider><App /></AppThemeProvider></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByRole('heading', { name: 'Permission denied' })).toBeInTheDocument();
   });
 
   it('localizes the direct-route permission denied state', async () => {

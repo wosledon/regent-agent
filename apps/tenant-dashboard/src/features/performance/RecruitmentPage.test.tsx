@@ -3,12 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { field, renderPage } from '../../test/renderPage';
 import { RecruitmentPage } from './RecruitmentPage';
 import i18n from '../../lib/i18n';
+import type { SessionSummary } from '../../app/AuthContext';
+import { makeSessionSummary } from '../../test/authSession';
 
+const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({
   recruitmentInterviews: vi.fn(), recruitmentAppeals: vi.fn(), fairnessAudits: vi.fn(), positions: vi.fn(), candidates: vi.fn(),
   recordInterview: vi.fn(), createCandidateAppeal: vi.fn(), resolveCandidateAppeal: vi.fn(), runFairnessAudit: vi.fn(),
   rejectCandidate: vi.fn(), retryCandidate: vi.fn()
 }));
+vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
 
 const candidate = { id: 'candidate-1', positionId: 'position-1', displayName: 'Candidate A', modelVersion: 'v1', status: 'Screening', assessmentJson: '{}', fairnessJson: '{}', jobDescription: 'Engineer' };
@@ -20,6 +24,7 @@ const appeals = [
 
 beforeEach(() => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
+  authMocks.session = makeSessionSummary({ role: 'Member', capabilities: ['tenant.write'] });
   apiMocks.recruitmentInterviews.mockResolvedValue([]);
   apiMocks.recruitmentAppeals.mockResolvedValue([{ id: 'appeal-1', candidateId: 'candidate-1', reason: 'Review requested', status: 'Open' }]);
   apiMocks.fairnessAudits.mockResolvedValue([]);
@@ -47,7 +52,7 @@ async function prepareRejection() {
 async function confirmRejection(candidateName = 'Candidate A') {
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(new RegExp(`Reject ${candidateName}`))).toBeInTheDocument();
-  fireEvent.change(within(dialog).getByRole('textbox', { name: candidateName }), { target: { value: candidateName } });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: `Type ${candidateName} to confirm` }), { target: { value: candidateName } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reject candidate' }));
 }
 
@@ -114,7 +119,7 @@ describe('RecruitmentPage validation and evidence', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/Reject Candidate A/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Reject candidate' })).toBeDisabled();
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Candidate A' }), { target: { value: 'Candidate A' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Type Candidate A to confirm' }), { target: { value: 'Candidate A' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reject candidate' }));
     await waitFor(() => expect(apiMocks.rejectCandidate).toHaveBeenCalledWith('candidate-1', expect.stringContaining('Panel rubric missed required system design evidence.')));
   });
@@ -160,7 +165,7 @@ describe('RecruitmentPage validation and evidence', () => {
     expect(screen.getByRole('button', { name: 'Run audit' })).toBeDisabled();
   });
 
-  it('renders rejection errors, retains evidence and prevents duplicate retries', async () => {
+  it('keeps the rejection dialog open on error and while pending, retaining candidate evidence', async () => {
     let complete!: (value: unknown) => void;
     apiMocks.rejectCandidate.mockRejectedValueOnce(new Error('Rejection conflict')).mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
     renderPage(<RecruitmentPage />);
@@ -168,16 +173,23 @@ describe('RecruitmentPage validation and evidence', () => {
 
     fireEvent.click(reject);
     await confirmRejection();
-    expect(await screen.findByText('Rejection conflict')).toBeInTheDocument();
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Rejection conflict')).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
     expect(field('Job-related rejection reason')).toHaveValue('Did not demonstrate the required distributed systems depth.');
     expect(field('Rejection evidence')).toHaveValue('Panel rubric missed required system design evidence.');
-    fireEvent.click(reject);
-    await confirmRejection();
+
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Type Candidate A to confirm' }), { target: { value: 'Candidate A' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reject candidate' }));
     await waitFor(() => expect(apiMocks.rejectCandidate).toHaveBeenCalledTimes(2));
-    expect(reject).toBeDisabled();
-    fireEvent.click(reject);
+    dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Reject candidate' })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reject candidate' }));
     expect(apiMocks.rejectCandidate).toHaveBeenCalledTimes(2);
+
     await act(async () => complete({}));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('Candidate rejected with job-related evidence.')).toBeInTheDocument();
   });
 
@@ -227,25 +239,27 @@ describe('RecruitmentPage validation and evidence', () => {
     expect(submittedReason).not.toContain('Candidate A');
   });
 
-  it('does not erase another candidate draft when an earlier rejection completes', async () => {
+  it('keeps the dialog open while pending and clears only the completed candidate draft', async () => {
     let complete!: (value: unknown) => void;
     apiMocks.candidates.mockResolvedValue([candidate, secondCandidate]);
     apiMocks.rejectCandidate.mockReturnValue(new Promise(resolve => { complete = resolve; }));
     renderPage(<RecruitmentPage />);
     await screen.findByText('Candidate A');
+    await choose('Candidate to reject', 'Candidate B');
+    fireEvent.change(field('Job-related rejection reason'), { target: { value: 'Candidate B rejection reason.' } });
+    fireEvent.change(field('Rejection evidence'), { target: { value: 'Candidate B rejection evidence.' } });
     await choose('Candidate to reject', 'Candidate A');
     fireEvent.change(field('Job-related rejection reason'), { target: { value: 'Candidate A rejection reason.' } });
     fireEvent.change(field('Rejection evidence'), { target: { value: 'Candidate A rejection evidence.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reject candidate' }));
     await confirmRejection();
     await waitFor(() => expect(apiMocks.rejectCandidate).toHaveBeenCalledWith('candidate-1', expect.stringContaining('Candidate A rejection reason.')));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-    await choose('Candidate to reject', 'Candidate B');
-    fireEvent.change(field('Job-related rejection reason'), { target: { value: 'Candidate B rejection reason.' } });
-    fireEvent.change(field('Rejection evidence'), { target: { value: 'Candidate B rejection evidence.' } });
     await act(async () => complete({}));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('Candidate rejected with job-related evidence.')).toBeInTheDocument();
+    await choose('Candidate to reject', 'Candidate B');
     expect(field('Job-related rejection reason')).toHaveValue('Candidate B rejection reason.');
     expect(field('Rejection evidence')).toHaveValue('Candidate B rejection evidence.');
 
@@ -311,5 +325,69 @@ describe('RecruitmentPage validation and evidence', () => {
     expect(apiMocks.runFairnessAudit).toHaveBeenCalledTimes(2);
     await act(async () => complete({}));
     expect(await screen.findByText('Fairness audit completed.')).toBeInTheDocument();
+  });
+
+  it('preserves the rejection draft when confirmation is explicitly cancelled', async () => {
+    renderPage(<RecruitmentPage />);
+    const reject = await prepareRejection();
+    fireEvent.click(reject);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(field('Job-related rejection reason')).toHaveValue('Did not demonstrate the required distributed systems depth.');
+    expect(field('Rejection evidence')).toHaveValue('Panel rubric missed required system design evidence.');
+    expect(apiMocks.rejectCandidate).not.toHaveBeenCalled();
+  });
+});
+
+describe('RecruitmentPage write permissions', () => {
+  it('keeps recruitment lists readable while disabling every mutation for a member without tenant.write', async () => {
+    authMocks.session = makeSessionSummary({ role: 'Member', capabilities: [] });
+    renderPage(<RecruitmentPage />);
+
+    expect(await screen.findByText('Candidate A')).toBeInTheDocument();
+    expect(screen.getByText('Review requested')).toBeInTheDocument();
+    expect(screen.getByText(/Your current role can view this data but does not have permission to make changes/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record stage' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Open appeal' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Resolve appeal' })).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Reject candidate' })[0]).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Run audit' })).toBeDisabled();
+    expect(field('Interview candidate')).toHaveAttribute('aria-disabled', 'true');
+    expect(field('Appeal resolution')).toBeDisabled();
+    expect(field('Job-related rejection reason')).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Record stage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open appeal' }));
+    expect(apiMocks.recordInterview).not.toHaveBeenCalled();
+    expect(apiMocks.createCandidateAppeal).not.toHaveBeenCalled();
+  });
+
+  it('allows a member with tenant.write to record an interview stage', async () => {
+    renderPage(<RecruitmentPage />);
+    await screen.findByText('Candidate A');
+    await choose('Interview candidate', 'Candidate A');
+    fireEvent.change(field('Evidence JSON'), { target: { value: '{"interview":"panel-1"}' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record stage' }));
+
+    await waitFor(() => expect(apiMocks.recordInterview).toHaveBeenCalledWith(expect.objectContaining({ candidateId: 'candidate-1', score: 80 })));
+  });
+
+  it.each([
+    ['restricted', makeSessionSummary({ role: 'Owner', sessionKind: 'Emergency', restricted: true, allowedActions: [] })],
+    ['malformed', makeSessionSummary({ role: 'Member', capabilities: ['tenant.write', ''] })]
+  ])('never mutates recruitment data for a %s session', async (_label, session) => {
+    authMocks.session = session;
+    renderPage(<RecruitmentPage />);
+
+    expect(await screen.findByText('Candidate A')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record stage' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Open appeal' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Resolve appeal' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Run audit' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Record stage' }));
+    expect(apiMocks.recordInterview).not.toHaveBeenCalled();
+    expect(apiMocks.runFairnessAudit).not.toHaveBeenCalled();
   });
 });

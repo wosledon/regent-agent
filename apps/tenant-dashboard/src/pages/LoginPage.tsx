@@ -23,6 +23,7 @@ import { authErrorKey, type AuthErrorKey } from '../lib/authErrors';
 import i18n from '../lib/i18n';
 import { authenticationModes, defaultAuthMode, type AuthMode } from './authModes';
 import { EmergencyRecovery, RegistrationRecovery } from './auth/RecoveryMaterial';
+import { LocalizedPermissionDenied } from '../features/common/LocalizedPermissionDenied';
 
 const submitKeyByMode: Record<AuthMode, string> = {
   dev: 'auth.submit.signIn',
@@ -114,6 +115,7 @@ export function LoginPage() {
         title={t('auth.recovery.title')}
         description={t('auth.recovery.description')}
         continueLabel={t('auth.recovery.continue')}
+        acknowledgementLabel={t('auth.recovery.acknowledgement')}
         onContinue={() => navigate(returnTarget, { replace: true })}
       />
     </AuthLayout>;
@@ -126,6 +128,7 @@ export function LoginPage() {
         title={t('auth.emergencyResult.title')}
         description={t('auth.emergencyResult.description')}
         continueLabel={t('auth.emergencyResult.continue')}
+        acknowledgementLabel={t('auth.emergencyResult.acknowledgement')}
         onContinue={() => navigate('/settings')}
       />
     </AuthLayout>;
@@ -135,7 +138,11 @@ export function LoginPage() {
     return <AuthLayout {...layout}><LoadingState label={t('auth.loading.checking')} /></AuthLayout>;
   }
 
-  if (status === 'permission-denied' || status === 'error') {
+  if (status === 'permission-denied') {
+    return <AuthLayout {...layout}><LocalizedPermissionDenied /></AuthLayout>;
+  }
+
+  if (status === 'error') {
     return <AuthLayout {...layout}><Stack spacing={2}>
       <ErrorState message={error ?? t('auth.errors.unexpected')} />
       <Button tone="neutral" onClick={() => void retry().catch(() => undefined)}>{t('common.retry')}</Button>

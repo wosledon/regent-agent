@@ -210,7 +210,7 @@ test('Tenant signed-in state offers working Continue and Logout actions', async 
     contentType: 'application/json',
     body: JSON.stringify({
       email: 'browser@example.test', display_name: 'Browser Owner', tenant_id: '11111111-1111-1111-1111-111111111111',
-      role: 'Owner', auth_method: 'Password', session_kind: 'Standard', capabilities: [],
+      role: 'Owner', auth_method: 'Password', session_kind: 'Standard', restricted: false, allowed_actions: [], capabilities: [],
       effective_access: { can_read_chat: true, can_read_collaboration: true, collaboration_scope: 'observer' }
     })
   }));
@@ -268,7 +268,7 @@ for (const locale of ['zh-CN', 'en-US'] as const) {
       contentType: 'application/json',
       body: JSON.stringify({
         email: 'browser@example.test', display_name: 'Browser Owner', tenant_id: '11111111-1111-1111-1111-111111111111',
-        role: 'Owner', auth_method: 'Password', session_kind: 'Standard', capabilities: [],
+        role: 'Owner', auth_method: 'Password', session_kind: 'Standard', restricted: false, allowed_actions: [], capabilities: [],
         effective_access: { can_read_chat: true, can_read_collaboration: true, collaboration_scope: 'observer' }
       })
     }));

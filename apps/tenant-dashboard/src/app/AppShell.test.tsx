@@ -8,8 +8,15 @@ import i18n from '../lib/i18n';
 
 const authMocks = vi.hoisted(() => ({
   session: {
+    email: 'owner@example.test',
     displayName: 'Workspace Owner',
+    tenantId: '11111111-1111-1111-1111-111111111111',
+    role: 'Owner',
+    authMethod: 'Password',
+    capabilities: [] as string[],
     sessionKind: 'Standard',
+    restricted: false,
+    allowedActions: [] as string[],
     effectiveAccess: { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' }
   },
   logout: vi.fn()
@@ -22,7 +29,12 @@ beforeEach(async () => {
   await i18n.changeLanguage('en-US');
   authMocks.logout.mockReset();
   authMocks.logout.mockResolvedValue(undefined);
+  authMocks.session.email = 'owner@example.test';
   authMocks.session.sessionKind = 'Standard';
+  authMocks.session.restricted = false;
+  authMocks.session.allowedActions = [];
+  authMocks.session.role = 'Owner';
+  authMocks.session.capabilities = [];
   authMocks.session.effectiveAccess = { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' };
   hubMocks.useTenantHub.mockReset();
   hubMocks.useTenantHub.mockReturnValue('connected');
@@ -56,6 +68,23 @@ describe('Tenant AppShell authentication labels', () => {
 
   it('hides chat and collaboration and disables the hub for emergency sessions', async () => {
     authMocks.session.sessionKind = 'Emergency';
+    authMocks.session.restricted = true;
+    authMocks.session.allowedActions = ['account.access'];
+    authMocks.session.effectiveAccess = { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' };
+    const user = userEvent.setup();
+    render(<MemoryRouter initialEntries={['/']}><AppThemeProvider><Routes>
+      <Route element={<AppShell />}><Route path="/" element={<div>Workspace</div>} /></Route>
+    </Routes></AppThemeProvider></MemoryRouter>);
+
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+
+    expect(screen.queryByRole('link', { name: 'Messages' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Collaboration workspace' })).not.toBeInTheDocument();
+    expect(hubMocks.useTenantHub).toHaveBeenCalledWith(false);
+  });
+
+  it('fails chat and collaboration navigation closed for malformed session data', async () => {
+    authMocks.session.email = '';
     authMocks.session.effectiveAccess = { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' };
     const user = userEvent.setup();
     render(<MemoryRouter initialEntries={['/']}><AppThemeProvider><Routes>

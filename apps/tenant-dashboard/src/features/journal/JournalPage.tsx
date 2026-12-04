@@ -40,8 +40,8 @@ export function JournalPage() {
           />
           <MetricCard
             label={t('journalPage.auditIntegrity')}
-            value={t('common.domain.anchored')}
-            tone="success"
+            value={t('common.domain.unknown')}
+            tone="default"
             icon="audit"
           />
           <MetricCard
@@ -73,9 +73,9 @@ export function JournalPage() {
             <SectionHeader title={t('journalPage.auditIntegrity')} />
             <Card padding="small">
               <DetailList dense columns={1} items={[
-                { label: t('common.status'), value: <StatusChip label={t('common.domain.anchored')} tone="success" /> },
-                { label: t('common.evidence'), value: t('journalPage.hashChainEnabledBackendAuditEventStore') },
-                { label: t('common.nextAction'), value: <SemanticLink href="/governance/audit">{t('common.domain.audit')}</SemanticLink> }
+                { label: t('common.status'), value: <StatusChip label={t('common.domain.unknown')} tone="neutral" /> },
+                { label: t('common.evidence'), value: t('common.notAvailable') },
+                { label: t('common.nextAction'), value: <SemanticLink href="/governance/security">{t('common.domain.audit')}</SemanticLink> }
               ]} />
             </Card>
           </Stack>

@@ -18,6 +18,7 @@ import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { toFiniteNumber } from '../../lib/formatting';
+import { kpiIsOnTarget } from '../../lib/kpiTarget';
 
 function performanceStatusTone(status: string): ChipTone {
   const normalized = status.trim().toLowerCase();
@@ -35,8 +36,7 @@ export function PerformancePage() {
   const snapshots = data ?? [];
   const onTarget = snapshots.filter(row => {
     const value = toFiniteNumber(row.value);
-    const target = toFiniteNumber(row.target);
-    return value !== null && target !== null && value >= target;
+    return value !== null && kpiIsOnTarget(value, row.target, row.status) === true;
   }).length;
   const attention = snapshots.filter(row => ['warning', 'error'].includes(performanceStatusTone(row.status))).length;
 
@@ -85,8 +85,14 @@ export function PerformancePage() {
               { id: 'subject', header: t('performancePage.subject'), render: row => t('performancePage.subjectValue', { type: domainLabel(row.subjectType), id: row.subjectId }) },
               { id: 'value', header: t('performancePage.value'), numeric: true, render: row => format.number(toFiniteNumber(row.value)) },
               { id: 'target', header: t('performancePage.target'), numeric: true, render: row => {
+                const value = toFiniteNumber(row.value);
                 const target = toFiniteNumber(row.target);
-                return target === null ? row.target || t('common.notAvailable') : format.number(target);
+                const label = target === null ? row.target || t('common.notAvailable') : format.number(target);
+                const met = value === null ? null : kpiIsOnTarget(value, row.target, row.status);
+                return <Stack spacing={0.25} alignItems="flex-end">
+                  <Text variant="mono">{label}</Text>
+                  {met === null ? null : <StatusChip label={met ? t('common.yes') : t('common.no')} tone={met ? 'success' : 'error'} />}
+                </Stack>;
               } },
               { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone={performanceStatusTone(row.status)} /> }
             ]}

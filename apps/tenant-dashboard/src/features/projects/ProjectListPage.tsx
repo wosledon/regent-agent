@@ -5,8 +5,11 @@ import {
   Card,
   ContentContainer,
   EmptyState,
+  FilterBar,
   FormField,
+  Icon,
   PageHeader,
+  Select,
   SemanticLink,
   Stack,
   StatusChip,
@@ -24,6 +27,7 @@ import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { toFiniteNumber } from '../../lib/formatting';
+import { localizedCurrencyError, localizedIntegerRangeError, localizedPositiveIntegerError, localizedRequiredTextError } from '../../lib/localizedValidation';
 
 const healthTone: Record<string, ChipTone> = {
   on_track: 'success',
@@ -47,9 +51,25 @@ export function ProjectListPage() {
   const [targetDays, setTargetDays] = useState('14');
   const [budgetMinor, setBudgetMinor] = useState('500000');
   const [currency, setCurrency] = useState('CNY');
+  const [search, setSearch] = useState('');
+  const [healthFilter, setHealthFilter] = useState('all');
+  const projects = data ?? [];
+  const filteredProjects = projects.filter(project => {
+    const matchesHealth = healthFilter === 'all' || project.health === healthFilter;
+    const text = `${project.name} ${project.owner} ${project.stage} ${project.health}`.toLowerCase();
+    return matchesHealth && (!search.trim() || text.includes(search.trim().toLowerCase()));
+  });
+  const createError = localizedRequiredTextError(name, t('common.name'), t)
+    ?? localizedRequiredTextError(owner, t('projectsPage.owner'), t)
+    ?? localizedRequiredTextError(mission, t('projectsPage.mission'), t)
+    ?? localizedPositiveIntegerError(targetDays, t('projectsPage.targetDays'), t)
+    ?? localizedIntegerRangeError(budgetMinor, t('projectsPage.budgetMinorUnits'), 0, Number.MAX_SAFE_INTEGER, t)
+    ?? localizedCurrencyError(currency, t);
   const create = useMutation({
-    mutationFn: () =>
-      api.createProject({ name, owner, mission, targetDays: Number(targetDays), budgetMinor: Number(budgetMinor), currency }),
+    mutationFn: () => {
+      if (createError) throw new Error(createError);
+      return api.createProject({ name: name.trim(), owner: owner.trim(), mission: mission.trim(), targetDays: Number(targetDays), budgetMinor: Number(budgetMinor), currency: currency.trim().toUpperCase() });
+    },
     onSuccess: async () => {
       setName('');
       setMission('');
@@ -69,7 +89,7 @@ export function ProjectListPage() {
           description={t('projectsPage.deterministicHealthDeliveryFreshnessAndEvidenceGatedProgress')}
           actions={
             <Button tone={createOpen ? 'neutral' : 'primary'} onClick={() => setCreateOpen((open) => !open)} disabled={create.isPending}>
-              {createOpen ? t('projectsPage.projects') : t('projectsPage.createProject')}
+              {createOpen ? t('common.cancel') : t('projectsPage.createProject')}
             </Button>
           }
         />
@@ -111,25 +131,40 @@ export function ProjectListPage() {
               <Stack direction="row" spacing={2} wrap alignItems="center">
                 <Button
                   onClick={() => create.mutate()}
-                  disabled={!name || !owner || !mission || Number(targetDays) <= 0}
+                  disabled={!!createError || create.isPending}
                   loading={create.isPending}
                 >
                   {t('projectsPage.createProject')}
                 </Button>
+                <Button tone="neutral" onClick={() => setCreateOpen(false)} disabled={create.isPending}>{t('common.cancel')}</Button>
                 <LocalizedMutationFeedback mutation={create} successMessage={t('projectsPage.projectCreated')} />
               </Stack>
+              {createError ? <Text color="error">{createError}</Text> : null}
             </Stack>
           </Card>
         ) : null}
-        {!data?.length ? (
+        {projects.length > 0 ? <FilterBar>
+          <Stack sx={{ flex: '1 1 260px' }}>
+            <TextInput value={search} onChange={setSearch} placeholder={t('projectsPage.projects')} startAdornment={<Icon name="search" />} inputProps={{ 'aria-label': t('projectsPage.projects') }} />
+          </Stack>
+          <Stack sx={{ width: { xs: '100%', sm: 220 } }}>
+            <Select label={t('common.status')} value={healthFilter} onChange={setHealthFilter} options={[
+              { value: 'all', label: t('common.all') },
+              ...Array.from(new Set(projects.map(project => project.health))).map(value => ({ value, label: domainLabel(value) }))
+            ]} />
+          </Stack>
+        </FilterBar> : null}
+        {!projects.length ? (
           <EmptyState
             title={t('projectsPage.noProjects')}
             description={t('projectsPage.createAProjectFromTheCompanyCharterToBeginDelivery')}
           />
+        ) : !filteredProjects.length ? (
+          <EmptyState title={t('common.noRecords')} description={t('common.notAvailable')} compact />
         ) : (
           <Card padding="none">
             <LocalizedDataTable
-              rows={data}
+              rows={filteredProjects}
               getRowId={(project) => project.id}
               density="compact"
               stickyHeader

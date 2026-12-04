@@ -7,6 +7,7 @@ import {
 } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app/useAuth';
+import { canReadChat as hasChatAccess, canReadCollaboration as hasCollaborationAccess } from '../../app/accessPolicy';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedFreshnessBadge } from '../common/LocalizedFreshnessBadge';
@@ -28,9 +29,9 @@ interface TracePanelProps {
 
 export function TracePanel({ node: sourceNode, employees, onClose }: TracePanelProps) {
   const { session } = useAuth();
-  const canReadCollaboration = session?.effectiveAccess?.canReadCollaboration === true;
-  const canReadChat = session?.effectiveAccess?.canReadChat === true;
-  const isObserver = session?.effectiveAccess?.collaborationScope === 'observer';
+  const canReadCollaboration = hasCollaborationAccess(session);
+  const canReadChat = hasChatAccess(session);
+  const isObserver = canReadCollaboration && session?.effectiveAccess?.collaborationScope === 'observer';
   const format = useTenantFormatting(canReadCollaboration);
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();

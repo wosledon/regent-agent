@@ -2,14 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildr
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authBootstrapFailure, buildLoginPath } from '@regent/ui-shared';
-import { api, TENANT_PERMISSION_DENIED_EVENT, TENANT_UNAUTHORIZED_EVENT, type TenantSessionSummary } from '../lib/api-client/api';
+import { api, TENANT_UNAUTHORIZED_EVENT, type TenantSessionSummary } from '../lib/api-client/api';
 import {
   AuthContext,
   deniedEffectiveAccess,
   isRestrictedSessionKind,
+  isValidSessionSummary,
   type AuthStatus,
-  type CollaborationScope,
-  type EffectiveAccess,
   type SessionSummary
 } from './AuthContext';
 
@@ -22,26 +21,12 @@ function clearLegacySession() {
 }
 
 type BootstrapOutcome =
-  | { requestGeneration: number; kind: 'authenticated'; summary: TenantSessionSummary }
+  | { requestGeneration: number; kind: 'authenticated'; summary: SessionSummary }
   | { requestGeneration: number; kind: 'anonymous' }
   | { requestGeneration: number; kind: 'permission-denied' | 'error'; error: unknown };
 
-function mapEffectiveAccess(value: unknown): EffectiveAccess {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return deniedEffectiveAccess;
-  const candidate = value as Record<string, unknown>;
-  const scope = candidate.collaboration_scope;
-  if (typeof candidate.can_read_chat !== 'boolean'
-    || typeof candidate.can_read_collaboration !== 'boolean'
-    || (scope !== 'none' && scope !== 'participant' && scope !== 'observer')) return deniedEffectiveAccess;
-  const canReadChat = candidate.can_read_chat;
-  const canReadCollaboration = candidate.can_read_collaboration;
-  if ((scope === 'none' && (canReadChat || canReadCollaboration))
-    || (scope === 'observer' && (!canReadChat || !canReadCollaboration))) return deniedEffectiveAccess;
-  const collaborationScope: CollaborationScope = scope;
-  return { canReadChat, canReadCollaboration, collaborationScope };
-}
-
-function summaryFromSession(result: TenantSessionSummary): SessionSummary {
+function summaryFromSession(result: TenantSessionSummary): SessionSummary | null {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return null;
   return {
     email: result.email,
     displayName: result.display_name,
@@ -49,11 +34,23 @@ function summaryFromSession(result: TenantSessionSummary): SessionSummary {
     role: result.role,
     authMethod: result.auth_method,
     sessionKind: result.session_kind,
-    ...(result.capabilities ? { capabilities: result.capabilities } : {}),
-    effectiveAccess: isRestrictedSessionKind(result.session_kind)
-      ? deniedEffectiveAccess
-      : mapEffectiveAccess(result.effective_access)
+    restricted: result.restricted,
+    allowedActions: result.allowed_actions,
+    capabilities: result.capabilities,
+    effectiveAccess: {
+      canReadChat: result.effective_access?.can_read_chat,
+      canReadCollaboration: result.effective_access?.can_read_collaboration,
+      collaborationScope: result.effective_access?.collaboration_scope
+    } as SessionSummary['effectiveAccess']
   };
+}
+
+function acceptedSummaryFromSession(result: TenantSessionSummary): SessionSummary | null {
+  const summary = summaryFromSession(result);
+  if (!summary || !isValidSessionSummary(summary)) return null;
+  return summary.restricted || isRestrictedSessionKind(summary.sessionKind)
+    ? { ...summary, effectiveAccess: deniedEffectiveAccess }
+    : summary;
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -78,7 +75,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const readSession = useCallback(async (): Promise<BootstrapOutcome> => {
     const requestGeneration = ++generation.current;
     try {
-      return { requestGeneration, kind: 'authenticated', summary: await api.session() };
+      const summary = acceptedSummaryFromSession(await api.session());
+      if (!summary) {
+        return { requestGeneration, kind: 'permission-denied', error: new Error('Invalid session summary.') };
+      }
+      return { requestGeneration, kind: 'authenticated', summary };
     } catch (cause) {
       const failure = authBootstrapFailure(cause);
       return failure === 'anonymous'
@@ -98,7 +99,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setSession(null);
     if (outcome.kind === 'authenticated') {
       setError(null);
-      setSession(summaryFromSession(outcome.summary));
+      setSession(outcome.summary);
       setStatus('authenticated');
       return;
     }
@@ -128,19 +129,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const target = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (window.location.pathname !== '/login') navigateRef.current(buildLoginPath(target), { replace: true });
     };
-    const onPermissionDenied = () => {
-      generation.current += 1;
-      clearLegacySession();
-      queryClient.clear();
-      setSession(null);
-      setError(permissionMessage);
-      setStatus('permission-denied');
-    };
     window.addEventListener(TENANT_UNAUTHORIZED_EVENT, onUnauthorized);
-    window.addEventListener(TENANT_PERMISSION_DENIED_EVENT, onPermissionDenied);
     return () => {
       window.removeEventListener(TENANT_UNAUTHORIZED_EVENT, onUnauthorized);
-      window.removeEventListener(TENANT_PERMISSION_DENIED_EVENT, onPermissionDenied);
     };
   }, [clearLocalState, queryClient]);
 

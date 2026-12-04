@@ -6,6 +6,7 @@ import {
 } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app/useAuth';
+import { canReadCollaboration as hasCollaborationAccess } from '../../app/accessPolicy';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
@@ -54,7 +55,7 @@ export function EmployeeListPage() {
   const { session } = useAuth();
   const domainLabel = useDomainLabels();
   const format = useTenantFormatting();
-  const canReadCollaboration = session?.effectiveAccess?.canReadCollaboration === true;
+  const canReadCollaboration = hasCollaborationAccess(session);
   const { data, isLoading, error } = useQuery({ queryKey: ['employees'], queryFn: api.employees });
   const [query, setQuery] = useState('');
   const [state, setState] = useState('all');

@@ -1,17 +1,33 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { field, renderPage } from '../../test/renderPage';
 import { AgentGovernancePage } from './AgentGovernancePage';
+import { makeSessionSummary } from '../../test/authSession';
+import type { SessionSummary } from '../../app/AuthContext';
 
 const apiMocks = vi.hoisted(() => ({
   taskGovernance: vi.fn(), agentEvolution: vi.fn(), assessCapability: vi.fn(), createReviewTask: vi.fn(),
-  approveReviewTask: vi.fn(), createDebate: vi.fn(), discloseTools: vi.fn(), localization: vi.fn()
+  approveReviewTask: vi.fn(), createDebate: vi.fn(), discloseTools: vi.fn(), setToolPolicy: vi.fn(), localization: vi.fn(),
+  registerTaskType: vi.fn(), createPrompt: vi.fn(), activatePrompt: vi.fn(), activateSkill: vi.fn(),
+  publishAgentAsset: vi.fn(), createOnboardingBaseline: vi.fn(), reassignTask: vi.fn()
+}));
+const authMocks = vi.hoisted(() => ({
+  session: {
+    email: 'owner@example.test', displayName: 'Owner', tenantId: '11111111-1111-1111-1111-111111111111',
+    role: 'Owner', authMethod: 'Oidc', sessionKind: 'Standard', restricted: false, allowedActions: [], capabilities: ['dashboard.read'],
+    effectiveAccess: { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' }
+  } as SessionSummary
 }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
-vi.mock('../../app/useAuth', () => ({ useAuth: () => ({ session: { displayName: 'Owner', role: 'Owner', authMethod: 'Oidc', sessionKind: 'Standard', capabilities: ['dashboard.read'] } }) }));
+vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 
 beforeEach(() => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
+  authMocks.session = {
+    email: 'owner@example.test', displayName: 'Owner', tenantId: '11111111-1111-1111-1111-111111111111',
+    role: 'Owner', authMethod: 'Oidc', sessionKind: 'Standard', restricted: false, allowedActions: [], capabilities: ['dashboard.read'],
+    effectiveAccess: { canReadChat: true, canReadCollaboration: true, collaborationScope: 'observer' }
+  };
   apiMocks.taskGovernance.mockResolvedValue({
     capabilities: [], reviews: [{ id: 'review-1', subjectId: 'subject-1', status: 'Open' }], debates: [], ledger: []
   });
@@ -21,6 +37,14 @@ beforeEach(() => {
   apiMocks.approveReviewTask.mockResolvedValue({});
   apiMocks.createDebate.mockResolvedValue({});
   apiMocks.discloseTools.mockResolvedValue({ tools: [{ name: 'research.search', level: 'Primary' }] });
+  apiMocks.setToolPolicy.mockResolvedValue({});
+  apiMocks.registerTaskType.mockResolvedValue({});
+  apiMocks.createPrompt.mockResolvedValue({});
+  apiMocks.activatePrompt.mockResolvedValue({});
+  apiMocks.activateSkill.mockResolvedValue({});
+  apiMocks.publishAgentAsset.mockResolvedValue({});
+  apiMocks.createOnboardingBaseline.mockResolvedValue({});
+  apiMocks.reassignTask.mockResolvedValue({});
   apiMocks.localization.mockResolvedValue({ locale: 'en-US', timeZone: 'UTC', currency: 'USD', version: 1 });
 });
 
@@ -31,6 +55,30 @@ describe('AgentGovernancePage authoritative inputs', () => {
     expect(screen.getByText('Role: Owner · Authentication: OIDC · Session: Standard')).toBeInTheDocument();
     expect(screen.getByText('dashboard.read')).toBeInTheDocument();
     expect(field('Policy-required capabilities')).toHaveValue('research.execute');
+  });
+
+  it('keeps tool policy saves on tenant.write while restricted activation needs its exact capability', async () => {
+    authMocks.session = { ...authMocks.session, role: 'Member', capabilities: ['tenant.write'] };
+    renderPage(<AgentGovernancePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Disclose' }));
+    await waitFor(() => expect(apiMocks.discloseTools).toHaveBeenCalledWith(['tenant.write'], false));
+    fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
+    await waitFor(() => expect(apiMocks.setToolPolicy).toHaveBeenCalledOnce());
+  });
+
+  it.each<[string, boolean]>([
+    ['tools.restricted.activate', true],
+    ['TOOLS.RESTRICTED.ACTIVATE', true],
+    [' tools.restricted.activate ', false]
+  ])('derives restricted activation from raw capability %s', async (capability, expected) => {
+    authMocks.session = { ...authMocks.session, role: 'Member', capabilities: [capability] };
+    renderPage(<AgentGovernancePage />);
+
+    expect(await screen.findByRole('button', { name: 'Save policy' })).toBeDisabled();
+    expect(screen.getAllByText(expected ? 'active' : 'not active').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Disclose' }));
+    await waitFor(() => expect(apiMocks.discloseTools).toHaveBeenCalledWith([capability], expected));
   });
 
   it('collects real capability scores instead of writing fixed demo values', async () => {
@@ -60,7 +108,11 @@ describe('AgentGovernancePage authoritative inputs', () => {
 
     fireEvent.change(field('Review approver'), { target: { value: 'approver@example.test' } });
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const approvalDialog = await screen.findByRole('dialog');
+    fireEvent.change(within(approvalDialog).getByRole('textbox', { name: 'Type subject-1 to confirm' }), { target: { value: 'subject-1' } });
+    fireEvent.click(within(approvalDialog).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(apiMocks.approveReviewTask).toHaveBeenCalledWith('review-1', 'approver@example.test'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     fireEvent.change(field('Debate question'), { target: { value: 'Should this release proceed?' } });
     expect(screen.getByRole('button', { name: 'Open debate' })).toBeDisabled();
@@ -113,5 +165,79 @@ describe('AgentGovernancePage authoritative inputs', () => {
     expect(screen.queryByText('Disclosure conflict')).not.toBeInTheDocument();
     fireEvent.change(capabilities, { target: { value: 'research.execute' } });
     expect(screen.queryByText('Disclosure conflict')).not.toBeInTheDocument();
+  });
+
+  it('lets a valid member disclose tools while disabling every governance write', async () => {
+    authMocks.session = { ...authMocks.session, role: 'Member', capabilities: [] };
+    apiMocks.agentEvolution.mockResolvedValue({
+      prompts: [
+        { id: 'prompt-draft', name: 'Draft prompt', version: 1, kind: 'Operations', status: 'Draft' },
+        { id: 'prompt-active', name: 'Active prompt', version: 2, kind: 'Operations', status: 'Active' }
+      ],
+      skills: [
+        { id: 'skill-draft', name: 'Draft skill', version: 1, status: 'Draft' },
+        { id: 'skill-active', name: 'Active skill', version: 2, status: 'Active' }
+      ],
+      onboardingBaselines: [], publicAssets: [], toolPolicies: []
+    });
+    renderPage(<AgentGovernancePage />);
+
+    expect(await screen.findByText('Changes to task types, capability assessments, prompts, skills, onboarding baselines, tool policies, reviews, debates, and task reassignments require tenant.write. Tool disclosure remains available to valid members.')).toBeInTheDocument();
+    for (const name of ['Register task type', 'Assess capability', 'Create version', 'Save policy', 'Create review', 'Approve', 'Open debate', 'Create onboarding baseline', 'Reassign with approval']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    for (const button of [...screen.getAllByRole('button', { name: 'Activate' }), ...screen.getAllByRole('button', { name: 'Publish' })]) {
+      expect(button).toBeDisabled();
+    }
+    const disclose = screen.getByRole('button', { name: 'Disclose' });
+    expect(disclose).toBeEnabled();
+    fireEvent.click(disclose);
+    await waitFor(() => expect(apiMocks.discloseTools).toHaveBeenCalledWith([], false));
+    expect(apiMocks.registerTaskType).not.toHaveBeenCalled();
+    expect(apiMocks.assessCapability).not.toHaveBeenCalled();
+    expect(apiMocks.createPrompt).not.toHaveBeenCalled();
+    expect(apiMocks.activatePrompt).not.toHaveBeenCalled();
+    expect(apiMocks.activateSkill).not.toHaveBeenCalled();
+    expect(apiMocks.publishAgentAsset).not.toHaveBeenCalled();
+    expect(apiMocks.createOnboardingBaseline).not.toHaveBeenCalled();
+    expect(apiMocks.setToolPolicy).not.toHaveBeenCalled();
+    expect(apiMocks.createReviewTask).not.toHaveBeenCalled();
+    expect(apiMocks.approveReviewTask).not.toHaveBeenCalled();
+    expect(apiMocks.createDebate).not.toHaveBeenCalled();
+    expect(apiMocks.reassignTask).not.toHaveBeenCalled();
+  });
+
+  it('lets tenant.write register task types and save tool policies', async () => {
+    authMocks.session = { ...authMocks.session, role: 'Member', capabilities: ['tenant.write'] };
+    renderPage(<AgentGovernancePage />);
+
+    expect(await screen.findByRole('button', { name: 'Register task type' })).toBeEnabled();
+    expect(screen.queryByText('Changes to task types, capability assessments, prompts, skills, onboarding baselines, tool policies, reviews, debates, and task reassignments require tenant.write. Tool disclosure remains available to valid members.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Register task type' }));
+    await waitFor(() => expect(apiMocks.registerTaskType).toHaveBeenCalledWith(expect.objectContaining({ taskType: 'engineering.implement' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
+    await waitFor(() => expect(apiMocks.setToolPolicy).toHaveBeenCalledOnce());
+  });
+
+  it.each([
+    ['restricted', makeSessionSummary({ role: 'Owner', sessionKind: 'Emergency', restricted: true, allowedActions: [] })],
+    ['malformed', makeSessionSummary({ role: 'Member', capabilities: ['tenant.write', ''] })]
+  ])('denies governance writes and disclosure for a %s session', async (_label, session) => {
+    authMocks.session = session;
+    renderPage(<AgentGovernancePage />);
+
+    expect(await screen.findByRole('button', { name: 'Register task type' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save policy' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Disclose' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Disclose' }));
+    expect(apiMocks.discloseTools).not.toHaveBeenCalled();
+    expect(apiMocks.registerTaskType).not.toHaveBeenCalled();
+    expect(apiMocks.setToolPolicy).not.toHaveBeenCalled();
+  });
+
+  it('shows restricted activation for Owner even without an explicit capability', async () => {
+    renderPage(<AgentGovernancePage />);
+    expect(await screen.findByRole('button', { name: 'Save policy' })).toBeEnabled();
+    expect(screen.getAllByText('active').length).toBeGreaterThan(0);
   });
 });

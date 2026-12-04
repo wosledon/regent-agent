@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { field, findField, renderPage } from '../../test/renderPage';
 import { ApprovalPage } from './ApprovalPage';
 import i18n from '../../lib/i18n';
+import type { SessionSummary } from '../../app/AuthContext';
+import { makeSessionSummary } from '../../test/authSession';
 
-const authMocks = vi.hoisted(() => ({ session: { role: 'Owner', capabilities: [] as string[] } }));
+const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({ approval: vi.fn(), decideApproval: vi.fn() }));
 vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
@@ -18,7 +20,7 @@ const approval = {
 
 beforeEach(() => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
-  authMocks.session = { role: 'Owner', capabilities: [] };
+  authMocks.session = makeSessionSummary({ role: 'Owner', displayName: 'Owner' });
   apiMocks.approval.mockResolvedValue(approval);
   apiMocks.decideApproval.mockResolvedValue({ ...approval, state: 'approved' });
 });
@@ -68,7 +70,7 @@ describe('ApprovalPage decisions', () => {
     const dialog = await openDecisionDialog('Approve');
     expect(apiMocks.decideApproval).not.toHaveBeenCalled();
     expect(within(dialog).getByText(/Production release/)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'No' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitForDecisionDialogClosed();
 
     await confirmDecision('Approve');
@@ -116,6 +118,7 @@ describe('ApprovalPage decisions', () => {
     fireEvent.change(await findField('Decision reason'), { target: { value: 'Checked the first approval evidence.' } });
     await confirmDecision('Reject');
     expect(await screen.findByText('First decision conflict')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await waitForDecisionDialogClosed();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open approval 2' }));
@@ -139,9 +142,9 @@ describe('ApprovalPage decisions', () => {
     await confirmDecision('Approve');
     await waitFor(() => expect(apiMocks.decideApproval).toHaveBeenCalledTimes(1));
     expect(field('Decision reason')).toBeDisabled();
-    await waitForDecisionDialogClosed();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open approval 2' }));
+    fireEvent.click(screen.getByText('Open approval 2'));
     expect(await screen.findByRole('heading', { name: 'Approval approval-2' })).toBeInTheDocument();
     const secondReason = field('Decision reason');
     expect(secondReason).toHaveValue('');
@@ -172,16 +175,25 @@ describe('ApprovalPage decisions', () => {
     expect(screen.queryByText('Approval decision recorded.')).not.toBeInTheDocument();
   });
 
-  it('hides decision controls without owner or tenant.write authority', async () => {
-    authMocks.session = { role: 'Member', capabilities: [] };
+  it('hides decision controls without action-specific approval authority', async () => {
+    authMocks.session = makeSessionSummary({ role: 'Member' });
     renderApproval();
-    expect(await screen.findByText(/Permission denied: Owner, Co-owner or tenant.write/)).toBeInTheDocument();
+    expect(await screen.findByText(/Permission denied: Owner, Co-owner or the action-specific approval capability/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Decision reason')).not.toBeInTheDocument();
   });
 
+  it('never authorizes approval decisions with tenant.write alone', async () => {
+    authMocks.session = makeSessionSummary({ role: 'Member', capabilities: ['tenant.write'] });
+    renderApproval();
+
+    expect(await screen.findByText(/action-specific approval capability/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(apiMocks.decideApproval).not.toHaveBeenCalled();
+  });
+
   it('allows a CoOwner session to decide with a specific reason', async () => {
-    authMocks.session = { role: 'CoOwner', capabilities: [] };
+    authMocks.session = makeSessionSummary({ role: 'CoOwner' });
     renderApproval();
     const reason = await findField('Decision reason');
     fireEvent.change(reason, { target: { value: 'Verified the named rollback evidence for this release.' } });
@@ -191,8 +203,19 @@ describe('ApprovalPage decisions', () => {
     await waitFor(() => expect(apiMocks.decideApproval).toHaveBeenCalledOnce());
   });
 
-  it('allows a session with tenant.write and renders decision errors', async () => {
-    authMocks.session = { role: 'Member', capabilities: ['tenant.write'] };
+  it('uses the approval action type to require its exact capability', async () => {
+    apiMocks.approval.mockResolvedValue({ ...approval, actionType: 'employee.offboard' });
+    authMocks.session = makeSessionSummary({ role: 'Member', capabilities: ['approval.employee.offboard'] });
+    renderApproval();
+
+    const reason = await findField('Decision reason');
+    fireEvent.change(reason, { target: { value: 'Verified the offboarding evidence and approval scope.' } });
+    await confirmDecision('Approve');
+    await waitFor(() => expect(apiMocks.decideApproval).toHaveBeenCalledOnce());
+  });
+
+  it('allows an unknown action with an approval-prefix capability and renders decision errors', async () => {
+    authMocks.session = makeSessionSummary({ role: 'Member', capabilities: ['APPROVAL.RELEASE.EXECUTE'] });
     apiMocks.decideApproval.mockRejectedValue(new Error('Decision conflict'));
     renderApproval();
     const reason = await findField('Decision reason');

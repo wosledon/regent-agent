@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_REQUEST_TIMEOUT_MS } from '@regent/ui-shared';
-import { api, TENANT_PERMISSION_DENIED_EVENT, TENANT_UNAUTHORIZED_EVENT } from './api';
+import { api, TENANT_UNAUTHORIZED_EVENT } from './api';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -135,14 +135,12 @@ describe('Tenant API transport without crypto.randomUUID', () => {
     window.removeEventListener(TENANT_UNAUTHORIZED_EVENT, listener);
   });
 
-  it('dispatches one centralized 403 event without replacing the fetch error', async () => {
+  it('keeps a request-scoped 403 as ApiError without dispatching a global auth event', async () => {
     vi.stubGlobal('crypto', { getRandomValues: secureRandomValues });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ error: { code: 'FORBIDDEN' } }, 403)));
-    const listener = vi.fn();
-    window.addEventListener(TENANT_PERMISSION_DENIED_EVENT, listener);
+    const dispatch = vi.spyOn(window, 'dispatchEvent');
 
     await expect(api.dashboard()).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
-    expect(listener).toHaveBeenCalledOnce();
-    window.removeEventListener(TENANT_PERMISSION_DENIED_EVENT, listener);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });

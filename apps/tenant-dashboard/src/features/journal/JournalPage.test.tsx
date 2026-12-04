@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '../../test/renderPage';
 import i18n from '../../lib/i18n';
@@ -15,10 +15,13 @@ beforeEach(() => {
 });
 
 describe('JournalPage storage wording', () => {
-  it('does not claim a fixed SQLite store', async () => {
+  it('shows audit integrity as unknown until authoritative evidence is available', async () => {
     renderPage(<JournalPage />);
-    expect(await screen.findByText('Hash chain enabled · backend audit event store')).toBeInTheDocument();
+    const [auditIntegrityLabel] = await screen.findAllByText('Audit integrity');
+    expect(within(auditIntegrityLabel.parentElement ?? document.body).getByText('Unknown')).toBeInTheDocument();
+    expect(screen.queryByText(/Hash chain enabled/)).not.toBeInTheDocument();
     expect(screen.queryByText(/SQLite/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Audit' })).toHaveAttribute('href', '/governance/security');
   });
 
   it('localizes decision copy and timestamp while retaining legacy fallback', async () => {

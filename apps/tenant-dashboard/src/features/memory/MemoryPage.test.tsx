@@ -8,6 +8,11 @@ const apiMocks = vi.hoisted(() => ({
   archiveMemory: vi.fn(), nominateMemory: vi.fn()
 }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
+vi.mock('../../app/useAuth', () => ({ useAuth: () => ({ session: {
+  email: 'owner@example.test', displayName: 'Owner', tenantId: '11111111-1111-1111-1111-111111111111',
+  role: 'Owner', authMethod: 'Password', sessionKind: 'Standard', restricted: false, allowedActions: [], capabilities: [],
+  effectiveAccess: { canReadChat: false, canReadCollaboration: false, collaborationScope: 'none' }
+} }) }));
 vi.mock('./MemoryReviewQueue', () => ({ MemoryReviewQueue: () => null }));
 vi.mock('./MemorySafetyPanel', () => ({ MemorySafetyPanel: () => null }));
 vi.mock('./MemoryImpactPanel', () => ({ MemoryImpactPanel: () => null }));
@@ -44,7 +49,7 @@ describe('MemoryPage permanent deletion', () => {
     const dialog = await screen.findByRole('dialog');
     expect(apiMocks.deleteMemory).not.toHaveBeenCalled();
     expect(within(dialog).getByText('Permanently delete memory claim claim-1? This cannot be undone.')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'No' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(apiMocks.deleteMemory).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));

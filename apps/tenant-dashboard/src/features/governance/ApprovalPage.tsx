@@ -13,6 +13,7 @@ import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
 import { api } from '../../lib/api-client/api';
 import type { components } from '../../lib/api-client/schema';
 import { useAuth } from '../../app/useAuth';
+import { canDecideApproval, getTenantAccess } from '../../app/accessPolicy';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { localizedGenericReasonDefaults, localizedSpecificTextError } from '../../lib/localizedValidation';
 import { governanceStatusTone } from './governancePresentation';
@@ -41,7 +42,7 @@ function ApprovalDecision({ approvalId, data }: ApprovalDecisionProps) {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
   const [pendingDecision, setPendingDecision] = useState<ApprovalDecisionValue | null>(null);
-  const canDecide = session?.role === 'Owner' || session?.role === 'CoOwner' || session?.capabilities?.includes('tenant.write') === true;
+  const canDecide = canDecideApproval(getTenantAccess(session), data.actionType);
   const normalizedReason = reason.trim();
   const reasonError = localizedSpecificTextError(reason, t('governancePage.decisionReason'), localizedGenericReasonDefaults(t), t);
   const reasonValid = reasonError === null;
@@ -50,6 +51,7 @@ function ApprovalDecision({ approvalId, data }: ApprovalDecisionProps) {
       api.decideApproval(targetId, { decision, reason: decisionReason }, createUuidV4()),
     onSuccess: async () => {
       setReason('');
+      setPendingDecision(null);
       await queryClient.invalidateQueries({ queryKey: ['approvals'] });
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     }
@@ -63,10 +65,10 @@ function ApprovalDecision({ approvalId, data }: ApprovalDecisionProps) {
   const confirmDecision = () => {
     if (!pendingDecision || !canDecide || data.state !== 'pending' || !reasonValid || mutation.isPending || mutation.isSuccess) return;
     mutation.mutate({ approvalId, decision: pendingDecision, reason: normalizedReason });
-    setPendingDecision(null);
   };
 
   const decisionDisabled = data.state !== 'pending' || !reasonValid || mutation.isPending || mutation.isSuccess || pendingDecision !== null;
+  const decisionFeedback = <LocalizedMutationFeedback mutation={mutation} successMessage={t('governancePage.approvalDecisionRecorded')} />;
 
   return (
     <ContentContainer>
@@ -91,6 +93,7 @@ function ApprovalDecision({ approvalId, data }: ApprovalDecisionProps) {
           <Stack sx={{ flex: '0 1 380px', minWidth: 320 }}>
             <Card
               title={t('common.decision')}
+              headingLevel="h3"
               padding="small"
               sx={{ position: { lg: 'sticky' }, top: 80 }}
               footer={canDecide ? <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
@@ -107,8 +110,8 @@ function ApprovalDecision({ approvalId, data }: ApprovalDecisionProps) {
                 <FormField label={t('governancePage.decisionReason')} hint={t('governancePage.enterASpecificNonDefaultReason')} error={reason.trim() ? reasonError ?? undefined : undefined}>
                   <TextInput value={reason} onChange={setReason} placeholder={t('governancePage.decisionReason')} disabled={mutation.isPending || data.state !== 'pending' || pendingDecision !== null} />
                 </FormField>
-                <LocalizedMutationFeedback mutation={mutation} successMessage={t('governancePage.approvalDecisionRecorded')} />
-              </Stack> : <Text color="error">{t('governancePage.permissionDeniedOwnerCoOwnerOrTenantWriteAuthorityIsRequiredToDecideAppr')}</Text>}
+                {pendingDecision === null ? decisionFeedback : null}
+              </Stack> : <Text color="error">{t('governancePage.permissionDeniedApprovalAuthorityRequired')}</Text>}
             </Card>
           </Stack>
         </Stack>
@@ -120,12 +123,14 @@ function ApprovalDecision({ approvalId, data }: ApprovalDecisionProps) {
           decision: pendingDecision === 'approve' ? t('common.approve') : t('common.reject'), title: data.title, reason: normalizedReason
         }) : undefined}
         confirmLabel={pendingDecision === 'reject' ? t('common.reject') : t('common.approve')}
-        cancelLabel={t('common.no')}
+        cancelLabel={t('common.cancel')}
         tone={pendingDecision === 'reject' ? 'danger' : 'primary'}
         loading={mutation.isPending}
         onConfirm={confirmDecision}
         onClose={() => { if (!mutation.isPending) setPendingDecision(null); }}
-      />
+      >
+        {decisionFeedback}
+      </ConfirmDialog>
     </ContentContainer>
   );
 }

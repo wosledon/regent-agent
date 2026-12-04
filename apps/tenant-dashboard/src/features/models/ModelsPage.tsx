@@ -10,6 +10,8 @@ import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
+import { LocalizedReadOnlyNotice } from '../common/LocalizedReadOnlyNotice';
+import { useTenantPermissions } from '../../hooks/useTenantPermissions';
 import { api } from '../../lib/api-client/api';
 import {
   localizedCurrencyError, localizedNonNegativeNumberError, localizedPositiveIntegerError, localizedRequiredTextError
@@ -27,6 +29,8 @@ export function ModelsPage() {
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const queryClient = useQueryClient();
+  const { canWriteTenant, runWrite } = useTenantPermissions();
+  const writeDisabled = !canWriteTenant;
   const pool = useQuery({ queryKey: ['model-pool'], queryFn: api.modelPool });
   const models = useMemo(() => pool.data?.catalog ?? [], [pool.data?.catalog]);
   const [requestedProvider, setRequestedProvider] = useState<string | null>(null);
@@ -71,26 +75,26 @@ export function ModelsPage() {
   const resetDraft = () => setDirtyFields({});
 
   const setPrice = useMutation({
-    mutationFn: () => api.setManualPrice({
+    mutationFn: () => runWrite(() => api.setManualPrice({
       id: createUuidV4(), provider, modelId, inputPricePerMillion: Number(inputPrice),
       outputPricePerMillion: Number(outputPrice), currency: currency.trim(), reason: 'Manual local configuration'
-    }),
+    })),
     onSuccess: async () => {
       clearDirtyFields('inputPrice', 'outputPrice', 'currency');
       await invalidate();
     }
   });
   const assignTier = useMutation({
-    mutationFn: () => api.assignModelTier({ provider, modelId, tier, version: Number(bindingVersion) }),
+    mutationFn: () => runWrite(() => api.assignModelTier({ provider, modelId, tier, version: Number(bindingVersion) })),
     onSuccess: async () => {
       clearDirtyFields('tier');
       await invalidate();
     }
   });
   const bind = useMutation({
-    mutationFn: () => api.bindModel({
+    mutationFn: () => runWrite(() => api.bindModel({
       employeeId: employeeId.trim(), provider, modelId, version: bindingVersion, protocol, reasoningEffort: reasoning, status: 'Active'
-    }),
+    })),
     onSuccess: async () => {
       setEmployeeId('');
       clearDirtyFields('bindingVersion', 'protocol');
@@ -98,11 +102,11 @@ export function ModelsPage() {
     }
   });
   const addModel = useMutation({
-    mutationFn: () => api.addModel({
+    mutationFn: () => runWrite(() => api.addModel({
       provider, modelId: catalogModelId.trim(), version: catalogVersion, protocol,
       priceState: 'Unpriced', inputPricePerMillion: null, outputPricePerMillion: null,
       currency: currency.trim(), tier: 'Unassigned', source: 'manual-catalog'
-    }),
+    })),
     onSuccess: async () => {
       setCatalogModelId('');
       clearDirtyFields('catalogVersion', 'protocol', 'currency');
@@ -111,7 +115,7 @@ export function ModelsPage() {
   });
   const rotateModel = useMutation({
     mutationFn: ({ provider: modelProvider, modelId: id, version, protocol: modelProtocol }: { provider: string; modelId: string; version: string; protocol: string }) =>
-      api.rotateModel(modelProvider, id, version, modelProtocol),
+      runWrite(() => api.rotateModel(modelProvider, id, version, modelProtocol)),
     onSuccess: async () => {
       clearDirtyFields('catalogVersion', 'protocol');
       setContractTestRevision(current => current + 1);
@@ -120,14 +124,16 @@ export function ModelsPage() {
   });
   const deleteModel = useMutation({
     mutationFn: ({ provider: modelProvider, modelId: id }: { provider: string; modelId: string }) =>
-      api.deleteModel(modelProvider, id),
+      runWrite(() => api.deleteModel(modelProvider, id)),
     onSuccess: async () => {
+      setDeleteTarget(null);
       setContractTestRevision(current => current + 1);
       await invalidate();
     }
   });
   const draftMutationPending = setPrice.isPending || assignTier.isPending || bind.isPending || addModel.isPending
     || rotateModel.isPending || deleteModel.isPending;
+  const deleteFeedback = <LocalizedMutationFeedback mutation={deleteModel} successMessage={t('modelsPage.modelDeleted')} />;
 
   if (pool.isLoading) return <LocalizedLoadingState />;
   if (pool.error) return <LocalizedErrorState error={pool.error} onRetry={() => void pool.refetch()} />;
@@ -174,6 +180,7 @@ export function ModelsPage() {
           description={t('modelsPage.localCatalogSnapshotsManualPricingTieringAndImmutableEmployeeBindings')}
           meta={<StatusChip label={t('modelsPage.modelCatalog')} tone="info" />}
         />
+        {writeDisabled ? <LocalizedReadOnlyNotice /> : null}
         <Grid columns={4}>
           <MetricCard label={t('modelsPage.modelCatalog')} value={format.number(models.length)} icon="model" />
           <MetricCard label={t('modelsPage.employeeBindings')} value={format.number(bindings.length)} icon="people" />
@@ -233,42 +240,45 @@ export function ModelsPage() {
                       <Button size="small" tone={rowSelected ? 'secondary' : 'neutral'} disabled={!modelProvider || !id || draftMutationPending} onClick={() => selectModel(modelProvider, id)}>
                         {t('modelsPage.selectModel')}
                       </Button>
-                      <Button size="small" tone="danger" disabled={!modelProvider || !id || draftMutationPending} onClick={() => setDeleteTarget({ provider: modelProvider, modelId: id })}>
+                      <Button size="small" tone="danger" disabled={writeDisabled || !modelProvider || !id || draftMutationPending} onClick={() => {
+                        if (!canWriteTenant) return;
+                        setDeleteTarget({ provider: modelProvider, modelId: id });
+                      }}>
                         {t('common.delete')}
                       </Button>
                     </Stack>;
                   } }
                 ]}
               />
-              <LocalizedMutationFeedback mutation={deleteModel} successMessage={t('modelsPage.modelDeleted')} />
+              {deleteTarget === null ? deleteFeedback : null}
             </Card>
 
-            <Card title={t('modelsPage.addCatalogModel')} padding="small">
+            <Card title={t('modelsPage.addCatalogModel')} headingLevel="h3" padding="small">
               <Grid columns={2}>
                 <Select
                   label={t('common.provider')}
                   value={provider}
-                  disabled={draftMutationPending}
+                  disabled={writeDisabled || draftMutationPending}
                   onChange={value => selectModel(value, models.find(model => model.provider === value)?.modelId ?? '')}
                   options={[{ value: '', label: t('modelsPage.selectProvider') }, ...modelProviders.map(value => ({ value, label: domainLabel(value) }))]}
                 />
                 <FormField label={t('modelsPage.modelID')}>
-                  <TextInput value={catalogModelId} disabled={draftMutationPending} onChange={setCatalogModelId} />
+                  <TextInput value={catalogModelId} disabled={writeDisabled || draftMutationPending} onChange={setCatalogModelId} />
                 </FormField>
                 <FormField label={t('common.version')}>
-                  <TextInput value={catalogVersion} disabled={draftMutationPending} onChange={value => markDirty('catalogVersion', value)} />
+                  <TextInput value={catalogVersion} disabled={writeDisabled || draftMutationPending} onChange={value => markDirty('catalogVersion', value)} />
                 </FormField>
                 <Select
                   label={t('modelsPage.protocol')}
                   value={protocol}
-                  disabled={draftMutationPending}
+                  disabled={writeDisabled || draftMutationPending}
                   onChange={value => markDirty('protocol', value)}
                   options={modelProviders.map(value => ({ value, label: domainLabel(value) }))}
                 />
               </Grid>
               <Text variant="caption">{t('modelsPage.versionAndProtocolAlsoConfigureRotationForTheSelectedCatalogModel')}</Text>
               <Stack direction="row" spacing={1} wrap>
-                <Button onClick={() => addModel.mutate()} disabled={!!addError || draftMutationPending} loading={addModel.isPending}>
+                <Button onClick={() => addModel.mutate()} disabled={writeDisabled || !!addError || draftMutationPending} loading={addModel.isPending}>
                   {t('modelsPage.addModel')}
                 </Button>
               </Stack>
@@ -280,6 +290,7 @@ export function ModelsPage() {
           <Stack sx={{ flex: '1 1 400px', minWidth: 0 }}>
             <Card
               title={selected ? `${domainLabel(selected.provider)} / ${selected.modelId ?? ''}` : t('modelsPage.priceAndTier')}
+              headingLevel="h3"
               padding="small"
               action={selectedDirty
                 ? <StatusChip label={t('common.domain.draft')} tone="warning" />
@@ -307,20 +318,20 @@ export function ModelsPage() {
               <SectionHeader title={t('modelsPage.priceAndTier')} action={priceDirty ? <StatusChip label={t('common.domain.draft')} tone="warning" /> : undefined} />
               <Grid columns={2}>
                 <FormField label={t('modelsPage.inputPriceMillion')}>
-                  <TextInput value={inputPrice} disabled={draftMutationPending} onChange={value => markDirty('inputPrice', value)} inputProps={{ inputMode: 'decimal' }} />
+                  <TextInput value={inputPrice} disabled={writeDisabled || draftMutationPending} onChange={value => markDirty('inputPrice', value)} inputProps={{ inputMode: 'decimal' }} />
                 </FormField>
                 <FormField label={t('modelsPage.outputPriceMillion')}>
-                  <TextInput value={outputPrice} disabled={draftMutationPending} onChange={value => markDirty('outputPrice', value)} inputProps={{ inputMode: 'decimal' }} />
+                  <TextInput value={outputPrice} disabled={writeDisabled || draftMutationPending} onChange={value => markDirty('outputPrice', value)} inputProps={{ inputMode: 'decimal' }} />
                 </FormField>
                 <FormField label={t('common.currency')}>
-                  <TextInput value={currency} disabled={draftMutationPending} onChange={value => markDirty('currency', value)} />
+                  <TextInput value={currency} disabled={writeDisabled || draftMutationPending} onChange={value => markDirty('currency', value)} />
                 </FormField>
               </Grid>
               <Stack direction="row" spacing={1} wrap>
-                <Button onClick={() => setPrice.mutate()} disabled={!!priceError || draftMutationPending} loading={setPrice.isPending}>
+                <Button onClick={() => setPrice.mutate()} disabled={writeDisabled || !!priceError || draftMutationPending} loading={setPrice.isPending}>
                   {t('modelsPage.saveManualPrice')}
                 </Button>
-                <Button tone="neutral" onClick={resetDraft} disabled={!Object.keys(dirtyFields).length || draftMutationPending}>
+                <Button tone="neutral" onClick={resetDraft} disabled={writeDisabled || !Object.keys(dirtyFields).length || draftMutationPending}>
                   {t('modelsPage.resetDraftToSelectedModel')}
                 </Button>
               </Stack>
@@ -330,12 +341,12 @@ export function ModelsPage() {
               <Select
                 label={t('modelsPage.tier')}
                 value={tier}
-                disabled={draftMutationPending}
+                disabled={writeDisabled || draftMutationPending}
                 onChange={value => markDirty('tier', value)}
                 options={['Unassigned', 'cheap', 'mid', 'premium'].map(value => ({ value, label: domainLabel(value) }))}
               />
               <Stack direction="row" spacing={1} wrap alignItems="center">
-                <Button tone="secondary" onClick={() => assignTier.mutate()} disabled={!!tierError || draftMutationPending} loading={assignTier.isPending}>
+                <Button tone="secondary" onClick={() => assignTier.mutate()} disabled={writeDisabled || !!tierError || draftMutationPending} loading={assignTier.isPending}>
                   {t('modelsPage.assignTier')}
                 </Button>
                 {tierDirty ? <StatusChip label={t('common.domain.draft')} tone="warning" /> : null}
@@ -346,47 +357,47 @@ export function ModelsPage() {
               <SectionHeader title={t('modelsPage.rotate')} action={rotationDirty ? <StatusChip label={t('common.domain.draft')} tone="warning" /> : undefined} />
               <Grid columns={2}>
                 <FormField label={t('common.version')}>
-                  <TextInput value={catalogVersion} disabled={draftMutationPending} onChange={value => markDirty('catalogVersion', value)} />
+                  <TextInput value={catalogVersion} disabled={writeDisabled || draftMutationPending} onChange={value => markDirty('catalogVersion', value)} />
                 </FormField>
                 <Select
                   label={t('modelsPage.protocol')}
                   value={protocol}
-                  disabled={draftMutationPending}
+                  disabled={writeDisabled || draftMutationPending}
                   onChange={value => markDirty('protocol', value)}
                   options={modelProviders.map(value => ({ value, label: domainLabel(value) }))}
                 />
               </Grid>
-              <Button tone="secondary" onClick={() => selected && rotateModel.mutate({ provider, modelId, version: catalogVersion, protocol })} disabled={!selected || !!rotationError || draftMutationPending} loading={rotateModel.isPending}>
+              <Button tone="secondary" onClick={() => selected && rotateModel.mutate({ provider, modelId, version: catalogVersion, protocol })} disabled={writeDisabled || !selected || !!rotationError || draftMutationPending} loading={rotateModel.isPending}>
                 {t('modelsPage.rotate')}
               </Button>
               {rotationError ? <Text color="error">{rotationError}</Text> : null}
               <LocalizedMutationFeedback mutation={rotateModel} successMessage={t('modelsPage.modelRotationSaved')} />
             </Card>
 
-            <Card title={t('modelsPage.employeeBinding')} padding="small" action={bindingDirty ? <StatusChip label={t('common.domain.draft')} tone="warning" /> : undefined}>
+            <Card title={t('modelsPage.employeeBinding')} headingLevel="h3" padding="small" action={bindingDirty ? <StatusChip label={t('common.domain.draft')} tone="warning" /> : undefined}>
               <Grid columns={2}>
                 <FormField label={t('common.employeeID')}>
-                  <TextInput value={employeeId} disabled={draftMutationPending} onChange={setEmployeeId} placeholder={t('modelsPage.employeeGUID')} />
+                  <TextInput value={employeeId} disabled={writeDisabled || draftMutationPending} onChange={setEmployeeId} placeholder={t('modelsPage.employeeGUID')} />
                 </FormField>
                 <FormField label={t('common.version')}>
-                  <TextInput value={bindingVersion} disabled={draftMutationPending} onChange={value => markDirty('bindingVersion', value)} />
+                  <TextInput value={bindingVersion} disabled={writeDisabled || draftMutationPending} onChange={value => markDirty('bindingVersion', value)} />
                 </FormField>
                 <Select
                   label={t('modelsPage.protocol')}
                   value={protocol}
-                  disabled={draftMutationPending}
+                  disabled={writeDisabled || draftMutationPending}
                   onChange={value => markDirty('protocol', value)}
                   options={modelProviders.map(value => ({ value, label: domainLabel(value) }))}
                 />
                 <Select
                   label={t('modelsPage.reasoningEffort')}
                   value={reasoning}
-                  disabled={draftMutationPending}
+                  disabled={writeDisabled || draftMutationPending}
                   onChange={setReasoning}
                   options={['low', 'medium', 'high'].map(value => ({ value, label: domainLabel(value) }))}
                 />
               </Grid>
-              <Button onClick={() => bind.mutate()} disabled={!!bindingError || draftMutationPending} loading={bind.isPending}>
+              <Button onClick={() => bind.mutate()} disabled={writeDisabled || !!bindingError || draftMutationPending} loading={bind.isPending}>
                 {t('modelsPage.bindEmployee')}
               </Button>
               {bindingError ? <Text color="error">{bindingError}</Text> : null}
@@ -398,7 +409,7 @@ export function ModelsPage() {
 
         {foreignDraft ? <Text color="error">{t('modelsPage.someDraftFieldsStillContainEditsFromAnotherModelTheyArePreservedButRelat')}</Text> : null}
         <Grid columns={2}>
-          <Card title={t('modelsPage.employeeBindings')} padding="small">
+          <Card title={t('modelsPage.employeeBindings')} headingLevel="h3" padding="small">
             <LocalizedDataTable
               rows={bindings}
               getRowId={row => row.employeeId ?? ''}
@@ -411,7 +422,7 @@ export function ModelsPage() {
               ]}
             />
           </Card>
-          <Card title={t('modelsPage.unavailableModelEvents')} padding="small">
+          <Card title={t('modelsPage.unavailableModelEvents')} headingLevel="h3" padding="small">
             <LocalizedDataTable
               rows={unavailableEvents}
               getRowId={row => row.id ?? ''}
@@ -431,19 +442,21 @@ export function ModelsPage() {
           title={t('common.delete')}
           description={deleteTarget ? t('modelsPage.confirmDelete', deleteTarget) : undefined}
           confirmLabel={t('common.delete')}
-          cancelLabel={t('common.no')}
+          cancelLabel={t('common.cancel')}
           tone="danger"
           loading={deleteModel.isPending}
           requireText={deleteTarget ? `${deleteTarget.provider}/${deleteTarget.modelId}` : undefined}
+          requireTextLabel={deleteTarget ? t('common.typeToConfirm', { value: `${deleteTarget.provider}/${deleteTarget.modelId}` }) : undefined}
           onConfirm={() => {
-            if (!deleteTarget) return;
+            if (!canWriteTenant || !deleteTarget || deleteModel.isPending) return;
             deleteModel.mutate(deleteTarget);
-            setDeleteTarget(null);
           }}
           onClose={() => {
             if (!deleteModel.isPending) setDeleteTarget(null);
           }}
-        />
+        >
+          {deleteFeedback}
+        </ConfirmDialog>
       </Stack>
     </ContentContainer>
   );
@@ -451,9 +464,12 @@ export function ModelsPage() {
 
 function ModelContractTest({ provider, modelId }: ModelContractTestProps) {
   const { t } = useTranslation();
-  const test = useMutation({ mutationFn: () => api.testModel(provider, modelId) });
+  const { canWriteTenant, runWrite } = useTenantPermissions();
+  const test = useMutation({ mutationFn: () => runWrite(() => api.testModel(provider, modelId)) });
   return <>
-    <Button tone="neutral" onClick={() => test.mutate()} disabled={test.isPending} loading={test.isPending}>{t('modelsPage.testLocalContract')}</Button>
+    <Button tone="neutral" onClick={() => {
+      if (canWriteTenant) test.mutate();
+    }} disabled={!canWriteTenant || test.isPending} loading={test.isPending}>{t('modelsPage.testLocalContract')}</Button>
     {test.isSuccess && test.data.provider === provider && test.data.modelId === modelId
       ? <StatusChip label={t(test.data.supported ? 'modelsPage.contractSupported' : 'modelsPage.contractUnsupported')} tone={test.data.supported ? 'success' : 'error'} />
       : null}

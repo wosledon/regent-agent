@@ -17,24 +17,32 @@ import { MemoryCaptureForm } from './MemoryCaptureForm';
 import { MemoryImpactPanel } from './MemoryImpactPanel';
 import { MemoryReviewQueue } from './MemoryReviewQueue';
 import { MemorySafetyPanel } from './MemorySafetyPanel';
+import { useAuth } from '../../app/useAuth';
+import { canManageMemory, getTenantAccess } from '../../app/accessPolicy';
 
 export function MemoryPage() {
   const format = useTenantFormatting();
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const queryClient = useQueryClient();
+  const { session } = useAuth();
+  const canManage = canManageMemory(getTenantAccess(session));
   const [query, setQuery] = useState(() => t('memoryPage.defaultQuery'));
   const [scope, setScope] = useState('organization');
   const [selectedClaimId, setSelectedClaimId] = useState('');
   const [nominationScope, setNominationScope] = useState('');
   const [pendingDeleteClaimId, setPendingDeleteClaimId] = useState<string | null>(null);
+  const [pendingClaimAction, setPendingClaimAction] = useState<{ id: string; content: string; action: 'archive' | 'forget' } | null>(null);
   const search = useQuery({
     queryKey: ['memory-search', query, scope],
     queryFn: () => api.searchMemories(query, scope || undefined),
     enabled: query.trim().length > 0
   });
   const rebuild = useMutation({ mutationFn: () => api.rebuildMemoryIndex(), onSuccess: invalidate });
-  const forget = useMutation({ mutationFn: (id: string) => api.forgetMemory(id), onSuccess: invalidate });
+  const forget = useMutation({
+    mutationFn: (id: string) => api.forgetMemory(id),
+    onSuccess: async () => { setPendingClaimAction(null); await invalidate(); }
+  });
   const purge = useMutation({
     mutationFn: (id: string) => api.deleteMemory(id),
     onSuccess: async () => {
@@ -42,8 +50,15 @@ export function MemoryPage() {
       await invalidate();
     }
   });
-  const archive = useMutation({ mutationFn: (id: string) => api.archiveMemory(id), onSuccess: invalidate });
+  const archive = useMutation({
+    mutationFn: (id: string) => api.archiveMemory(id),
+    onSuccess: async () => { setPendingClaimAction(null); await invalidate(); }
+  });
   const nominate = useMutation({ mutationFn: ({ id, scope }: { id: string; scope: string }) => api.nominateMemory(id, scope), onSuccess: invalidate });
+  const purgeFeedback = <LocalizedMutationFeedback mutation={purge} successMessage={t('memoryPage.memoryClaimPermanentlyDeleted')} />;
+  const archiveFeedback = <LocalizedMutationFeedback mutation={archive} successMessage={t('memoryPage.memoryClaimArchived')} />;
+  const forgetFeedback = <LocalizedMutationFeedback mutation={forget} successMessage={t('memoryPage.memoryClaimForgotten')} />;
+  const claimActionFeedback = pendingClaimAction?.action === 'archive' ? archiveFeedback : forgetFeedback;
 
   async function invalidate() {
     await Promise.all([
@@ -65,13 +80,12 @@ export function MemoryPage() {
           title={t('memoryPage.knowledgeMemory')}
           description={t('memoryPage.hybridRecallPoisoningDetectionIndependentCorrectionAndImpactTracing')}
           meta={<FreshnessBadge freshness="unknown" label={t('common.freshness.unknown')} />}
-          actions={<Button tone="secondary" size="small" onClick={() => rebuild.mutate()} disabled={rebuild.isPending} loading={rebuild.isPending}>{t('memoryPage.rebuildIndex')}</Button>}
+          actions={<Button tone="secondary" size="small" onClick={() => rebuild.mutate()} disabled={!canManage || rebuild.isPending} loading={rebuild.isPending}>{t('memoryPage.rebuildIndex')}</Button>}
         />
         <LocalizedMutationFeedback mutation={rebuild} successMessage={t('memoryPage.memoryIndexRebuilt')} />
         <LocalizedMutationFeedback mutation={nominate} successMessage={t('memoryPage.memoryNominatedForPublicationReview')} />
-        <LocalizedMutationFeedback mutation={archive} successMessage={t('memoryPage.memoryClaimArchived')} />
-        <LocalizedMutationFeedback mutation={forget} successMessage={t('memoryPage.memoryClaimForgotten')} />
-        <LocalizedMutationFeedback mutation={purge} successMessage={t('memoryPage.memoryClaimPermanentlyDeleted')} />
+        {pendingClaimAction === null ? <>{archiveFeedback}{forgetFeedback}</> : null}
+        {pendingDeleteClaimId === null ? purgeFeedback : null}
         <Grid columns={4}>
           <MetricCard label={t('memoryPage.hybridRecall')} value={search.data ? format.number(hits.length) : t('common.notAvailable')} hint={t('memoryPage.searchQuery')} icon="search" />
           <MetricCard label={t('common.review')} value={search.data ? format.number(reviewCount) : t('common.notAvailable')} tone={reviewCount > 0 ? 'warning' : 'default'} icon="approval" />
@@ -111,6 +125,7 @@ export function MemoryPage() {
                   {hits.map(hit => (
                     <Card
                       key={hit.claimId}
+                      headingLevel="h3"
                       padding="small"
                       title={t('memoryPage.claimVersion', { scope: domainLabel(hit.scope), version: format.number(toFiniteNumber(hit.version)) })}
                       action={<Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -136,9 +151,9 @@ export function MemoryPage() {
                         <Stack direction="row" wrap spacing={1}>
                           {hit.scope === 'personal' ? <Button tone="secondary" size="small" disabled={!nominationScope.trim() || nominate.isPending} loading={nominate.isPending && nominate.variables?.id === hit.claimId} onClick={() => nominate.mutate({ id: hit.claimId, scope: nominationScope.trim() })}>{t('memoryPage.nominate')}</Button> : null}
                           <Button tone="secondary" size="small" onClick={() => setSelectedClaimId(hit.claimId)}>{t('memoryPage.inspectImpact')}</Button>
-                          <Button tone="neutral" size="small" disabled={archive.isPending} loading={archive.isPending && archive.variables === hit.claimId} onClick={() => archive.mutate(hit.claimId)}>{t('common.archive')}</Button>
-                          <Button tone="neutral" size="small" disabled={forget.isPending} loading={forget.isPending && forget.variables === hit.claimId} onClick={() => forget.mutate(hit.claimId)}>{t('memoryPage.forget')}</Button>
-                          <Button tone="danger" size="small" disabled={purge.isPending} loading={purge.isPending && purge.variables === hit.claimId} onClick={() => setPendingDeleteClaimId(hit.claimId)}>{t('common.delete')}</Button>
+                          <Button tone="neutral" size="small" disabled={!canManage || archive.isPending || forget.isPending} onClick={() => setPendingClaimAction({ id: hit.claimId, content: hit.content, action: 'archive' })}>{t('common.archive')}</Button>
+                          <Button tone="neutral" size="small" disabled={!canManage || archive.isPending || forget.isPending} onClick={() => setPendingClaimAction({ id: hit.claimId, content: hit.content, action: 'forget' })}>{t('memoryPage.forget')}</Button>
+                          <Button tone="danger" size="small" disabled={!canManage || purge.isPending} loading={purge.isPending && purge.variables === hit.claimId} onClick={() => setPendingDeleteClaimId(hit.claimId)}>{t('common.delete')}</Button>
                         </Stack>
                       </Stack>
                     </Card>
@@ -156,12 +171,31 @@ export function MemoryPage() {
           title={t('common.delete')}
           description={pendingDeleteClaimId ? t('memoryPage.confirmDelete', { claimId: pendingDeleteClaimId }) : undefined}
           confirmLabel={t('common.delete')}
-          cancelLabel={t('common.no')}
+          cancelLabel={t('common.cancel')}
           tone="danger"
           loading={purge.isPending}
           onClose={() => { if (!purge.isPending) setPendingDeleteClaimId(null); }}
-          onConfirm={() => { if (pendingDeleteClaimId && !purge.isPending) purge.mutate(pendingDeleteClaimId); }}
-        />
+          onConfirm={() => { if (canManage && pendingDeleteClaimId && !purge.isPending) purge.mutate(pendingDeleteClaimId); }}
+        >
+          {purgeFeedback}
+        </ConfirmDialog>
+        <ConfirmDialog
+          open={pendingClaimAction !== null}
+          title={pendingClaimAction?.action === 'archive' ? t('common.archive') : t('memoryPage.forget')}
+          description={pendingClaimAction ? `${pendingClaimAction.id}\n${pendingClaimAction.content}` : undefined}
+          confirmLabel={pendingClaimAction?.action === 'archive' ? t('common.archive') : t('memoryPage.forget')}
+          cancelLabel={t('common.cancel')}
+          tone={pendingClaimAction?.action === 'forget' ? 'danger' : 'primary'}
+          loading={pendingClaimAction?.action === 'archive' ? archive.isPending : forget.isPending}
+          onConfirm={() => {
+            if (!canManage || !pendingClaimAction) return;
+            if (pendingClaimAction.action === 'archive') archive.mutate(pendingClaimAction.id);
+            else forget.mutate(pendingClaimAction.id);
+          }}
+          onClose={() => { if (!archive.isPending && !forget.isPending) setPendingClaimAction(null); }}
+        >
+          {claimActionFeedback}
+        </ConfirmDialog>
       </Stack>
     </ContentContainer>
   );

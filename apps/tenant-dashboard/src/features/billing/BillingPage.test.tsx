@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '../../test/renderPage';
 import i18n from '../../lib/i18n';
@@ -54,9 +54,15 @@ describe('BillingPage operations', () => {
     expect(planButtons[1]).toBeEnabled();
 
     fireEvent.click(planButtons[1]);
+    const planDialog = await screen.findByRole('dialog');
+    expect(apiMocks.checkout).not.toHaveBeenCalled();
+    fireEvent.click(within(planDialog).getByRole('button', { name: 'Select' }));
     await waitFor(() => expect(apiMocks.checkout).toHaveBeenCalledWith('plan-pro'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pay locally' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay locally' }));
+    const invoiceDialog = await screen.findByRole('dialog');
+    expect(apiMocks.payLocal).not.toHaveBeenCalled();
+    fireEvent.click(within(invoiceDialog).getByRole('button', { name: 'Pay locally' }));
     await waitFor(() => expect(apiMocks.payLocal).toHaveBeenCalledWith('invoice-pending'));
   });
 });

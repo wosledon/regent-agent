@@ -3,11 +3,14 @@ import { field, findField, renderPage } from '../test/renderPage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPage } from './SettingsPage';
 import i18n from '../lib/i18n';
+import type { SessionSummary } from '../app/AuthContext';
+import { makeSessionSummary } from '../test/authSession';
 
 const authMocks = vi.hoisted(() => ({
-  session: { tenantId: 'tenant-1', role: 'Owner', sessionKind: 'Standard' },
+  session: null as SessionSummary | null,
   switchTenant: vi.fn(), logout: vi.fn()
 }));
+const panelMocks = vi.hoisted(() => ({ authenticationPolicyPanel: vi.fn(), dataExportPanel: vi.fn() }));
 const apiMocks = vi.hoisted(() => ({
   tenants: vi.fn(), sessions: vi.fn(), invitations: vi.fn(), ownershipDelegations: vi.fn(),
   displaySuffix: vi.fn(), localization: vi.fn(), updateDisplaySuffix: vi.fn(), updateLocalization: vi.fn(), revokeSession: vi.fn(),
@@ -15,14 +18,25 @@ const apiMocks = vi.hoisted(() => ({
 }));
 vi.mock('../app/useAuth', () => ({ useAuth: () => authMocks }));
 vi.mock('../lib/api-client/api', () => ({ api: apiMocks }));
-vi.mock('../features/identity/AuthenticationPolicyPanel', () => ({ AuthenticationPolicyPanel: () => null }));
-vi.mock('../features/billing/DataExportPanel', () => ({ DataExportPanel: () => null }));
+vi.mock('../features/identity/AuthenticationPolicyPanel', () => ({
+  AuthenticationPolicyPanel: (props: unknown) => {
+    panelMocks.authenticationPolicyPanel(props);
+    return <div data-testid="authentication-policy" />;
+  }
+}));
+vi.mock('../features/billing/DataExportPanel', () => ({
+  DataExportPanel: (props: unknown) => {
+    panelMocks.dataExportPanel(props);
+    return <div data-testid="data-export-panel" />;
+  }
+}));
 
-const ownerSession = { tenantId: 'tenant-1', role: 'Owner', sessionKind: 'Standard' };
+const ownerSession = makeSessionSummary({ tenantId: 'tenant-1', role: 'Owner', displayName: 'Owner' });
 
 beforeEach(() => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
-  authMocks.session = ownerSession;
+  Object.values(panelMocks).forEach(mock => mock.mockReset());
+  authMocks.session = { ...ownerSession };
   authMocks.switchTenant.mockResolvedValue(undefined);
   authMocks.logout.mockResolvedValue(undefined);
   apiMocks.tenants.mockResolvedValue([{ id: 'tenant-1', name: 'Tenant One', companyName: 'Company', status: 'Active' }]);
@@ -38,14 +52,97 @@ beforeEach(() => {
 });
 
 describe('SettingsPage identity sections', () => {
+  it('renders account access and only SSO recovery controls for an Emergency Owner session', async () => {
+    authMocks.session = makeSessionSummary({
+      tenantId: 'tenant-1', role: 'Owner', sessionKind: 'Emergency', restricted: true,
+      allowedActions: ['sso.restore', 'account.access']
+    });
+    renderPage(<SettingsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Restricted emergency session' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Account' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tenant ownership' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('data-export-panel')).not.toBeInTheDocument();
+    expect(apiMocks.tenants).not.toHaveBeenCalled();
+    expect(apiMocks.sessions).not.toHaveBeenCalled();
+    expect(panelMocks.authenticationPolicyPanel).toHaveBeenCalledWith(expect.objectContaining({
+      tenantId: 'tenant-1', canManage: true, localizationEnabled: false, recoveryOnly: true
+    }));
+    expect(panelMocks.dataExportPanel).not.toHaveBeenCalled();
+  });
+
+  it('enables SSO recovery for a server-restricted Standard session with the exact allowlist action', async () => {
+    authMocks.session = makeSessionSummary({
+      tenantId: 'tenant-1', role: 'Owner', sessionKind: 'Standard', restricted: true,
+      allowedActions: ['account.access', 'sso.restore']
+    });
+    renderPage(<SettingsPage />);
+
+    expect(await screen.findByTestId('authentication-policy')).toBeInTheDocument();
+    expect(panelMocks.authenticationPolicyPanel).toHaveBeenCalledWith(expect.objectContaining({
+      tenantId: 'tenant-1', canManage: true, recoveryOnly: true
+    }));
+    expect(apiMocks.tenants).not.toHaveBeenCalled();
+  });
+
+  it('renders account access only for other restricted session kinds', async () => {
+    authMocks.session = makeSessionSummary({
+      tenantId: 'tenant-1', role: 'Owner', sessionKind: 'Restricted', restricted: true,
+      allowedActions: ['account.access']
+    });
+    renderPage(<SettingsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Restricted session' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Account' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tenant ownership' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('authentication-policy')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('data-export-panel')).not.toBeInTheDocument();
+    expect(apiMocks.tenants).not.toHaveBeenCalled();
+    expect(apiMocks.sessions).not.toHaveBeenCalled();
+    expect(apiMocks.invitations).not.toHaveBeenCalled();
+    expect(apiMocks.ownershipDelegations).not.toHaveBeenCalled();
+    expect(panelMocks.authenticationPolicyPanel).not.toHaveBeenCalled();
+  });
+
+  it('fails closed without owner queries when standard session data is malformed', async () => {
+    authMocks.session = makeSessionSummary({ tenantId: 'tenant-1', role: 'Owner', email: '' });
+    renderPage(<SettingsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Permission denied' })).toBeInTheDocument();
+    expect(apiMocks.tenants).not.toHaveBeenCalled();
+    expect(apiMocks.sessions).not.toHaveBeenCalled();
+    expect(apiMocks.invitations).not.toHaveBeenCalled();
+    expect(apiMocks.ownershipDelegations).not.toHaveBeenCalled();
+    expect(panelMocks.authenticationPolicyPanel).not.toHaveBeenCalled();
+  });
+
+  it('allows standard CoOwner identity administration without tenant data export', async () => {
+    authMocks.session = makeSessionSummary({ tenantId: 'tenant-1', role: 'CoOwner' });
+    renderPage(<SettingsPage />);
+
+    expect(await screen.findByText('Tenant One')).toBeInTheDocument();
+    await waitFor(() => expect(apiMocks.invitations).toHaveBeenCalled());
+    expect(apiMocks.ownershipDelegations).toHaveBeenCalled();
+    expect(panelMocks.authenticationPolicyPanel).toHaveBeenCalledWith(expect.objectContaining({ canManage: true }));
+    expect(screen.queryByTestId('data-export-panel')).not.toBeInTheDocument();
+    expect(panelMocks.dataExportPanel).not.toHaveBeenCalled();
+  });
+
+  it('shows tenant data export only to the primary Owner', async () => {
+    renderPage(<SettingsPage />);
+
+    expect(await screen.findByTestId('data-export-panel')).toBeInTheDocument();
+    expect(panelMocks.dataExportPanel).toHaveBeenCalledWith(expect.objectContaining({ canManage: true }));
+  });
+
   it('does not enable owner queries for a member session', async () => {
-    authMocks.session = { tenantId: 'tenant-1', role: 'Member', sessionKind: 'Standard' };
+    authMocks.session = makeSessionSummary({ tenantId: 'tenant-1', role: 'Member' });
     renderPage(<SettingsPage />);
 
     expect(await screen.findByText('Tenant One')).toBeInTheDocument();
     expect(apiMocks.invitations).not.toHaveBeenCalled();
     expect(apiMocks.ownershipDelegations).not.toHaveBeenCalled();
-    expect(screen.getAllByText('Permission denied. You do not have access to this resource.')).toHaveLength(2);
+    expect(screen.getAllByText('Permission denied: owner access is required.')).toHaveLength(2);
   });
 
   it('isolates owner query failures from preferences, tenant and session content', async () => {
@@ -117,15 +214,18 @@ describe('SettingsPage identity sections', () => {
     expect(apiMocks.updateDisplaySuffix).toHaveBeenLastCalledWith('');
   });
 
-  it('keeps owner queries disabled until a tenant context is available', async () => {
-    authMocks.session = { tenantId: '', role: 'Owner', sessionKind: 'Standard' };
+  it('rejects an empty tenant identity without enabling settings queries', async () => {
+    authMocks.session = makeSessionSummary({ tenantId: '', role: 'Owner' });
     renderPage(<SettingsPage />);
 
-    await screen.findByDisplayValue('[Boss]');
+    expect(await screen.findByRole('heading', { name: 'Permission denied' })).toBeInTheDocument();
+    expect(apiMocks.tenants).not.toHaveBeenCalled();
+    expect(apiMocks.sessions).not.toHaveBeenCalled();
+    expect(apiMocks.displaySuffix).not.toHaveBeenCalled();
+    expect(apiMocks.localization).not.toHaveBeenCalled();
     expect(apiMocks.invitations).not.toHaveBeenCalled();
     expect(apiMocks.ownershipDelegations).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Create invitation' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Delegate for 24 hours' })).toBeDisabled();
+    expect(panelMocks.authenticationPolicyPanel).not.toHaveBeenCalled();
   });
 
   it('prevents duplicate preference, invitation and delegation writes while pending', async () => {
@@ -169,7 +269,10 @@ describe('SettingsPage identity sections', () => {
   });
 
   it('keeps owner queries disabled during an emergency session', async () => {
-    authMocks.session = { tenantId: 'tenant-1', role: 'Owner', sessionKind: 'Emergency' };
+    authMocks.session = makeSessionSummary({
+      tenantId: 'tenant-1', role: 'Owner', sessionKind: 'Emergency', restricted: true,
+      allowedActions: ['sso.restore', 'account.access']
+    });
     renderPage(<SettingsPage />);
 
     expect(await screen.findByText('Restricted emergency session')).toBeInTheDocument();

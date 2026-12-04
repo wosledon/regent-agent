@@ -7,9 +7,11 @@ import {
 } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app/useAuth';
+import { canReadChat as hasChatAccess, canReadCollaboration as hasCollaborationAccess, canReadEmployees as hasEmployeeReadAccess, getTenantAccess } from '../../app/accessPolicy';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
+import { LocalizedPermissionDenied } from '../common/LocalizedPermissionDenied';
 import { api } from '../../lib/api-client/api';
 import type { ChatMessage } from '../../lib/domain-types';
 import { useDomainLabels } from '../../lib/domainLabels';
@@ -18,9 +20,10 @@ import { localizedCount } from '../../lib/localizedCount';
 
 export function MessagesPage() {
   const { session } = useAuth();
-  const canReadChat = session?.effectiveAccess?.canReadChat === true;
-  const canReadCollaboration = session?.effectiveAccess?.canReadCollaboration === true;
-  const isObserver = session?.effectiveAccess?.collaborationScope === 'observer';
+  const canReadChat = hasChatAccess(session);
+  const canReadCollaboration = hasCollaborationAccess(session);
+  const canReadEmployees = hasEmployeeReadAccess(getTenantAccess(session));
+  const isObserver = canReadChat && session?.effectiveAccess?.collaborationScope === 'observer';
   const format = useTenantFormatting(canReadChat);
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
@@ -28,7 +31,7 @@ export function MessagesPage() {
   const [query, setQuery] = useState('');
   const [mobileThreadOpen, setMobileThreadOpen] = useState(Boolean(searchParams.get('conversation')));
   const conversations = useQuery({ queryKey: ['conversations'], queryFn: api.conversations, enabled: canReadChat });
-  const employees = useQuery({ queryKey: ['employees'], queryFn: api.employees, enabled: canReadChat });
+  const employees = useQuery({ queryKey: ['employees'], queryFn: api.employees, enabled: canReadChat && canReadEmployees });
   const requestedId = searchParams.get('conversation');
   const selectedId = requestedId === null
     ? conversations.data?.[0]?.id ?? ''
@@ -39,7 +42,9 @@ export function MessagesPage() {
     queryFn: () => api.messages(selectedId),
     enabled: canReadChat && Boolean(selectedId)
   });
-  const employeeName = (id: string) => employees.data?.find(employee => employee.id === id)?.displayName ?? id;
+  const employeeName = (id: string) => (canReadEmployees
+    ? employees.data?.find(employee => employee.id === id)?.displayName
+    : undefined) ?? id;
   const filteredConversations = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return (conversations.data ?? []).filter(item =>
@@ -47,10 +52,10 @@ export function MessagesPage() {
   }, [conversations.data, query]);
 
   if (!canReadChat) {
-    return <ContentContainer><EmptyState title={t('access.permissionDenied.title')} description={t('access.permissionDenied.description')} /></ContentContainer>;
+    return <ContentContainer><LocalizedPermissionDenied compact /></ContentContainer>;
   }
-  if (conversations.isLoading || employees.isLoading) return <LocalizedLoadingState />;
-  if (conversations.error || employees.error) return <LocalizedErrorState error={(conversations.error ?? employees.error)} />;
+  if (conversations.isLoading) return <LocalizedLoadingState />;
+  if (conversations.error) return <LocalizedErrorState error={conversations.error} />;
 
   return (
     <ContentContainer>

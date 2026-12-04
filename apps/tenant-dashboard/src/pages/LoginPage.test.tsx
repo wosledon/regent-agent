@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -149,21 +149,20 @@ describe('LoginPage', () => {
   });
 
   it('shows the rotated emergency credential before continuing to settings', async () => {
-    const user = userEvent.setup();
     renderPage('/login?returnTo=%2Fprojects%2F42');
-    await user.click(screen.getByRole('combobox', { name: 'Authentication mode' }));
-    await user.click(screen.getByRole('option', { name: 'Emergency access' }));
-    await user.type(screen.getByRole('textbox', { name: 'Tenant ID' }), '11111111-1111-1111-1111-111111111111');
-    await user.type(screen.getByLabelText('Emergency credential'), 'emergency-credential');
-    await user.type(screen.getByRole('textbox', { name: 'Purpose' }), 'Restore unavailable identity provider');
-    await user.click(screen.getByRole('button', { name: 'Use emergency access' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Authentication mode' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Emergency access' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tenant ID' }), { target: { value: '11111111-1111-1111-1111-111111111111' } });
+    fireEvent.change(screen.getByLabelText('Emergency credential'), { target: { value: 'emergency-credential' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Purpose' }), { target: { value: 'Restore unavailable identity provider' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use emergency access' }));
 
     expect(await screen.findByRole('heading', { name: 'Store the rotated emergency credential' })).toBeInTheDocument();
     expect(screen.getByText('rotated-credential')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/login');
     expect(screen.getByRole('button', { name: 'Continue to recovery settings' })).toBeDisabled();
-    await user.click(screen.getByRole('checkbox', { name: /stored the rotated emergency credential/ }));
-    await user.click(screen.getByRole('button', { name: 'Continue to recovery settings' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /stored the rotated emergency credential/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to recovery settings' }));
     expect(await screen.findByText('Recovery settings')).toBeInTheDocument();
   });
 

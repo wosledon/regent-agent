@@ -1,12 +1,16 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { field, renderPage } from '../../test/renderPage';
+import type { SessionSummary } from '../../app/AuthContext';
+import { makeSessionSummary } from '../../test/authSession';
 import { RuntimePolicyPage } from './RuntimePolicyPage';
 
+const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({
   runtimePolicy: vi.fn(), costSummary: vi.fn(), setBudget: vi.fn(), recordCost: vi.fn(),
   updateSchedule: vi.fn(), updateCapacity: vi.fn()
 }));
+vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
 
 const policy = {
@@ -23,6 +27,7 @@ const policy = {
 
 beforeEach(() => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
+  authMocks.session = makeSessionSummary({ role: 'Member', capabilities: ['tenant.write'] });
   apiMocks.runtimePolicy.mockResolvedValue(policy);
   apiMocks.costSummary.mockResolvedValue({ totals: [], unallocatedCount: 0, warnings: ['same warning', 'same warning'] });
   apiMocks.updateSchedule.mockImplementation(async value => value);
@@ -239,5 +244,54 @@ describe('RuntimePolicyPage drafts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
     expect(await screen.findByText('Schedule conflict')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Budget, cost & scheduling' })).toBeInTheDocument();
+  });
+});
+
+describe('RuntimePolicyPage write permissions', () => {
+  it('keeps policy and cost summaries readable while disabling every mutation for a member without tenant.write', async () => {
+    authMocks.session = makeSessionSummary({ role: 'Member', capabilities: [] });
+    renderPage(<RuntimePolicyPage />);
+
+    expect(await screen.findByDisplayValue('America/New_York', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getAllByText('same warning').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Your current role can view this data but does not have permission to make changes/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record cost once' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save budget' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save capacity policy' })).toBeDisabled();
+    expect(field('Source event ID')).toBeDisabled();
+    expect(field('IANA time zone')).toBeDisabled();
+    expect(field('Max concurrent tasks')).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Record cost once' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+    expect(apiMocks.recordCost).not.toHaveBeenCalled();
+    expect(apiMocks.updateSchedule).not.toHaveBeenCalled();
+  });
+
+  it('allows a member with tenant.write to record cost', async () => {
+    renderPage(<RuntimePolicyPage />);
+    await screen.findByDisplayValue('America/New_York', {}, { timeout: 5000 });
+    fireEvent.change(field('Source event ID'), { target: { value: 'event-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record cost once' }));
+
+    await waitFor(() => expect(apiMocks.recordCost).toHaveBeenCalledWith(expect.objectContaining({ sourceEventId: 'event-1' })));
+  });
+
+  it.each([
+    ['restricted', makeSessionSummary({ role: 'Owner', sessionKind: 'Emergency', restricted: true, allowedActions: [] })],
+    ['malformed', makeSessionSummary({ role: 'Member', capabilities: ['tenant.write', ''] })]
+  ])('never mutates runtime policy for a %s session', async (_label, session) => {
+    authMocks.session = session;
+    renderPage(<RuntimePolicyPage />);
+
+    expect(await screen.findByDisplayValue('America/New_York', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record cost once' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save budget' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save capacity policy' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save budget' }));
+    expect(apiMocks.setBudget).not.toHaveBeenCalled();
+    expect(apiMocks.updateCapacity).not.toHaveBeenCalled();
   });
 });
