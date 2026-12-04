@@ -146,7 +146,10 @@ builder.Services.AddScoped<MemoryEventService>();
 AddPurgeFencedJsonStore<LocalizationSettings>(builder.Services, "data/modules/localization.json");
 builder.Services.AddSingleton<LocalizationService>();
 builder.Services.AddScoped<IDeliveryArtifactVerifier, DeliveryArtifactVerifier>();
-AddPurgeFencedJsonStore<ProjectDeliveryState>(builder.Services, "data/modules/project-delivery.json");
+builder.Services.AddSingleton(provider => new JsonDocumentStore<ProjectDeliveryState>(
+    "data/modules/project-delivery.json",
+    provider.GetRequiredService<ITenantPurgeStateProvider>(),
+    jsonOptions: new JsonSerializerOptions { Converters = { new DeliveryCheckResultConverter() } }));
 builder.Services.AddScoped(sp => new DeliveryService(
     sp.GetRequiredService<JsonDocumentStore<ProjectDeliveryState>>(), sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<IDeliveryArtifactVerifier>()));

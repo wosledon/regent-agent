@@ -5,7 +5,6 @@ namespace RegentAgent.Contracts.Projects;
 
 public sealed record EvidenceRef(string Id, string Kind, string Location, string? Sha256 = null);
 
-[JsonConverter(typeof(DeliveryCheckResultConverter))]
 public sealed record DeliveryCheckResult(string Name, bool Passed, string? EvidenceRef = null);
 
 // Older local delivery files stored check results as plain strings.

@@ -15,13 +15,15 @@ public sealed class JsonDocumentStore<T> : IDocumentStore<T>, ITenantJsonDocumen
     private readonly SemaphoreSlim gate;
     private readonly ITenantPurgeStateProvider? purgeState;
     private readonly IAtomicDocumentWriter atomicWriter;
+    private readonly JsonSerializerOptions? jsonOptions;
 
     public JsonDocumentStore(string path, ITenantPurgeStateProvider? purgeState = null,
-        IAtomicDocumentWriter? atomicWriter = null)
+        IAtomicDocumentWriter? atomicWriter = null, JsonSerializerOptions? jsonOptions = null)
     {
         this.path = Path.GetFullPath(path);
         this.purgeState = purgeState;
         this.atomicWriter = atomicWriter ?? new AtomicDocumentWriter();
+        this.jsonOptions = jsonOptions;
         // Different adapters can resolve the same module file; serialize by path, not by wrapper instance.
         gate = Gates.GetOrAdd(this.path, _ => new SemaphoreSlim(1, 1));
         try
@@ -278,9 +280,9 @@ public sealed class JsonDocumentStore<T> : IDocumentStore<T>, ITenantJsonDocumen
             return values;
         });
 
-    private static T DeserializeEntry(string key, JsonElement element)
+    private T DeserializeEntry(string key, JsonElement element)
     {
-        var value = element.Deserialize<T>()
+        var value = element.Deserialize<T>(jsonOptions)
             ?? throw new JsonException("Operations document storage contains an invalid document mapping.");
         // Legacy adapters restore only a missing identity; an explicit nonempty mismatch still fails closed.
         if (value is ILegacyStorageKeyedDocument legacy && string.IsNullOrEmpty(legacy.Id))
@@ -305,7 +307,7 @@ public sealed class JsonDocumentStore<T> : IDocumentStore<T>, ITenantJsonDocumen
     private Task SaveAsync(Dictionary<string, T> values, CancellationToken cancellationToken) =>
         StorageOperationAsync(async () =>
         {
-            await atomicWriter.ReplaceAsync(path, JsonSerializer.Serialize(values), cancellationToken);
+            await atomicWriter.ReplaceAsync(path, JsonSerializer.Serialize(values, jsonOptions), cancellationToken);
             return true;
         });
 
