@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button, Card, ConfirmDialog, ContentContainer, FormField, Grid, MetricCard,
-  PageHeader, SectionHeader, Select, Stack, StatusChip, Text, TextInput, createUuidV4,
+  PageHeader, SectionHeader, SegmentedControl, Select, Stack, StatusChip, Text, TextInput, createUuidV4,
   type ChipTone
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
@@ -48,6 +48,7 @@ export function OrganizationPage() {
   const positions = useQuery({ queryKey: ['positions'], queryFn: api.positions });
   const employees = useQuery({ queryKey: ['employees'], queryFn: api.employees });
   const tenants = useQuery({ queryKey: ['tenants'], queryFn: api.tenants });
+  const [view, setView] = useState<'charter' | 'positions' | 'rehire'>('charter');
   const [positionName, setPositionName] = useState('');
   const [responsibilities, setResponsibilities] = useState('');
   const [capabilities, setCapabilities] = useState('');
@@ -154,6 +155,17 @@ export function OrganizationPage() {
           />
         </Grid>
         {!canWriteTenant ? <LocalizedReadOnlyNotice description={t('organizationPage.tenantWriteRequired')} /> : null}
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          ariaLabel={t('organizationPage.workspaceSections')}
+          options={[
+            { value: 'charter', label: t('organizationPage.charterAndTenants') },
+            { value: 'positions', label: t('organizationPage.positionsAndHiring') },
+            { value: 'rehire', label: t('organizationPage.rehireWithBossApproval') }
+          ]}
+        />
+        {view === 'charter' ? (
         <Grid columns={2}>
           <Card
             title={t('organizationPage.companyCharter')}
@@ -212,6 +224,9 @@ export function OrganizationPage() {
             />
           </Card>
         </Grid>
+        ) : null}
+        {view === 'positions' ? (
+        <>
         <SectionHeader
           title={t('organizationPage.positions')}
           description={t('organizationPage.positionLifecycle')}
@@ -264,6 +279,10 @@ export function OrganizationPage() {
             </Stack>
           </Grid>
         </Card>
+        </>
+        ) : null}
+        {view === 'rehire' ? (
+        <>
         <SectionHeader title={t('organizationPage.rehireWithBossApproval')} />
         <Card tone="warning">
           {!canRehire ? <LocalizedReadOnlyNotice description={t('organizationPage.rehireApprovalRequired')} /> : null}
@@ -284,6 +303,9 @@ export function OrganizationPage() {
           </Stack>
           <Text variant="caption">{t('organizationPage.privateMemoryRemainsIsolatedAfterRehireAndIsNotRestoredAutomatically')}</Text>
         </Card>
+        </>
+        ) : null}
+        {view === 'positions' ? (
         <Grid columns={2}>
           <Card title={t('organizationPage.createPosition')} headingLevel="h3">
             <FormField label={t('common.name')}><TextInput value={positionName} onChange={setPositionName} placeholder={t('organizationPage.productLead')} disabled={!canWriteTenant || createPosition.isPending} /></FormField>
@@ -312,6 +334,7 @@ export function OrganizationPage() {
             <Text variant="caption">{localizedCount(t, format, 'organizationPage.employeesInTheCurrentTenant', employees.data?.length ?? 0)}</Text>
           </Card>
         </Grid>
+        ) : null}
         <ConfirmDialog
           open={pendingAction !== null}
           title={pendingAction?.kind === 'closePosition' ? t('organizationPage.close') : pendingAction?.kind === 'mergePositions' ? t('organizationPage.merge') : t('organizationPage.rehireEmployee')}

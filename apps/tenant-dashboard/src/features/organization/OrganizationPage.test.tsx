@@ -45,6 +45,10 @@ describe('OrganizationPage charter-template isolation', () => {
   });
 });
 
+function openView(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }));
+}
+
 const positions = [{
   id: 'position-1', name: 'Engineer', responsibilities: 'Build', capabilities: [],
   budgetMinor: 100, status: 'Open', version: 1
@@ -66,10 +70,17 @@ describe('OrganizationPage write permissions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create tenant' }));
     await waitFor(() => expect(apiMocks.createTenant).toHaveBeenCalledWith({ name: 'second-company', companyName: 'Second Company' }));
 
-    for (const name of ['Save charter', 'Start or verify company', 'Freeze', 'Close', 'Merge', 'Split', 'Create position', 'Create candidate', 'Rehire employee']) {
+    expect(screen.getByRole('button', { name: 'Save charter' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start or verify company' })).toBeDisabled();
+    expect(screen.getByText('Starting the company, saving the charter, managing positions, and creating candidates require tenant.write. Tenant creation remains available to valid members.')).toBeInTheDocument();
+
+    openView('Positions & hiring');
+    for (const name of ['Freeze', 'Close', 'Merge', 'Split', 'Create position', 'Create candidate']) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
-    expect(screen.getByText('Starting the company, saving the charter, managing positions, and creating candidates require tenant.write. Tenant creation remains available to valid members.')).toBeInTheDocument();
+
+    openView('Rehire with Boss approval');
+    expect(screen.getByRole('button', { name: 'Rehire employee' })).toBeDisabled();
     expect(screen.getByText('Rehire requires approval.hiring.rehire or an Owner/Co-owner account.')).toBeInTheDocument();
     expect(apiMocks.startCompany).not.toHaveBeenCalled();
     expect(apiMocks.updateCharter).not.toHaveBeenCalled();
@@ -89,20 +100,23 @@ describe('OrganizationPage write permissions', () => {
 
     expect(await screen.findByRole('button', { name: 'Save charter' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Start or verify company' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save charter' }));
+    await waitFor(() => expect(apiMocks.updateCharter).toHaveBeenCalledOnce());
+
+    openView('Positions & hiring');
     expect(screen.getByRole('button', { name: 'Freeze' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
     fireEvent.change(field('Name'), { target: { value: 'Product Lead' } });
     expect(screen.getByRole('button', { name: 'Create position' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Create candidate' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Rehire employee' })).toBeDisabled();
-    expect(screen.getByText('Rehire requires approval.hiring.rehire or an Owner/Co-owner account.')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save charter' }));
-    await waitFor(() => expect(apiMocks.updateCharter).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByRole('button', { name: 'Freeze' }));
     await waitFor(() => expect(apiMocks.setPositionStatus).toHaveBeenCalledWith('position-1', 'Frozen'));
     fireEvent.click(screen.getByRole('button', { name: 'Create position' }));
     await waitFor(() => expect(apiMocks.createPosition).toHaveBeenCalledWith(expect.objectContaining({ name: 'Product Lead' })));
+
+    openView('Rehire with Boss approval');
+    expect(screen.getByRole('button', { name: 'Rehire employee' })).toBeDisabled();
+    expect(screen.getByText('Rehire requires approval.hiring.rehire or an Owner/Co-owner account.')).toBeInTheDocument();
     expect(apiMocks.rehireEmployee).not.toHaveBeenCalled();
   });
 
@@ -111,6 +125,8 @@ describe('OrganizationPage write permissions', () => {
     apiMocks.positions.mockResolvedValue(positions);
     apiMocks.employees.mockResolvedValue(employees);
     renderPage(<OrganizationPage />);
+    await screen.findByRole('heading', { name: 'Organization' });
+    openView('Rehire with Boss approval');
 
     fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Terminated employee ID' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Former Engineer · E-1' }));
@@ -135,9 +151,11 @@ describe('OrganizationPage write permissions', () => {
 
     expect(await screen.findByRole('button', { name: 'Save charter' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Start or verify company' })).toBeEnabled();
+    expect(screen.queryByText('Starting the company, saving the charter, managing positions, and creating candidates require tenant.write. Tenant creation remains available to valid members.')).not.toBeInTheDocument();
+    openView('Positions & hiring');
     expect(screen.getByRole('button', { name: 'Freeze' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
-    expect(screen.queryByText('Starting the company, saving the charter, managing positions, and creating candidates require tenant.write. Tenant creation remains available to valid members.')).not.toBeInTheDocument();
+    openView('Rehire with Boss approval');
     expect(screen.queryByText('Rehire requires approval.hiring.rehire or an Owner/Co-owner account.')).not.toBeInTheDocument();
   });
 
@@ -152,9 +170,14 @@ describe('OrganizationPage write permissions', () => {
 
     expect(await screen.findByRole('heading', { name: 'Organization' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create tenant' })).toBeDisabled();
-    for (const name of ['Save charter', 'Start or verify company', 'Freeze', 'Close', 'Merge', 'Split', 'Create position', 'Create candidate', 'Rehire employee']) {
+    expect(screen.getByRole('button', { name: 'Save charter' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start or verify company' })).toBeDisabled();
+    openView('Positions & hiring');
+    for (const name of ['Freeze', 'Close', 'Merge', 'Split', 'Create position', 'Create candidate']) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
+    openView('Rehire with Boss approval');
+    expect(screen.getByRole('button', { name: 'Rehire employee' })).toBeDisabled();
     expect(apiMocks.createTenant).not.toHaveBeenCalled();
     expect(apiMocks.startCompany).not.toHaveBeenCalled();
     expect(apiMocks.updateCharter).not.toHaveBeenCalled();
