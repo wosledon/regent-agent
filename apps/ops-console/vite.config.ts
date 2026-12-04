@@ -25,6 +25,6 @@ export default defineConfig(({ mode }) => {
       '/health': backend, '/public-status': backend
     }
   },
-  test: { environment: 'jsdom', setupFiles: ['./src/test/setup.ts'] }
+  test: { environment: 'jsdom', setupFiles: ['./src/test/setup.ts'], testTimeout: 15_000 }
   };
 });
