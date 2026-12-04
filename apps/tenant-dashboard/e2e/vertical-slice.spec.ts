@@ -222,3 +222,19 @@ test('approval requester cannot decide their own approval', async ({ page }) => 
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Permission denied');
 });
+
+test('owner can add a catalog model from the models workspace', async ({ page }) => {
+  requireDevelopmentAuth();
+  await signInAsDemoOwner(page);
+  await page.goto('/models');
+  const modelId = `e2e-model-${Date.now()}`;
+  await page.getByRole('textbox', { name: 'Model ID' }).fill(modelId);
+  await page.getByRole('textbox', { name: 'Version' }).first().fill('1');
+  await page.getByRole('textbox', { name: 'Currency' }).first().fill('USD');
+  const created = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/v1/models/catalog' && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Add model' }).click();
+  const response = await created;
+  expect(response.ok(), await response.text()).toBeTruthy();
+  await expect(page.getByRole('cell', { name: modelId }).first()).toBeVisible();
+});
