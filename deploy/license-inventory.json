@@ -1,7 +1,16 @@
 {
-  "artifact_digest": "86047ddb98d8df4a16962947e345d691b45f51df9d078d4e733670682db9ecef",
-  "component_count": 272,
+  "artifact_digest": "6a466a937ba5b899bbf082a6ccacbec31e0441060e9bdb892c2d4b74a00f748b",
+  "component_count": 303,
   "components": [
+    {
+      "compatibility": "allowed",
+      "copyleft": true,
+      "ecosystem": "npm",
+      "name": "@axe-core/playwright",
+      "purl": "npm:@axe-core/playwright@4.14.1",
+      "spdx": "MPL-2.0",
+      "version": "4.14.1"
+    },
     {
       "compatibility": "allowed",
       "copyleft": false,
@@ -1554,8 +1563,26 @@
       "compatibility": "allowed",
       "copyleft": false,
       "ecosystem": "nuget",
+      "name": "Microsoft.AspNetCore.Mvc.Testing",
+      "purl": "nuget:microsoft.aspnetcore.mvc.testing@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
       "name": "Microsoft.AspNetCore.OpenApi",
       "purl": "nuget:microsoft.aspnetcore.openapi@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.AspNetCore.TestHost",
+      "purl": "nuget:microsoft.aspnetcore.testhost@10.0.1",
       "spdx": "MIT",
       "version": "10.0.1"
     },
@@ -1681,6 +1708,15 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Configuration",
+      "purl": "nuget:microsoft.extensions.configuration@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Configuration",
       "purl": "nuget:microsoft.extensions.configuration@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
@@ -1693,6 +1729,15 @@
       "purl": "nuget:microsoft.extensions.configuration.abstractions@10.0.0",
       "spdx": "MIT",
       "version": "10.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Configuration.Abstractions",
+      "purl": "nuget:microsoft.extensions.configuration.abstractions@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1717,9 +1762,27 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Configuration.Binder",
+      "purl": "nuget:microsoft.extensions.configuration.binder@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Configuration.Binder",
       "purl": "nuget:microsoft.extensions.configuration.binder@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Configuration.CommandLine",
+      "purl": "nuget:microsoft.extensions.configuration.commandline@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1744,9 +1807,27 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Configuration.EnvironmentVariables",
+      "purl": "nuget:microsoft.extensions.configuration.environmentvariables@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Configuration.EnvironmentVariables",
       "purl": "nuget:microsoft.extensions.configuration.environmentvariables@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Configuration.FileExtensions",
+      "purl": "nuget:microsoft.extensions.configuration.fileextensions@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1762,9 +1843,27 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Configuration.Json",
+      "purl": "nuget:microsoft.extensions.configuration.json@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Configuration.Json",
       "purl": "nuget:microsoft.extensions.configuration.json@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Configuration.UserSecrets",
+      "purl": "nuget:microsoft.extensions.configuration.usersecrets@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1789,6 +1888,15 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.DependencyInjection",
+      "purl": "nuget:microsoft.extensions.dependencyinjection@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.DependencyInjection",
       "purl": "nuget:microsoft.extensions.dependencyinjection@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
@@ -1807,6 +1915,15 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.DependencyInjection.Abstractions",
+      "purl": "nuget:microsoft.extensions.dependencyinjection.abstractions@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.DependencyInjection.Abstractions",
       "purl": "nuget:microsoft.extensions.dependencyinjection.abstractions@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
@@ -1819,6 +1936,24 @@
       "purl": "nuget:microsoft.extensions.dependencymodel@10.0.0",
       "spdx": "MIT",
       "version": "10.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.DependencyModel",
+      "purl": "nuget:microsoft.extensions.dependencymodel@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Diagnostics",
+      "purl": "nuget:microsoft.extensions.diagnostics@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1843,6 +1978,15 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Diagnostics.Abstractions",
+      "purl": "nuget:microsoft.extensions.diagnostics.abstractions@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Diagnostics.Abstractions",
       "purl": "nuget:microsoft.extensions.diagnostics.abstractions@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
@@ -1861,9 +2005,27 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.FileProviders.Abstractions",
+      "purl": "nuget:microsoft.extensions.fileproviders.abstractions@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.FileProviders.Abstractions",
       "purl": "nuget:microsoft.extensions.fileproviders.abstractions@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.FileProviders.Physical",
+      "purl": "nuget:microsoft.extensions.fileproviders.physical@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1879,9 +2041,27 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.FileSystemGlobbing",
+      "purl": "nuget:microsoft.extensions.filesystemglobbing@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.FileSystemGlobbing",
       "purl": "nuget:microsoft.extensions.filesystemglobbing@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Hosting",
+      "purl": "nuget:microsoft.extensions.hosting@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1900,6 +2080,15 @@
       "purl": "nuget:microsoft.extensions.hosting.abstractions@10.0.0",
       "spdx": "MIT",
       "version": "10.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Hosting.Abstractions",
+      "purl": "nuget:microsoft.extensions.hosting.abstractions@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1933,6 +2122,15 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Logging",
+      "purl": "nuget:microsoft.extensions.logging@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Logging",
       "purl": "nuget:microsoft.extensions.logging@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
@@ -1945,6 +2143,15 @@
       "purl": "nuget:microsoft.extensions.logging.abstractions@10.0.0",
       "spdx": "MIT",
       "version": "10.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Logging.Abstractions",
+      "purl": "nuget:microsoft.extensions.logging.abstractions@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1978,9 +2185,27 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Logging.Configuration",
+      "purl": "nuget:microsoft.extensions.logging.configuration@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Logging.Configuration",
       "purl": "nuget:microsoft.extensions.logging.configuration@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Logging.Console",
+      "purl": "nuget:microsoft.extensions.logging.console@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -1996,6 +2221,15 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Logging.Debug",
+      "purl": "nuget:microsoft.extensions.logging.debug@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Logging.Debug",
       "purl": "nuget:microsoft.extensions.logging.debug@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
@@ -2005,9 +2239,27 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Logging.EventLog",
+      "purl": "nuget:microsoft.extensions.logging.eventlog@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Logging.EventLog",
       "purl": "nuget:microsoft.extensions.logging.eventlog@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Logging.EventSource",
+      "purl": "nuget:microsoft.extensions.logging.eventsource@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -2032,6 +2284,15 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Options",
+      "purl": "nuget:microsoft.extensions.options@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Options",
       "purl": "nuget:microsoft.extensions.options@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
@@ -2050,6 +2311,15 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "Microsoft.Extensions.Options.ConfigurationExtensions",
+      "purl": "nuget:microsoft.extensions.options.configurationextensions@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Options.ConfigurationExtensions",
       "purl": "nuget:microsoft.extensions.options.configurationextensions@11.0.0",
       "spdx": "MIT",
       "version": "11.0.0"
@@ -2062,6 +2332,15 @@
       "purl": "nuget:microsoft.extensions.primitives@10.0.0",
       "spdx": "MIT",
       "version": "10.0.0"
+    },
+    {
+      "compatibility": "allowed",
+      "copyleft": false,
+      "ecosystem": "nuget",
+      "name": "Microsoft.Extensions.Primitives",
+      "purl": "nuget:microsoft.extensions.primitives@10.0.1",
+      "spdx": "MIT",
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
@@ -2320,18 +2599,18 @@
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "System.Diagnostics.EventLog",
-      "purl": "nuget:system.diagnostics.eventlog@11.0.0",
+      "purl": "nuget:system.diagnostics.eventlog@10.0.1",
       "spdx": "MIT",
-      "version": "11.0.0"
+      "version": "10.0.1"
     },
     {
       "compatibility": "allowed",
       "copyleft": false,
       "ecosystem": "nuget",
       "name": "System.Diagnostics.EventLog",
-      "purl": "nuget:system.diagnostics.eventlog@6.0.0",
+      "purl": "nuget:system.diagnostics.eventlog@11.0.0",
       "spdx": "MIT",
-      "version": "6.0.0"
+      "version": "11.0.0"
     },
     {
       "compatibility": "allowed",

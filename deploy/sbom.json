@@ -5,6 +5,25 @@
       "licenses": [
         {
           "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "name": "@axe-core/playwright",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "npm:@axe-core/playwright@4.14.1",
+      "type": "library",
+      "version": "4.14.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
             "id": "MIT"
           }
         }
@@ -3277,6 +3296,25 @@
           }
         }
       ],
+      "name": "Microsoft.AspNetCore.Mvc.Testing",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.aspnetcore.mvc.testing@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
       "name": "Microsoft.AspNetCore.OpenApi",
       "properties": [
         {
@@ -3285,6 +3323,25 @@
         }
       ],
       "purl": "nuget:microsoft.aspnetcore.openapi@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.AspNetCore.TestHost",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.aspnetcore.testhost@10.0.1",
       "type": "library",
       "version": "10.0.1"
     },
@@ -3550,6 +3607,25 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.configuration@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.configuration@11.0.0",
       "type": "library",
       "version": "11.0.0"
@@ -3572,6 +3648,25 @@
       "purl": "nuget:microsoft.extensions.configuration.abstractions@10.0.0",
       "type": "library",
       "version": "10.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.Abstractions",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.configuration.abstractions@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -3626,9 +3721,47 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.configuration.binder@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.Binder",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.configuration.binder@11.0.0",
       "type": "library",
       "version": "11.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.CommandLine",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.configuration.commandline@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -3683,9 +3816,47 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.configuration.environmentvariables@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.EnvironmentVariables",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.configuration.environmentvariables@11.0.0",
       "type": "library",
       "version": "11.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.FileExtensions",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.configuration.fileextensions@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -3721,9 +3892,47 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.configuration.json@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.Json",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.configuration.json@11.0.0",
       "type": "library",
       "version": "11.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.UserSecrets",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.configuration.usersecrets@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -3778,6 +3987,25 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.dependencyinjection@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.DependencyInjection",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.dependencyinjection@11.0.0",
       "type": "library",
       "version": "11.0.0"
@@ -3816,6 +4044,25 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.dependencyinjection.abstractions@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.DependencyInjection.Abstractions",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.dependencyinjection.abstractions@11.0.0",
       "type": "library",
       "version": "11.0.0"
@@ -3838,6 +4085,44 @@
       "purl": "nuget:microsoft.extensions.dependencymodel@10.0.0",
       "type": "library",
       "version": "10.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.DependencyModel",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.dependencymodel@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.diagnostics@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -3892,6 +4177,25 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.diagnostics.abstractions@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics.Abstractions",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.diagnostics.abstractions@11.0.0",
       "type": "library",
       "version": "11.0.0"
@@ -3930,9 +4234,47 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.fileproviders.abstractions@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.FileProviders.Abstractions",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.fileproviders.abstractions@11.0.0",
       "type": "library",
       "version": "11.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.FileProviders.Physical",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.fileproviders.physical@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -3968,9 +4310,47 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.filesystemglobbing@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.FileSystemGlobbing",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.filesystemglobbing@11.0.0",
       "type": "library",
       "version": "11.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Hosting",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.hosting@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -4009,6 +4389,25 @@
       "purl": "nuget:microsoft.extensions.hosting.abstractions@10.0.0",
       "type": "library",
       "version": "10.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Hosting.Abstractions",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.hosting.abstractions@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -4082,6 +4481,25 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.logging@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.logging@11.0.0",
       "type": "library",
       "version": "11.0.0"
@@ -4104,6 +4522,25 @@
       "purl": "nuget:microsoft.extensions.logging.abstractions@10.0.0",
       "type": "library",
       "version": "10.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging.Abstractions",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.logging.abstractions@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -4177,9 +4614,47 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.logging.configuration@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging.Configuration",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.logging.configuration@11.0.0",
       "type": "library",
       "version": "11.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging.Console",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.logging.console@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -4215,6 +4690,25 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.logging.debug@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging.Debug",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.logging.debug@11.0.0",
       "type": "library",
       "version": "11.0.0"
@@ -4234,9 +4728,47 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.logging.eventlog@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging.EventLog",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.logging.eventlog@11.0.0",
       "type": "library",
       "version": "11.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging.EventSource",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.logging.eventsource@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -4291,6 +4823,25 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.options@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Options",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.options@11.0.0",
       "type": "library",
       "version": "11.0.0"
@@ -4329,6 +4880,25 @@
           "value": "allowed"
         }
       ],
+      "purl": "nuget:microsoft.extensions.options.configurationextensions@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Options.ConfigurationExtensions",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
       "purl": "nuget:microsoft.extensions.options.configurationextensions@11.0.0",
       "type": "library",
       "version": "11.0.0"
@@ -4351,6 +4921,25 @@
       "purl": "nuget:microsoft.extensions.primitives@10.0.0",
       "type": "library",
       "version": "10.0.0"
+    },
+    {
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.Extensions.Primitives",
+      "properties": [
+        {
+          "name": "regent:compatibility",
+          "value": "allowed"
+        }
+      ],
+      "purl": "nuget:microsoft.extensions.primitives@10.0.1",
+      "type": "library",
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -4899,9 +5488,9 @@
           "value": "allowed"
         }
       ],
-      "purl": "nuget:system.diagnostics.eventlog@11.0.0",
+      "purl": "nuget:system.diagnostics.eventlog@10.0.1",
       "type": "library",
-      "version": "11.0.0"
+      "version": "10.0.1"
     },
     {
       "licenses": [
@@ -4918,9 +5507,9 @@
           "value": "allowed"
         }
       ],
-      "purl": "nuget:system.diagnostics.eventlog@6.0.0",
+      "purl": "nuget:system.diagnostics.eventlog@11.0.0",
       "type": "library",
-      "version": "6.0.0"
+      "version": "11.0.0"
     },
     {
       "licenses": [
