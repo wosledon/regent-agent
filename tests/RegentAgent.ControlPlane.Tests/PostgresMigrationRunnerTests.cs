@@ -317,8 +317,7 @@ public sealed class PostgresMigrationRunnerTests
         var testBuilder = new NpgsqlConnectionStringBuilder(dsn)
         {
             Database = databaseName,
-            SearchPath = "public",
-            Pooling = false
+            SearchPath = "public"
         };
         return (adminBuilder.ConnectionString, testBuilder.ConnectionString, databaseName);
     }
