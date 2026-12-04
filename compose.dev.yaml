@@ -18,9 +18,13 @@ services:
   tenant-dashboard:
     volumes:
       - ./apps/tenant-dashboard/dist:/usr/share/nginx/html:ro
+      - ./deploy/nginx-spa.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./deploy/nginx-telemetry-limits.conf:/etc/nginx/conf.d/00-telemetry-limits.conf:ro
   ops-console:
     volumes:
       - ./apps/ops-console/dist:/usr/share/nginx/html:ro
+      - ./deploy/nginx-ops-spa.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./deploy/nginx-telemetry-limits.conf:/etc/nginx/conf.d/00-telemetry-limits.conf:ro
 
 volumes:
   runner-data: {}
