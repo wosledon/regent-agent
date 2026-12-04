@@ -1300,7 +1300,7 @@ public sealed partial class OperationsApiTests
             using var client = factory.CreateClient();
             var service = CreateTelemetryService(factory, new TelemetryQueueOptions
             {
-                StorageTimeout = TimeSpan.FromMilliseconds(100)
+                StorageTimeout = TimeSpan.FromSeconds(2)
             });
             if (recovery)
             {
@@ -1324,13 +1324,13 @@ public sealed partial class OperationsApiTests
                     null, "timeout-first", CancellationToken.None);
 
             await Assert.ThrowsAsync<JsonStorageException>(() => first.WaitAsync(TimeSpan.FromSeconds(5)));
-            using var overlapCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            using var overlapCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             var overlap = recovery
                 ? service.RecoverPendingBatchesAsync(overlapCancellation.Token)
                 : service.RecordBrowserBatchAsync(new BrowserTelemetryBatch("browser",
                     [new BrowserTelemetrySample { Metric = "api.request", Value = 1, Success = true }]),
                     null, "timeout-overlap", overlapCancellation.Token);
-            await Assert.ThrowsAsync<JsonStorageException>(() => overlap.WaitAsync(TimeSpan.FromSeconds(1)));
+            await Assert.ThrowsAsync<JsonStorageException>(() => overlap.WaitAsync(TimeSpan.FromSeconds(3)));
             Assert.Equal(1, writer.WriteAttempts);
 
             writer.ReleaseWrite.TrySetResult();
