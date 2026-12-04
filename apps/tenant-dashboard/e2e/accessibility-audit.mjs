@@ -22,7 +22,7 @@ const tenantRoutes = [
 ];
 const opsRoutes = ['/', '/tenants', '/support-grants', '/backups', '/audit', '/platform', '/observability'];
 
-const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
 function summarize(violations) {
   return violations.map(violation => ({
