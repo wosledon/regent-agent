@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, ConfirmDialog, ContentContainer, DetailList, FormField, Grid, MetricCard, PageHeader, Select, Stack, StatusChip, Text, TextInput, createUuidV4, type ChipTone } from '@regent/ui-shared';
+import { Button, Card, ConfirmDialog, ContentContainer, DetailList, FormField, Grid, MetricCard, PageHeader, SegmentedControl, Select, Stack, StatusChip, Text, TextInput, createUuidV4, type ChipTone } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { useTranslation } from 'react-i18next';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
@@ -82,6 +82,7 @@ export function AgentGovernancePage() {
   const [reassignEmployeeId, setReassignEmployeeId] = useState('');
   const [reassignApprovalId, setReassignApprovalId] = useState('');
   const [reassignReason, setReassignReason] = useState('');
+  const [view, setView] = useState<'capability' | 'governance' | 'assets' | 'ledger'>('governance');
   const [confirmation, setConfirmation] = useState<AgentConfirmation | null>(null);
   const invalidate = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ['task-governance'] }),
@@ -185,6 +186,18 @@ export function AgentGovernancePage() {
         <Text variant="caption">{t('agentsPage.thisIsSessionDerivedCallerAuthorityItDoesNotGrantCapabilitiesRequiredByA')}</Text>
       </Card>
       {!canWriteTenant ? <LocalizedReadOnlyNotice description={t('agentsPage.writeRequired')} /> : null}
+      <SegmentedControl
+        value={view}
+        onChange={setView}
+        ariaLabel={t('agentsPage.workspaceSections')}
+        options={[
+          { value: 'capability', label: t('agentsPage.taskTypeAndCapability') },
+          { value: 'governance', label: t('agentsPage.governanceControls') },
+          { value: 'assets', label: t('agentsPage.assetsAndBaselines') },
+          { value: 'ledger', label: t('agentsPage.workLedger') }
+        ]}
+      />
+      {view === 'capability' ? (
       <Grid columns={2}>
       <Card padding="small" title={t('agentsPage.taskTypeAndCapability')}>
         <FormField label={t('agentsPage.taskType')}><TextInput value={taskType} onChange={setTaskType} disabled={writeDisabled || registerType.isPending} /></FormField>
@@ -237,6 +250,8 @@ export function AgentGovernancePage() {
         {confirmation?.kind !== 'publish' ? publishAssetFeedback : null}
       </Card>
     </Grid>
+      ) : null}
+    {view === 'governance' ? (
     <Grid columns={2}>
       <Card padding="small" title={t('agentsPage.toolDisclosure')}>
         <FormField label={t('agentsPage.toolName')}><TextInput value={toolName} onChange={setToolName} /></FormField>
@@ -273,6 +288,8 @@ export function AgentGovernancePage() {
         ]} />
       </Card>
     </Grid>
+      ) : null}
+    {view === 'assets' ? (
     <Card padding="small" title={t('agentsPage.onboardingBaselineAndPublicAssets')}>
       <Stack spacing={2}>
         <FormField label={t('common.employeeID')}><TextInput value={onboardingEmployeeId} onChange={setOnboardingEmployeeId} disabled={writeDisabled || onboarding.isPending} /></FormField>
@@ -291,6 +308,9 @@ export function AgentGovernancePage() {
         ]} />
       </Stack>
     </Card>
+      ) : null}
+    {view === 'ledger' ? (
+    <Stack spacing={2}>
     <Card padding="small" title={t('agentsPage.approvedTaskReassignment')}>
       <Stack spacing={2}>
         <FormField label={t('agentsPage.taskID')}><TextInput value={reassignTaskId} onChange={setReassignTaskId} disabled={writeDisabled || reassign.isPending} /></FormField>
@@ -309,6 +329,8 @@ export function AgentGovernancePage() {
         { id: 'score', header: t('agentsPage.weightedScore'), render: row => format.number(toFiniteNumber(row.weightedScore)) }
       ]} />
       </Card>
+    </Stack>
+      ) : null}
       <ConfirmDialog
         open={confirmation !== null && canWriteTenant}
         title={confirmationTitle}

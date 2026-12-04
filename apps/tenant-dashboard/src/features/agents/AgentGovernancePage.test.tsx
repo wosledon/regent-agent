@@ -48,6 +48,10 @@ beforeEach(() => {
   apiMocks.localization.mockResolvedValue({ locale: 'en-US', timeZone: 'UTC', currency: 'USD', version: 1 });
 });
 
+function openView(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }));
+}
+
 describe('AgentGovernancePage authoritative inputs', () => {
   it('shows read-only caller authority separately from policy requirements', async () => {
     renderPage(<AgentGovernancePage />);
@@ -83,6 +87,8 @@ describe('AgentGovernancePage authoritative inputs', () => {
 
   it('collects real capability scores instead of writing fixed demo values', async () => {
     renderPage(<AgentGovernancePage />);
+    await screen.findByRole('button', { name: 'Task type and capability' });
+    openView('Task type and capability');
     const assess = await screen.findByRole('button', { name: 'Assess capability' });
     expect(assess).toBeDisabled();
     fireEvent.change(field('Employee ID'), { target: { value: 'employee-1' } });
@@ -183,12 +189,21 @@ describe('AgentGovernancePage authoritative inputs', () => {
     renderPage(<AgentGovernancePage />);
 
     expect(await screen.findByText('Changes to task types, capability assessments, prompts, skills, onboarding baselines, tool policies, reviews, debates, and task reassignments require tenant.write. Tool disclosure remains available to valid members.')).toBeInTheDocument();
-    for (const name of ['Register task type', 'Assess capability', 'Create version', 'Save policy', 'Create review', 'Approve', 'Open debate', 'Create onboarding baseline', 'Reassign with approval']) {
+    for (const name of ['Save policy', 'Create review', 'Approve', 'Open debate']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    openView('Task type and capability');
+    for (const name of ['Register task type', 'Assess capability', 'Create version']) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
     for (const button of [...screen.getAllByRole('button', { name: 'Activate' }), ...screen.getAllByRole('button', { name: 'Publish' })]) {
       expect(button).toBeDisabled();
     }
+    openView('Assets & baselines');
+    expect(screen.getByRole('button', { name: 'Create onboarding baseline' })).toBeDisabled();
+    openView('Work ledger');
+    expect(screen.getByRole('button', { name: 'Reassign with approval' })).toBeDisabled();
+    openView('Governance controls');
     const disclose = screen.getByRole('button', { name: 'Disclose' });
     expect(disclose).toBeEnabled();
     fireEvent.click(disclose);
@@ -211,10 +226,13 @@ describe('AgentGovernancePage authoritative inputs', () => {
     authMocks.session = { ...authMocks.session, role: 'Member', capabilities: ['tenant.write'] };
     renderPage(<AgentGovernancePage />);
 
-    expect(await screen.findByRole('button', { name: 'Register task type' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Save policy' })).toBeEnabled();
     expect(screen.queryByText('Changes to task types, capability assessments, prompts, skills, onboarding baselines, tool policies, reviews, debates, and task reassignments require tenant.write. Tool disclosure remains available to valid members.')).not.toBeInTheDocument();
+    openView('Task type and capability');
+    expect(screen.getByRole('button', { name: 'Register task type' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Register task type' }));
     await waitFor(() => expect(apiMocks.registerTaskType).toHaveBeenCalledWith(expect.objectContaining({ taskType: 'engineering.implement' })));
+    openView('Governance controls');
     fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
     await waitFor(() => expect(apiMocks.setToolPolicy).toHaveBeenCalledOnce());
   });
@@ -226,10 +244,11 @@ describe('AgentGovernancePage authoritative inputs', () => {
     authMocks.session = session;
     renderPage(<AgentGovernancePage />);
 
-    expect(await screen.findByRole('button', { name: 'Register task type' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Save policy' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Save policy' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Disclose' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Disclose' }));
+    openView('Task type and capability');
+    expect(screen.getByRole('button', { name: 'Register task type' })).toBeDisabled();
     expect(apiMocks.discloseTools).not.toHaveBeenCalled();
     expect(apiMocks.registerTaskType).not.toHaveBeenCalled();
     expect(apiMocks.setToolPolicy).not.toHaveBeenCalled();
