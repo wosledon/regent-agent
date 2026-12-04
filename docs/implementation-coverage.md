@@ -4,7 +4,7 @@
 - 范围：FR-001～FR-090
 - 状态口径：已实现 = 当前用户约束的本地模式已完整验收，具备 API、页面和测试证据；部分实现 = 本地验收仍有缺口；未实现 = 当前无有效实现；已延后 = 决策明确不在当前范围。
 - 生产适配边界：OpenAI/Anthropic（含 SSE）、models.dev、S3/RustFS、Postgres KeyVault、GitHub/OIDC（含 state/PKCE/nonce）、OTLP/Elastic、审计锚定和 S3 备份已实现可插拔适配但默认不启用；ControlPlane schema 9 包含 003–009 迁移、243 个业务用户列与 29 个基线 `p`/`f`/`u`/`c` 目录约束中文注释（27 PK + 2 FK，基线 UNIQUE/CHECK 为 0；合成 UNIQUE/CHECK 测试分母为 31；唯一索引只计入 `indexes`；PG18 `contype='n'` 排除）、checksum 中断恢复、强制 RLS/精确策略启动校验和最小权限运行角色，其余真实组件、生产 WORM/异地备份和容器发布不表述为生产能力。逐模块结论见 [设计一致性审计](./design-conformance-audit.md)。
-- 本地验收汇总：90 项已实现、0 项明确延后、0 项部分实现、0 项未实现；真实支付、跨环境导入、容器与真实远程组件仍为生产边界。
+- 本地验收汇总：90 项已实现、0 项明确延后、0 项部分实现、0 项未实现；真实支付、跨环境导入、托管退出和真实远程组件仍为生产边界。2026-12-04 已在本机构建 6 个生产镜像，通过镜像密钥扫描与镜像冒烟，但未执行生产发布与升级回滚演练。
 
 | 编号 | 需求 | 状态 | 当前证据或缺口 |
 |---|---|---|---|
@@ -101,6 +101,6 @@
 
 ## 本地验收结论与生产后续
 
-- 当前用户约束的本地模式已完成 FR-001～FR-090 的 API、页面与自动化验收；真实支付、跨环境导入、托管退出、容器和真实远程组件保持生产边界。
-- 本地无 DSN 验证包括精确 .NET 10 Release 构建（0 警告、0 错误）、全量 .NET 测试 345 项通过/21 项 PostgreSQL 环境门控跳过/0 失败、Expand 与 Contract dry-run、workflow pin 检查、Tenant Dashboard TypeScript schema diff、文档校验和 `git diff --check`；跳过项不计为通过。CI 另在一次性 PostgreSQL 17/18 服务容器中执行真实迁移、RLS、权限和并发集成测试，并执行后端镜像 smoke build。未执行 live 或生产数据库迁移，也未执行生产容器发布；前端契约未改变，因此本地未运行前端 typecheck/test/build。其他既有场景与生产边界见 [设计一致性审计](./design-conformance-audit.md) 与 [场景试用矩阵](./scenario-trial-matrix.md)。
+- 当前用户约束的本地模式已完成 FR-001～FR-090 的 API、页面与自动化验收；真实支付、跨环境导入、托管退出、生产发布与升级回滚和真实远程组件保持生产边界。
+- 2026-12-04 本地验证：.NET 构建 0 警告/0 错误；Contracts 14、Gateway 73、ControlPlane 526 通过/50 项 PostgreSQL 环境门控跳过、Operations 6641 通过；前端 typecheck、ESLint、665 项单测、32+8 路由页面审计（0 页面错误/0 失败请求/0 溢出）和 38 页 WCAG 2.2 AA axe 扫描（0 违规）通过；`scripts/test-production-compose.py` 29 项、脚本单测 33 项、迁移 checksum 校验通过；6 个生产镜像构建、镜像密钥扫描与镜像冒烟通过。未执行 live 或生产 PostgreSQL 迁移、生产发布、升级回滚与异地组件验证。
 - 生产化后续包括真实远程 Provider/IdP、生产 Postgres 并发/迁移/回滚、RustFS 生产备份、OTLP/Elastic、生产 WORM/异地备份、真实支付、跨环境导入和容器发布验证；这些内容不改变当前本地验收范围，也不表述为已具备生产能力。

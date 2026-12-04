@@ -50,7 +50,7 @@
 | 13 Agent 聊天协作 | Agent Token、群成员、回复/@、证据、委派/交接/求助/打断状态机、安全点租约、只读过程面板 | 符合（本地） | 无 |
 | 14 模型评测回归 | 版本化评测、密封/污染检测、回归计划 | 符合（本地） | 真实模型回归未执行 |
 | 15 数据 Schema 与事务 | SQLite/JSON/对象存储、Outbox、SchemaVersion 9、Npgsql 基线、27 表/243 个业务用户列/29 个基线 `p`/`f`/`u`/`c` 约束（27 PK + 2 FK，基线 UNIQUE/CHECK 为 0；合成 UNIQUE/CHECK 测试分母为 31；唯一索引只计入 `indexes`；PG18 `contype='n'` 排除）/56 索引中文注释、24 表强制 RLS、MemoryEmbeddings HNSW、Positions.Path ltree/GiST、精确列与策略启动校验、迁移 checksum 中断恢复和最小权限运行角色 | 符合（本地；真实 PG 由 CI 门控） | CI 一次性 PostgreSQL 17/18 服务容器集成测试通过；生产/live 迁移及生产规模并发/混沌未验证 |
-| 16 部署升级迁移 | Compose pgvector Profile、全环境 Postgres 启动校验、空数据库 003–009 bootstrap、单会话 advisory-lock runner、checksum 漂移失败关闭与中断恢复、006 `p`/`f`/`u`/`c` 注释覆盖/幂等/结构不变、007/008/009 行业务行保留、005 无效层级回滚与最小权限授权、PostgreSQL 17/18 一次性服务容器 CI 矩阵 | 部分（生产） | Contract、不可变 Tag 与混版本回滚未在容器环境演练 |
+| 16 部署升级迁移 | Compose pgvector Profile、全环境 Postgres 启动校验、空数据库 003–009 bootstrap、单会话 advisory-lock runner、checksum 漂移失败关闭与中断恢复、006 `p`/`f`/`u`/`c` 注释覆盖/幂等/结构不变、007/008/009 行业务行保留、005 无效层级回滚与最小权限授权、PostgreSQL 17/18 一次性服务容器 CI 矩阵 | 部分（生产） | 本地 6 个生产镜像构建、镜像密钥扫描与镜像冒烟通过；Contract、不可变 Tag、混版本回滚与生产发布未演练 |
 | 17 可观测性与测试 | 四服务 OTel、严格脱敏、两个前端浏览器遥测、SLO/错误预算、L1～L3 告警确认/抑制/恢复、行动中心投影和 ES 状态展示 | 符合（本地真实 ES） | 生产 TLS/ILM、告警渠道与 24 小时 soak 未执行 |
 | 18 注入防御 | taint、TaskGrant、注入扫描、执行层鉴权 | 符合（本地） | 无 |
 | 19 记忆投毒纠错 | Finding、隔离、申诉、独立纠错、个人作者 ACL 保留、影响传播 | 符合（本地） | 无 |
@@ -73,7 +73,7 @@
 | 36 审批委托缺席 | 分级、协商、委托、SLA、超时拒绝 | 符合（本地） | 无 |
 | 37 国际化本地化 | zh-CN/en-US、IANA 时区、ISO 币种、翻译回退 | 部分（生产） | WCAG 2.2 AA 按 G-52 明确后置 |
 | 38 作息调度 | 工作窗口、低价窗口、假期、紧急唤醒 | 符合（本地） | 无 |
-| 39 CI/CD 与 Compose | GitHub Actions、不可变 Action SHA、supply-chain job、Tag、Compose Profile、校验脚本 | 符合（本地） | CI 使用一次性 PostgreSQL 17/18 服务容器并执行后端镜像 smoke build；生产/live 迁移与生产规模并发/混沌未验证 |
+| 39 CI/CD 与 Compose | GitHub Actions、不可变 Action SHA、supply-chain job、Tag、Compose Profile、校验脚本 | 符合（本地） | CI 使用一次性 PostgreSQL 17/18 服务容器并执行后端镜像 smoke build；本地完成 6 个生产镜像构建、密钥扫描与镜像冒烟；生产发布、升级回滚与生产规模并发/混沌未验证 |
 | 40 成本归属分摊 | Gateway 用量持久投影、原币账本、幂等、分摊、异常、项目预算 | 符合（本地） | 不做汇率换算 |
 | 41 内部通知 | 持久通知、分级、去重、SignalR 增强 | 符合（本地） | 仅站内 |
 | 42 内部 API 扩展 | Tool/MCP 边界、供应链准入、权限过滤 | 符合（本地） | 公共 API/SDK/Webhook 不在范围 |
@@ -96,10 +96,10 @@
 - Tenant Dashboard TypeScript schema 重新生成到临时文件并与 `apps/tenant-dashboard/src/lib/api-client/schema.d.ts` diff：通过。前端契约未改变，因此本轮未运行前端 typecheck/test/build。
 - `python3 scripts/validate-docs.py`：通过；文档链接、围栏、表格和 FR/BR/G/Q 编号有效。`.github/workflows/ci.yml` 与 `compose.yaml` YAML 解析通过。
 - `PostgresMigrationTests` 拥有 deparse、注释、PG18、UNIQUE/CHECK 和 RLS 回归：CI 的 PostgreSQL 17/18 一次性服务容器验证基线约束分母 29/29（27 PK + 2 FK，基线 UNIQUE/CHECK 为 0）、PG18 `contype='n'` 排除、合成 UNIQUE/CHECK 把分母提高到 31（唯一索引只计入 `indexes`）和真实约束注释缺失失败；`PostgresMigrationRunnerTests` 拥有 runner/checksum/恢复/tamper/lock 回归。CI 同时执行后端镜像 smoke build；未执行 live/生产迁移或生产规模并发/混沌演练。
-- `git diff --check`：通过。本轮未执行 live 或生产 PostgreSQL 迁移、生产容器发布或任何 Git 状态变更。
+- `git diff --check`：通过。本轮未执行 live 或生产 PostgreSQL 迁移、生产发布或升级回滚；已执行本地生产镜像构建、密钥扫描与镜像冒烟。
 
 ## 4. 审计结论
 
 - 当前用户约束下的 FR-001～FR-090 本地实现均已完成并通过自动化回归，没有剩余本地未实现模块。
-- 剩余 `部分（生产）` 项均需真实远程组件、生产数据库集成、真实支付、跨环境导入或容器发布验证，不能通过本地替身证明。
+- 剩余 `部分（生产）` 项均需真实远程组件、生产数据库集成、真实支付、跨环境导入或生产发布与升级回滚验证，不能通过本地替身证明。
 - 后续生产化必须按 01、03、15、16、17、27、31、47、49 的缺口逐项闭环，且不得把本文的本地结论改写成生产就绪。
