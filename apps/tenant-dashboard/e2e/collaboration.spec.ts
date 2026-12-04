@@ -29,7 +29,7 @@ test('collaboration workspace switches views and traces employee work', async ({
   await expect(page.getByText('Process timeline')).toBeVisible();
 
   await page.getByRole('button', { name: 'Office', exact: true }).click();
-  await page.getByRole('button', { name: 'Inspect Engineering Lead' }).click();
+  await page.getByRole('button', { name: /Engineering Lead/ }).first().click();
   await expect(page.getByText('Traceable process')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Employee timeline' })).toBeVisible();
   await page.screenshot({ path: '/tmp/regent-collaboration-trace.png', fullPage: true });
@@ -263,7 +263,7 @@ test('collaboration office remains usable on a mobile viewport', async ({ page }
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.goto('/organization/collaboration');
   await expect(page.getByRole('heading', { name: 'Office floor' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Inspect Engineering Lead' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Engineering Lead/ }).first()).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: '/tmp/regent-collaboration-mobile.png', fullPage: true });

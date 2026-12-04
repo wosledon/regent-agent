@@ -18,10 +18,9 @@ interface RoomButtonProps {
   node: CollaborationDisplayNode;
   selected: boolean;
   onSelect: (node: CollaborationNode) => void;
-  ariaLabel: string;
 }
 
-function RoomButton({ node, selected, onSelect, ariaLabel }: RoomButtonProps) {
+function RoomButton({ node, selected, onSelect }: RoomButtonProps) {
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const format = useTenantFormatting();
@@ -29,7 +28,6 @@ function RoomButton({ node, selected, onSelect, ariaLabel }: RoomButtonProps) {
     <Button
       tone={selected ? 'primary' : 'neutral'}
       onClick={() => onSelect(node)}
-      aria-label={ariaLabel}
       aria-pressed={selected}
       startIcon={<Icon name={node.type === 'Conversation' ? 'messages' : 'projects'} />}
       sx={{
@@ -85,7 +83,6 @@ export function OfficeView({ nodes, selectedId, onSelect }: OfficeViewProps) {
                       onClick={() => onSelect(employee)}
                       startIcon={<Avatar name={employee.label} status={employee.status} size="small" />}
                       sx={{ justifyContent: 'flex-start', textAlign: 'left', height: 'auto', minHeight: 64, p: 1.25, width: '100%', maxWidth: '100%' }}
-                      aria-label={t('collaborationPage.inspectEmployee', { name: employee.label })}
                       aria-pressed={selectedId === employee.id}
                     >
                       <Stack spacing={0.25} alignItems="flex-start" sx={{ minWidth: 0 }}>
@@ -112,7 +109,6 @@ export function OfficeView({ nodes, selectedId, onSelect }: OfficeViewProps) {
               node={conversation}
               selected={selectedId === conversation.id}
               onSelect={onSelect}
-              ariaLabel={t('collaborationPage.graphNodeLabel', { name: conversation.label, subtitle: conversation.subtitle })}
             />
           )) : <EmptyState title={t('collaborationPage.noMeetingRooms')} description={t('collaborationPage.createAGroupToStartASharedConversation')} compact />}
         </Card>
@@ -123,7 +119,6 @@ export function OfficeView({ nodes, selectedId, onSelect }: OfficeViewProps) {
               node={project}
               selected={selectedId === project.id}
               onSelect={onSelect}
-              ariaLabel={t('collaborationPage.graphNodeLabel', { name: project.label, subtitle: project.subtitle })}
             />
           )) : <EmptyState title={t('collaborationPage.noProjects')} description={t('collaborationPage.projectWorkWillAppearHere')} compact />}
         </Card>
