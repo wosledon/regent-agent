@@ -8,6 +8,7 @@ using RegentAgent.ControlPlane.Data;
 using RegentAgent.ControlPlane.Infrastructure;
 using RegentAgent.Contracts.Organization;
 using RegentAgent.Memory;
+using RegentAgent.Storage;
 using Xunit;
 
 namespace RegentAgent.ControlPlane.Tests;
@@ -99,6 +100,44 @@ public sealed class PostgresRuntimeSmokeTests
         finally
         {
             await CleanupAsync(connectionString, userId, tenantId, otherTenantId);
+        }
+    }
+
+    [PostgresFact]
+    public async Task Controlplane_postgres_tenant_export_round_trips_through_object_storage()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("REGENT_TEST_POSTGRES_DSN")!;
+        await PostgresTestSupport.AssertRuntimeRoleAsync(connectionString);
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        await using var factory = new ControlPlaneRuntimeFactory("Production", "Postgres", false, connectionString);
+        using var client = factory.CreateClient();
+        try
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            SetTenantContext(factory.Services.GetRequiredService<IHttpContextAccessor>(), tenantId);
+            var db = scope.ServiceProvider.GetRequiredService<RegentDbContext>();
+            db.Tenants.Add(new TenantRecord { Id = tenantId, Name = "synthetic-export", CompanyName = "Synthetic Export" });
+            db.Users.Add(new UserRecord { Id = userId, Email = $"synthetic-export-{userId:N}@example.test", DisplayName = "Synthetic Owner" });
+            db.Memberships.Add(new MembershipRecord { Id = Guid.NewGuid(), TenantId = tenantId, UserId = userId, Role = "Owner" });
+            await db.SaveChangesAsync();
+
+            var exports = scope.ServiceProvider.GetRequiredService<DataExportService>();
+            var created = await exports.CreateAsync(userId, tenantId, CancellationToken.None);
+            Assert.Equal("Completed", created.Status);
+            Assert.True(created.TableCount > 0);
+            var objects = scope.ServiceProvider.GetRequiredService<IObjectStore>();
+            Assert.NotNull(await objects.GetMetadataAsync(created.ObjectKey, CancellationToken.None));
+
+            var validated = await exports.ValidateAsync(userId, tenantId, created.Id, CancellationToken.None);
+            Assert.True(validated.Valid);
+            Assert.Equal(created.Sha256, validated.Sha256);
+            Assert.Contains(await exports.ListAsync(userId, tenantId, CancellationToken.None),
+                item => item.Id == created.Id && item.ValidatedAt is not null);
+        }
+        finally
+        {
+            await CleanupAsync(connectionString, userId, tenantId);
         }
     }
 

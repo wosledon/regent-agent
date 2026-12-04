@@ -89,7 +89,7 @@
 ## 3. 验证结果
 
 - v0.1.1（tag `2bd118f`）GitHub CI 全绿：backend 在一次性 PostgreSQL 17/18 服务容器中通过 Contracts 15、Gateway 77、ControlPlane 631 和 Operations 3,986 项测试（PostgreSQL 门控全开）；frontend 通过 OpenAPI schema 校验、ESLint、typecheck、877 项单测、生产构建、nginx 镜像校验和镜像密钥扫描；E2E 以 SQLite 后端串行执行 33 项 Playwright 用例并通过；supply-chain 与 docs 全部通过。
-- 本地一次性 PostgreSQL 冒烟：以 runtime 角色启动 ControlPlane，完成密码注册、会话 Cookie、租户导出（22 张表）、ZIP/SHA-256 校验、`validatedAt` 回写和列表回读；测试数据库与临时对象在验证后删除。
+- 本地一次性 PostgreSQL 冒烟：以 runtime 角色启动 ControlPlane，完成密码注册、会话 Cookie、租户导出（22 张表）、ZIP/SHA-256 校验、`validatedAt` 回写和列表回读；测试数据库与临时对象在验证后删除。该路径已固化为 `Controlplane_postgres_tenant_export_round_trips_through_object_storage`，当前 main 的 PostgreSQL 17/18 矩阵为 632 项。
 - 本地标准栈已按当前产物重新发布并复用容器重启，ControlPlane、Gateway、Operations、Tenant Dashboard 和 Ops Console 健康检查全部通过。未执行真实远程 Provider/IdP、生产 HTTPS 发布、生产规模并发/混沌和异地组件验证。
 - `DeliveryServiceTests.Self_review_and_unverified_key_claims_are_rejected`：通过；测试先种子化项目任务，再分别断言关键结论双源错误和自评审守卫错误。
 - `python3 -m py_compile scripts/migrate-postgres.py`、Expand dry-run、Contract dry-run：通过；dry-run 列出 003–009 与 contract 文件、SHA-256、事务并统计 RLS 声明；精确 RLS/策略由 PostgreSQL 集成测试和启动只读校验执行。
