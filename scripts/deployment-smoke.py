@@ -35,11 +35,17 @@ def register_tenant(client):
 
 def run_smoke_checks(client, auth, results):
     me, _ = client.expect("live-deployment", "auth-me", "GET", "/auth/me")
+    if (not isinstance(me, dict) or type(me.get("restricted")) is not bool
+            or not isinstance(me.get("allowed_actions"), list)
+            or not all(isinstance(action, str) and action.strip() for action in me["allowed_actions"])):
+        raise AssertionError("Session restriction scope is incomplete.")
+    if me["restricted"] or me["allowed_actions"]:
+        raise AssertionError("A newly registered standard session must be unrestricted.")
     access = me.get("effective_access") if isinstance(me, dict) else None
     required = {"can_read_chat", "can_read_collaboration", "collaboration_scope"}
     if not isinstance(access, dict) or not required <= set(access):
         raise AssertionError("Effective access is incomplete.")
-    ok(results, "auth/me", "effective_access_present=true;can_read_chat=true;can_read_collaboration=true")
+    ok(results, "auth/me", "restricted=false;allowed_actions=[];effective_access_present=true;can_read_chat=true;can_read_collaboration=true")
 
     compliance, _ = client.expect("live-deployment", "compliance-profile", "GET", "/v1/compliance/profile")
     if not isinstance(compliance, dict) or not compliance:

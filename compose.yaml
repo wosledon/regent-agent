@@ -24,7 +24,7 @@ services:
     volumes:
       - rustfs-data:/data
     ports:
-      - "9000:9000"
+      - "127.0.0.1:9000:9000"
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.120.0
@@ -33,7 +33,7 @@ services:
     volumes:
       - ./deploy/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
     ports:
-      - "4317:4317"
+      - "127.0.0.1:4317:4317"
 
   controlplane:
     build:
@@ -58,12 +58,15 @@ services:
       Runner__Token: "${Runner__Token:-}"
       Metering__Token: "${Metering__Token:-}"
       Observability__Profile: "${Observability__Profile:-local}"
+      Observability__MetricIntervalSeconds: "${Observability__MetricIntervalSeconds:-15}"
       Observability__OtlpEndpoint: "${Observability__OtlpEndpoint:-http://otel-collector:4317}"
-      AgentIdentity__KeyPath: "/data/secrets/agent-token.key"
+      AgentIdentity__KeyPath: "${AgentIdentity__KeyPath:-/data/secrets/agent-token.key}"
+      Identity__Mode: "${Identity__Mode:-local}"
+      Identity__AllowDemoLogin: "${Identity__AllowDemoLogin:-false}"
+      ModelCatalog__Mode: "${ModelCatalog__Mode:-local}"
       Frontend__Origins__0: "http://localhost:5173"
-      Frontend__Origins__1: "http://localhost:4173"
     ports:
-      - "5080:8080"
+      - "127.0.0.1:5080:8080"
     volumes:
       - agent-identity-data:/data/secrets
 
@@ -78,15 +81,21 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
       Gateway__ProviderMode: "${Gateway__ProviderMode:-local}"
+      Gateway__AdminToken: "${Gateway__AdminToken:-}"
       Gateway__ControlPlaneUrl: "${Gateway__ControlPlaneUrl:-http://controlplane:8080}"
       Gateway__MeteringToken: "${Metering__Token:-}"
       Gateway__KeyVault__Provider: "${Gateway__KeyVault__Provider:-local}"
       Gateway__KeyVault__ConnectionString: "${Gateway__KeyVault__ConnectionString:-}"
+      Gateway__KeyVault__Schema: "${Gateway__KeyVault__Schema:-keyvault}"
+      Gateway__KeyVault__Table: "${Gateway__KeyVault__Table:-model_keys}"
+      Gateway__KeyVault__CommandTimeoutSeconds: "${Gateway__KeyVault__CommandTimeoutSeconds:-15}"
+      Gateway__KeyVault__RequireTls: "${Gateway__KeyVault__RequireTls:-true}"
       Observability__Profile: "${Observability__Profile:-local}"
+      Observability__MetricIntervalSeconds: "${Observability__MetricIntervalSeconds:-15}"
       Observability__OtlpEndpoint: "${Observability__OtlpEndpoint:-http://otel-collector:4317}"
-      AgentIdentity__KeyPath: "/data/secrets/agent-token.key"
+      AgentIdentity__KeyPath: "${AgentIdentity__KeyPath:-/data/secrets/agent-token.key}"
     ports:
-      - "5081:8080"
+      - "127.0.0.1:5081:8080"
     volumes:
       - agent-identity-data:/data/secrets
     depends_on:
@@ -100,10 +109,13 @@ services:
         PROJECT: RegentAgent.Runner
     command: ["RegentAgent.Runner.dll"]
     environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_ENVIRONMENT: Development
       ControlPlane__BaseUrl: "http://controlplane:8080"
       Gateway__BaseUrl: "http://gateway:8080"
       Runner__Token: "${Runner__Token:-}"
       Observability__Profile: "${Observability__Profile:-local}"
+      Observability__MetricIntervalSeconds: "${Observability__MetricIntervalSeconds:-15}"
       Observability__OtlpEndpoint: "${Observability__OtlpEndpoint:-http://otel-collector:4317}"
     depends_on:
       - controlplane
@@ -119,10 +131,24 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
+      Operations__DeploymentId: "${DEPLOYMENT_ID:-}"
+      Operations__AllowedOrigins__0: "http://localhost:4173"
+      Telemetry__IngestToken: "${Telemetry__IngestToken:-}"
+      Telemetry__PendingBatchLimit: "${Telemetry__PendingBatchLimit:-1000}"
+      Telemetry__PendingSampleLimit: "${Telemetry__PendingSampleLimit:-50000}"
+      Telemetry__RetainedSampleLimit: "${Telemetry__RetainedSampleLimit:-100000}"
+      Telemetry__BrowserRateLimitPermitLimit: "${Telemetry__BrowserRateLimitPermitLimit:-60}"
+      Telemetry__BrowserRateLimitWindowSeconds: "${Telemetry__BrowserRateLimitWindowSeconds:-60}"
+      Telemetry__PendingPayloadByteLimit: "${Telemetry__PendingPayloadByteLimit:-16777216}"
+      Telemetry__PendingAgeLimit: "${Telemetry__PendingAgeLimit:-24:00:00}"
+      Telemetry__TerminalRetention: "${Telemetry__TerminalRetention:-24:00:00}"
+      Services__ControlPlane: "http://controlplane:8080"
+      Services__Gateway: "http://gateway:8080"
       Observability__Profile: "${Observability__Profile:-local}"
+      Observability__MetricIntervalSeconds: "${Observability__MetricIntervalSeconds:-15}"
       Observability__OtlpEndpoint: "${Observability__OtlpEndpoint:-http://otel-collector:4317}"
     ports:
-      - "5082:8080"
+      - "127.0.0.1:5082:8080"
 
   tenant-dashboard:
     build:
@@ -131,8 +157,10 @@ services:
       args:
         APP: "@regent/tenant-dashboard"
         HTML_DIR: apps/tenant-dashboard/dist
+    environment:
+      REGENT_TELEMETRY_INGEST_TOKEN: "${Telemetry__IngestToken:-}"
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     depends_on:
       - controlplane
 
@@ -144,8 +172,10 @@ services:
         APP: "@regent/ops-console"
         HTML_DIR: apps/ops-console/dist
         NGINX_CONF: deploy/nginx-ops-spa.conf
+    environment:
+      REGENT_TELEMETRY_INGEST_TOKEN: "${Telemetry__IngestToken:-}"
     ports:
-      - "4173:80"
+      - "127.0.0.1:4173:80"
     depends_on:
       - operations
 

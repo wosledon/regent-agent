@@ -5,6 +5,11 @@
 
 # dotenv files
 .env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+/compose.override.yaml
 
 # User-specific files
 *.rsuser
@@ -495,7 +500,7 @@ $RECYCLE.BIN/
 
 # Local runtime data
 data/
-backups/
+/backups/
 
 # Node / frontend
 node_modules/

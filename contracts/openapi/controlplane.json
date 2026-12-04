@@ -18384,6 +18384,8 @@
           "role",
           "auth_method",
           "session_kind",
+          "restricted",
+          "allowed_actions",
           "capabilities",
           "effective_access"
         ],
@@ -18407,6 +18409,15 @@
           },
           "session_kind": {
             "type": "string"
+          },
+          "restricted": {
+            "type": "boolean"
+          },
+          "allowed_actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "capabilities": {
             "type": "array",

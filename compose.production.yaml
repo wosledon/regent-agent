@@ -1,0 +1,184 @@
+# Runtime-only overlay. Build with compose.yaml and --env-file /dev/null so required
+# production origins and secrets are not build inputs.
+x-observability-environment: &observability-environment
+  Observability__Profile: "${Observability__Profile:-local}"
+  Observability__Signals__Metrics: "${Observability__Signals__Metrics:-true}"
+  Observability__Signals__Logs: "${Observability__Signals__Logs:-true}"
+  Observability__Signals__Traces: "${Observability__Signals__Traces:-true}"
+  Observability__MetricIntervalSeconds: "${Observability__MetricIntervalSeconds:-15}"
+  Observability__Sampling: "${Observability__Sampling:-0.1}"
+  Observability__Redaction: "${Observability__Redaction:-strict}"
+  Observability__OtlpEndpoint: "${Observability__OtlpEndpoint:-}"
+  Observability__Elasticsearch__Endpoint: "${Observability__Elasticsearch__Endpoint:-}"
+  Observability__Elasticsearch__Username: "${ELASTICSEARCH_USERNAME:-}"
+  Observability__Elasticsearch__Password: "${ELASTICSEARCH_PASSWORD:-}"
+  Observability__ServiceVersion: "${Observability__ServiceVersion:-local}"
+
+services:
+  production-config-guard:
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    profiles: !reset []
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    entrypoint: ["/bin/sh", "/validation/validate-production-runtime.sh"]
+    command: []
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?Set POSTGRES_USER to a non-default production database user}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a non-empty production database password}"
+      CONTROLPLANE_POSTGRES_DSN: "${CONTROLPLANE_POSTGRES_DSN:?Set CONTROLPLANE_POSTGRES_DSN to the migrated non-superuser ControlPlane runtime DSN}"
+      RUSTFS_ACCESS_KEY: "${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY to a non-empty production object-storage access key}"
+      RUSTFS_SECRET_KEY: "${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY to a non-empty production object-storage secret key}"
+      Runner__Token: "${Runner__Token:?Set Runner__Token to a non-empty production runner token}"
+      Metering__Token: "${Metering__Token:?Set Metering__Token to a non-empty production metering token}"
+      Gateway__AdminToken: "${Gateway__AdminToken:?Set Gateway__AdminToken to a non-empty production admin token}"
+      Gateway__KeyVault__Provider: postgres
+      Gateway__KeyVault__ConnectionString: "${Gateway__KeyVault__ConnectionString:?Set Gateway__KeyVault__ConnectionString to the independent TLS-enabled Gateway Postgres DSN}"
+      Gateway__KeyVault__RequireTls: "${Gateway__KeyVault__RequireTls:-true}"
+      Gateway__MasterKey: "${Gateway__MasterKey:?Set Gateway__MasterKey to the base64-encoded 32-byte production master key}"
+      Telemetry__IngestToken: "${Telemetry__IngestToken:?Set Telemetry__IngestToken to a non-empty proxy transport secret}"
+      CONTROLPLANE_FRONTEND_ORIGIN: "${CONTROLPLANE_FRONTEND_ORIGIN:?Set CONTROLPLANE_FRONTEND_ORIGIN to the exact HTTPS Tenant Dashboard origin}"
+      OPERATIONS_PUBLIC_ORIGIN: "${OPERATIONS_PUBLIC_ORIGIN:?Set OPERATIONS_PUBLIC_ORIGIN to the exact HTTPS Ops Console origin}"
+    volumes:
+      - ./scripts/validate-production-runtime.sh:/validation/validate-production-runtime.sh:ro
+
+  postgres:
+    profiles: !reset []
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-regent}"
+      POSTGRES_USER: "${POSTGRES_USER:?Set POSTGRES_USER to a non-default production database user}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a non-empty production database password}"
+    depends_on:
+      production-config-guard:
+        condition: service_completed_successfully
+
+  rustfs:
+    profiles: !reset []
+    environment:
+      RUSTFS_ACCESS_KEY: "${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY to a non-empty production object-storage access key}"
+      RUSTFS_SECRET_KEY: "${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY to a non-empty production object-storage secret key}"
+    ports: !reset []
+    depends_on:
+      production-config-guard:
+        condition: service_completed_successfully
+
+  otel-collector:
+    ports: !reset []
+    depends_on:
+      production-config-guard:
+        condition: service_completed_successfully
+
+  controlplane:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Identity__Mode: "${Identity__Mode:-local}"
+      Identity__AllowDemoLogin: 'false'
+      ModelCatalog__Mode: "${ModelCatalog__Mode:-local}"
+      Storage__Provider: Postgres
+      Storage__UseInMemory: 'false'
+      ConnectionStrings__Postgres: "${CONTROLPLANE_POSTGRES_DSN:?Set CONTROLPLANE_POSTGRES_DSN to the migrated non-superuser ControlPlane runtime DSN}"
+      Storage__ObjectProvider: S3
+      Storage__S3__ServiceUrl: "${Storage__S3__ServiceUrl:-http://rustfs:9000}"
+      Storage__S3__Region: "${Storage__S3__Region:-us-east-1}"
+      Storage__S3__Bucket: "${Storage__S3__Bucket:-regent-artifacts}"
+      Storage__S3__AccessKey: "${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY to a non-empty production object-storage access key}"
+      Storage__S3__SecretKey: "${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY to a non-empty production object-storage secret key}"
+      Storage__S3__ForcePathStyle: "${Storage__S3__ForcePathStyle:-true}"
+      Storage__S3__TimeoutSeconds: "${Storage__S3__TimeoutSeconds:-120}"
+      Storage__S3__MaxRetries: "${Storage__S3__MaxRetries:-2}"
+      Audit__AnchorProvider: "${Audit__AnchorProvider:-Local}"
+      Runner__Token: "${Runner__Token:?Set Runner__Token to a non-empty production runner token}"
+      Metering__Token: "${Metering__Token:?Set Metering__Token to a non-empty production metering token}"
+      Frontend__Origins__0: "${CONTROLPLANE_FRONTEND_ORIGIN:?Set CONTROLPLANE_FRONTEND_ORIGIN to the exact HTTPS Tenant Dashboard origin}"
+      Frontend__TenantUrl: "${CONTROLPLANE_FRONTEND_ORIGIN:?Set CONTROLPLANE_FRONTEND_ORIGIN to the exact HTTPS Tenant Dashboard origin}"
+      AgentIdentity__KeyPath: "${AgentIdentity__KeyPath:-/data/secrets/agent-token.key}"
+      Observability__ServiceName: regent-controlplane
+      <<: *observability-environment
+    ports: !reset []
+    volumes:
+      - controlplane-data:/app/data
+      - agent-identity-data:/data/secrets
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+
+  gateway:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Gateway__ProviderMode: "${Gateway__ProviderMode:-local}"
+      Gateway__AdminToken: "${Gateway__AdminToken:?Set Gateway__AdminToken to a non-empty production admin token}"
+      Gateway__ControlPlaneUrl: "http://controlplane:8080"
+      Gateway__MeteringToken: "${Metering__Token:?Set Metering__Token to a non-empty production metering token}"
+      Gateway__KeyVault__Provider: postgres
+      Gateway__KeyVault__ConnectionString: "${Gateway__KeyVault__ConnectionString:?Set Gateway__KeyVault__ConnectionString to the independent TLS-enabled Gateway Postgres DSN}"
+      Gateway__KeyVault__Schema: "${Gateway__KeyVault__Schema:-keyvault}"
+      Gateway__KeyVault__Table: "${Gateway__KeyVault__Table:-model_keys}"
+      Gateway__KeyVault__CommandTimeoutSeconds: "${Gateway__KeyVault__CommandTimeoutSeconds:-15}"
+      Gateway__KeyVault__RequireTls: "true"
+      Gateway__MasterKey: "${Gateway__MasterKey:?Set Gateway__MasterKey to the base64-encoded 32-byte production master key}"
+      AgentIdentity__KeyPath: "${AgentIdentity__KeyPath:-/data/secrets/agent-token.key}"
+      Observability__ServiceName: regent-gateway
+      <<: *observability-environment
+    ports: !reset []
+    volumes:
+      - gateway-data:/app/data
+      - agent-identity-data:/data/secrets
+
+  runner:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_ENVIRONMENT: Production
+      ControlPlane__BaseUrl: "http://controlplane:8080"
+      Gateway__BaseUrl: "http://gateway:8080"
+      Runner__Token: "${Runner__Token:?Set Runner__Token to a non-empty production runner token}"
+      Observability__ServiceName: regent-runner
+      <<: *observability-environment
+    volumes:
+      - runner-data:/app/data
+
+  operations:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Operations__AllowDemoLogin: 'false'
+      Operations__AllowedOrigins__0: !reset null
+      Operations__PublicOrigin: "${OPERATIONS_PUBLIC_ORIGIN:?Set OPERATIONS_PUBLIC_ORIGIN to the exact HTTPS Ops Console origin}"
+      Operations__DeploymentId: "${DEPLOYMENT_ID:-}"
+      Telemetry__IngestToken: "${Telemetry__IngestToken:?Set Telemetry__IngestToken to a non-empty proxy transport secret}"
+      Telemetry__PendingBatchLimit: "${Telemetry__PendingBatchLimit:-1000}"
+      Telemetry__PendingSampleLimit: "${Telemetry__PendingSampleLimit:-50000}"
+      Telemetry__RetainedSampleLimit: "${Telemetry__RetainedSampleLimit:-100000}"
+      Telemetry__BrowserRateLimitPermitLimit: "${Telemetry__BrowserRateLimitPermitLimit:-60}"
+      Telemetry__BrowserRateLimitWindowSeconds: "${Telemetry__BrowserRateLimitWindowSeconds:-60}"
+      Telemetry__PendingPayloadByteLimit: "${Telemetry__PendingPayloadByteLimit:-16777216}"
+      Telemetry__PendingAgeLimit: "${Telemetry__PendingAgeLimit:-24:00:00}"
+      Telemetry__TerminalRetention: "${Telemetry__TerminalRetention:-24:00:00}"
+      Services__ControlPlane: "http://controlplane:8080"
+      Services__Gateway: "http://gateway:8080"
+      Observability__ServiceName: regent-operations
+      <<: *observability-environment
+    ports: !reset []
+    volumes:
+      - operations-data:/app/data
+    depends_on:
+      production-config-guard:
+        condition: service_completed_successfully
+
+  tenant-dashboard:
+    environment:
+      REGENT_TELEMETRY_INGEST_TOKEN: "${Telemetry__IngestToken:?Set Telemetry__IngestToken to a non-empty proxy transport secret}"
+
+  ops-console:
+    environment:
+      REGENT_TELEMETRY_INGEST_TOKEN: "${Telemetry__IngestToken:?Set Telemetry__IngestToken to a non-empty proxy transport secret}"
+
+volumes:
+  controlplane-data:
+  gateway-data:
+  runner-data:
+  operations-data:

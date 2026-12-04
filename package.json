@@ -6,7 +6,7 @@
   "scripts": {
     "build": "corepack pnpm -r build",
     "typecheck": "corepack pnpm -r typecheck",
-    "test": "corepack pnpm -r test",
+    "test": "corepack pnpm -r --workspace-concurrency=1 test",
     "test:e2e": "corepack pnpm --filter @regent/tenant-dashboard test:e2e",
     "lint": "eslint ."
   },

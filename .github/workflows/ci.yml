@@ -41,6 +41,8 @@ jobs:
       - run: dotnet build RegentAgent.slnx --no-restore --configuration Release
       - name: Build backend image smoke test
         run: docker build --file deploy/Dockerfile.backend --build-arg PROJECT=RegentAgent.ControlPlane --tag regent-agent-backend:smoke .
+      - name: Scan backend image for shipped credentials
+        run: python3 tests/scripts/validate_image_secrets.py --image regent-agent-backend:smoke
       - name: Prepare PostgreSQL runtime role and schema
         env:
           REGENT_POSTGRES_DSN: "host=localhost port=5432 dbname=regent_test user=postgres password=postgres"
@@ -71,6 +73,25 @@ jobs:
       - run: corepack pnpm typecheck
       - run: corepack pnpm test
       - run: corepack pnpm build
+      - name: Build frontend images for nginx runtime validation
+        run: |
+          docker build --file deploy/Dockerfile.frontend \
+            --build-arg APP=@regent/tenant-dashboard \
+            --build-arg HTML_DIR=apps/tenant-dashboard/dist \
+            --tag regent-agent-tenant-dashboard:smoke .
+          docker build --file deploy/Dockerfile.frontend \
+            --build-arg APP=@regent/ops-console \
+            --build-arg HTML_DIR=apps/ops-console/dist \
+            --build-arg NGINX_CONF=deploy/nginx-ops-spa.conf \
+            --tag regent-agent-ops-console:smoke .
+      - name: Validate nginx defaults and telemetry templates against built images
+        run: |
+          python3 tests/nginx/validate_telemetry_templates.py --image regent-agent-tenant-dashboard:smoke
+          python3 tests/nginx/validate_telemetry_templates.py --image regent-agent-ops-console:smoke
+      - name: Scan frontend images for shipped credentials
+        run: |
+          python3 tests/scripts/validate_image_secrets.py --image regent-agent-tenant-dashboard:smoke
+          python3 tests/scripts/validate_image_secrets.py --image regent-agent-ops-console:smoke
 
   e2e:
     runs-on: ubuntu-latest
@@ -135,6 +156,8 @@ jobs:
       - run: corepack enable
       - run: corepack pnpm install --frozen-lockfile
       - run: python3 scripts/check-workflow-pins.py
+      - name: Validate production Compose overlay
+        run: python3 scripts/test-production-compose.py -v
       - run: python3 scripts/generate-license-inventory.py --check
       - run: python3 scripts/check-vulnerabilities.py
       - run: python3 scripts/check-migration-checksums.py
@@ -142,6 +165,8 @@ jobs:
         run: |
           python3 scripts/source-manifest.py --output source-manifest.json
           python3 scripts/source-manifest.py --check source-manifest.json
+      - name: Run S-10 backup contract tests
+        run: python3 -m unittest discover -s scripts -p test_s10_backup.py -v
       - run: python3 -m unittest discover -s tests/scripts -v
       - run: python3 scripts/migrate-postgres.py --dry-run
       - run: python3 scripts/migrate-postgres.py --phase contract --dry-run
