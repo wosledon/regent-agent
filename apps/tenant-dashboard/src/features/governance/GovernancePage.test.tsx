@@ -43,9 +43,11 @@ describe('GovernancePage write permissions', () => {
     expect(await screen.findByText('Credential exposure')).toBeInTheDocument();
     expect(screen.getByText(/Your current role can view this data but does not have permission to make changes/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Record containment' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Register immutable tool' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Sign evidence' })).toBeDisabled();
     expect(field('Containment action')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tool supply chain' }));
+    expect(screen.getByRole('button', { name: 'Register immutable tool' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Content safety' }));
+    expect(screen.getByRole('button', { name: 'Sign evidence' })).toBeDisabled();
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Incident' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Credential exposure' }));

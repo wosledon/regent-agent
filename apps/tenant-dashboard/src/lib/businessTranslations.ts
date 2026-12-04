@@ -853,6 +853,7 @@ export const businessCopy = {
   "settingsPage.sessionsAndAccess": { zh: "会话与访问", en: "Sessions & access" },
   "settingsPage.dataAndExport": { zh: "数据与导出", en: "Data & export" },
   "modelsPage.workspaceSections": { zh: "模型工作区", en: "Model workspace sections" },
+  "governancePage.workspaceSections": { zh: "治理工作区", en: "Governance workspace sections" },
   "modelsPage.addCatalogModel": { zh: "Add catalog model", en: "Add catalog model" },
   "modelsPage.addCatalogModelDescription": { zh: "手动登记目录模型；版本、协议和币种用于后续定价、轮换与绑定。", en: "Register a catalog model manually; version, protocol and currency drive later pricing, rotation and binding." },
   "modelsPage.addModel": { zh: "Add model", en: "Add model" },

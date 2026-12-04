@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button, Card, ConfirmDialog, ContentContainer, FormField, Grid, MetricCard,
-  PageHeader, Select, Stack, StatusChip, Text, TextInput, createUuidV4
+  PageHeader, SegmentedControl, Select, Stack, StatusChip, Text, TextInput, createUuidV4
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +53,7 @@ export function GovernancePage() {
   const [contentText, setContentText] = useState('');
   const [appealReason, setAppealReason] = useState('');
   const [incidentId, setIncidentId] = useState('');
+  const [view, setView] = useState<'tools' | 'incidents' | 'content'>('incidents');
   const [actionIncidentId, setActionIncidentId] = useState('');
   const [containmentAction, setContainmentAction] = useState('');
   const [recoverySummary, setRecoverySummary] = useState('');
@@ -148,6 +149,17 @@ export function GovernancePage() {
           <MetricCard label={t('governancePage.approvalAbsenceDelegation')} value={state?.approvalDelegations?.length ?? 0} icon="approval" />
           <MetricCard label={t('governancePage.contentSafety')} value={state?.contentFindings?.length ?? 0} icon="audit" tone={(state?.contentFindings?.length ?? 0) > 0 ? 'warning' : 'default'} />
         </Grid>
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          ariaLabel={t('governancePage.workspaceSections')}
+          options={[
+            { value: 'tools', label: t('governancePage.toolSupplyChain') },
+            { value: 'incidents', label: t('governancePage.securityIncident') },
+            { value: 'content', label: t('governancePage.contentSafety') }
+          ]}
+        />
+        {view === 'tools' ? (
         <Grid columns={2}>
         <Card padding="small" title={t('governancePage.toolSupplyChain')}>
           <FormField label={t('governancePage.toolName')}><TextInput value={toolName} onChange={setToolName} placeholder={t('governancePage.researchSearch')} disabled={writeDisabled} /></FormField>
@@ -179,6 +191,8 @@ export function GovernancePage() {
           <LocalizedMutationFeedback mutation={redact} showSuccess={false} />
         </Card>
       </Grid>
+        ) : null}
+      {view === 'incidents' ? (
       <Grid columns={2}>
         <Card padding="small" title={t('governancePage.securityIncident')}>
           <FormField label={t('common.title')}><TextInput value={incidentTitle} onChange={setIncidentTitle} placeholder={t('governancePage.credentialExposure')} disabled={writeDisabled} /></FormField>
@@ -216,6 +230,8 @@ export function GovernancePage() {
           ]} />
         </Card>
       </Grid>
+      ) : null}
+      {view === 'content' ? (
       <Grid columns={2}>
         <Card padding="small" title={t('governancePage.contentSafety')}>
           <FormField label={t('governancePage.contentReference')}><TextInput value={contentRef} onChange={setContentRef} disabled={writeDisabled} /></FormField>
@@ -248,6 +264,7 @@ export function GovernancePage() {
           <LocalizedMutationFeedback mutation={verifyEvidence} showSuccess={false} />
         </Card>
         </Grid>
+        ) : null}
         <ConfirmDialog
           open={canWriteTenant && pendingToolAdmission !== null}
           title={t('governancePage.admit')}
