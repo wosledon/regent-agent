@@ -123,8 +123,8 @@ jobs:
           dotnet run --project src/RegentAgent.Operations/RegentAgent.Operations.csproj --no-build --configuration Release &
           echo $! > /tmp/operations.pid
       - run: corepack pnpm --filter @regent/tenant-dashboard exec playwright install --with-deps chromium
-      - run: corepack pnpm --filter @regent/tenant-dashboard dev &
-      - run: corepack pnpm --filter @regent/ops-console dev &
+      - run: corepack pnpm --filter @regent/tenant-dashboard exec vite --host 127.0.0.1 &
+      - run: corepack pnpm --filter @regent/ops-console exec vite --host 127.0.0.1 &
       - run: |
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:5080/health/ready >/dev/null && \
