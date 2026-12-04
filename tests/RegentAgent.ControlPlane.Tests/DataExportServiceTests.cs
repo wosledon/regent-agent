@@ -101,6 +101,7 @@ public sealed class DataExportServiceTests
             var createTask = service.CreateAsync(user, tenant, CancellationToken.None);
             await objects.PutStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var purgeTask = purge.PurgeAsync(tenant, CancellationToken.None);
+            await Task.Delay(TimeSpan.FromMilliseconds(150));
             objects.AllowPut.TrySetResult();
 
             var export = await createTask;

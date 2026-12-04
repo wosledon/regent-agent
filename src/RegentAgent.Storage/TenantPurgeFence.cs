@@ -85,12 +85,7 @@ public sealed class TenantPurgeFence
 
         try
         {
-            while (!drain.IsCompleted)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                await drain.WaitAsync(TimeSpan.FromMilliseconds(50), cancellationToken).ConfigureAwait(false);
-            }
-            await drain.ConfigureAwait(false);
+            await drain.WaitAsync(cancellationToken).ConfigureAwait(false);
             return new TenantPurgeOperationLease(state);
         }
         catch
