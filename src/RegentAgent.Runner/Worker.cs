@@ -20,13 +20,9 @@ public sealed class Worker(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var control = clients.CreateClient("controlplane");
-        using (var register = CreateControlRequest(HttpMethod.Post, "/internal/runners/register"))
-        {
-            register.Content = JsonContent.Create(new RunnerRegistration(runnerId, ["local", "documentation", "research"]));
-            using var response = await control.SendAsync(register, stoppingToken);
-            response.EnsureSuccessStatusCode();
-        }
+        await RegisterWithRetryAsync(control, stoppingToken);
 
+        var retryDelay = TimeSpan.FromSeconds(2);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -41,7 +37,8 @@ public sealed class Worker(
                 using var response = await control.SendAsync(request, stoppingToken);
                 if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
+                    retryDelay = TimeSpan.FromSeconds(2);
+                    await Task.Delay(retryDelay, stoppingToken);
                     continue;
                 }
                 response.EnsureSuccessStatusCode();
@@ -58,6 +55,7 @@ public sealed class Worker(
                 completeRequest.Content = JsonContent.Create(new TaskCompletion(task.LeaseToken, result.Output, result.Status, evidence));
                 using var completeResponse = await control.SendAsync(completeRequest, stoppingToken);
                 completeResponse.EnsureSuccessStatusCode();
+                retryDelay = TimeSpan.FromSeconds(2);
                 logger.LogInformation("Completed task {TaskId} as employee Agent {EmployeeId}.", task.TaskId, task.EmployeeId);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -66,8 +64,36 @@ public sealed class Worker(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Runner iteration failed; retrying.");
-                await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+                logger.LogWarning(ex, "Runner iteration failed; retrying in {DelaySeconds}s.", retryDelay.TotalSeconds);
+                await Task.Delay(retryDelay, stoppingToken);
+                retryDelay = TimeSpan.FromSeconds(Math.Min(retryDelay.TotalSeconds * 2, 30));
+            }
+        }
+    }
+
+    private async Task RegisterWithRetryAsync(HttpClient control, CancellationToken stoppingToken)
+    {
+        var retryDelay = TimeSpan.FromSeconds(1);
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                using var register = CreateControlRequest(HttpMethod.Post, "/internal/runners/register");
+                register.Content = JsonContent.Create(new RunnerRegistration(runnerId, ["local", "documentation", "research"]));
+                using var response = await control.SendAsync(register, stoppingToken);
+                response.EnsureSuccessStatusCode();
+                return;
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Runner registration failed; retrying in {DelaySeconds}s.",
+                    retryDelay.TotalSeconds);
+                await Task.Delay(retryDelay, stoppingToken);
+                retryDelay = TimeSpan.FromSeconds(Math.Min(retryDelay.TotalSeconds * 2, 30));
             }
         }
     }
