@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LoadingState, buildLoginPath } from '@regent/ui-shared';
@@ -20,21 +20,29 @@ import {
   canWriteOperationsSupport,
   canWriteOperationsTenants
 } from './lib/operationsPermissions';
-import { AuditPage } from './pages/AuditPage';
-import { BackupsPage } from './pages/BackupsPage';
 import { LoginPage } from './pages/LoginPage';
-import { OverviewPage } from './pages/OverviewPage';
-import { ObservabilityPage } from './pages/ObservabilityPage';
 import { StatusPage } from './pages/StatusPage';
-import { SupportPage } from './pages/SupportPage';
-import { TenantDetailPage } from './pages/TenantDetailPage';
-import { TenantsPage } from './pages/TenantsPage';
+
+const AuditPage = lazy(() => import('./pages/AuditPage').then(module => ({ default: module.AuditPage })));
+const BackupsPage = lazy(() => import('./pages/BackupsPage').then(module => ({ default: module.BackupsPage })));
+const OverviewPage = lazy(() => import('./pages/OverviewPage').then(module => ({ default: module.OverviewPage })));
+const ObservabilityPage = lazy(() => import('./pages/ObservabilityPage').then(module => ({ default: module.ObservabilityPage })));
+const SupportPage = lazy(() => import('./pages/SupportPage').then(module => ({ default: module.SupportPage })));
+const TenantDetailPage = lazy(() => import('./pages/TenantDetailPage').then(module => ({ default: module.TenantDetailPage })));
+const TenantsPage = lazy(() => import('./pages/TenantsPage').then(module => ({ default: module.TenantsPage })));
+
+function RouteFallback() {
+  const { t } = useTranslation();
+  return <LoadingState label={t('common.loading')} />;
+}
 
 export function App() {
-  return <Routes>
-    <Route path="/status" element={<StatusPage />} />
-    <Route path="*" element={<AuthProvider><OperationsRoutes /></AuthProvider>} />
-  </Routes>;
+  return <Suspense fallback={<RouteFallback />}>
+    <Routes>
+      <Route path="/status" element={<StatusPage />} />
+      <Route path="*" element={<AuthProvider><OperationsRoutes /></AuthProvider>} />
+    </Routes>
+  </Suspense>;
 }
 
 function OperationsRoutes() {
