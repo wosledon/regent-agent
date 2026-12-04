@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button, Card, ConfirmDialog, ContentContainer, DetailList, FilterBar, FormField, Grid,
-  MetricCard, PageHeader, SectionHeader, Select, Stack, StatusChip, Text, TextInput, createUuidV4
+  MetricCard, PageHeader, SectionHeader, SegmentedControl, Select, Stack, StatusChip, Text, TextInput, createUuidV4
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { useTranslation } from 'react-i18next';
@@ -38,8 +38,13 @@ export function ModelsPage() {
   const [employeeId, setEmployeeId] = useState('');
   const [reasoning, setReasoning] = useState('medium');
   const [contractTestRevision, setContractTestRevision] = useState(0);
-  const [catalogModelId, setCatalogModelId] = useState('');
+  const [addProvider, setAddProvider] = useState('OpenAI');
+  const [addModelId, setAddModelId] = useState('');
+  const [addVersion, setAddVersion] = useState('1');
+  const [addProtocol, setAddProtocol] = useState('OpenAI');
+  const [addCurrency, setAddCurrency] = useState('USD');
   const [deleteTarget, setDeleteTarget] = useState<{ provider: string; modelId: string } | null>(null);
+  const [view, setView] = useState<'catalog' | 'bindings' | 'events'>('catalog');
   const [dirtyFields, setDirtyFields] = useState<Partial<Record<ModelDraftField, ModelDraftValue>>>({});
   const selected = requestedProvider === null
     ? models[0] ?? null
@@ -103,13 +108,17 @@ export function ModelsPage() {
   });
   const addModel = useMutation({
     mutationFn: () => runWrite(() => api.addModel({
-      provider, modelId: catalogModelId.trim(), version: catalogVersion, protocol,
+      provider: addProvider, modelId: addModelId.trim(), version: addVersion.trim(), protocol: addProtocol,
       priceState: 'Unpriced', inputPricePerMillion: null, outputPricePerMillion: null,
-      currency: currency.trim(), tier: 'Unassigned', source: 'manual-catalog'
+      currency: addCurrency.trim(), tier: 'Unassigned', source: 'manual-catalog'
     })),
     onSuccess: async () => {
-      setCatalogModelId('');
-      clearDirtyFields('catalogVersion', 'protocol', 'currency');
+      const addedProvider = addProvider;
+      const addedModelId = addModelId.trim();
+      setAddModelId('');
+      setRequestedProvider(addedProvider);
+      setRequestedModelId(addedModelId);
+      setContractTestRevision(current => current + 1);
       await invalidate();
     }
   });
@@ -151,11 +160,11 @@ export function ModelsPage() {
     : hasForeignDraft(['bindingVersion', 'protocol']) ? t('modelsPage.bindingForeignDraft')
       : localizedRequiredTextError(employeeId, t('common.employeeID'), t)
         ?? localizedPositiveIntegerError(bindingVersion, t('common.version'), t);
-  const addError = localizedRequiredTextError(catalogModelId, t('modelsPage.modelID'), t)
-    ?? localizedPositiveIntegerError(catalogVersion, t('common.version'), t)
-    ?? localizedCurrencyError(currency, t)
-    ?? (!modelProviders.includes(protocol) ? t('modelsPage.supportedProtocol') : null)
-    ?? (hasForeignDraft(['protocol', 'catalogVersion', 'currency']) ? t('modelsPage.catalogForeignDraft') : null);
+  const addError = localizedRequiredTextError(addModelId, t('modelsPage.modelID'), t)
+    ?? localizedPositiveIntegerError(addVersion, t('common.version'), t)
+    ?? localizedCurrencyError(addCurrency, t)
+    ?? (!modelProviders.includes(addProvider) ? t('modelsPage.supportedProtocol') : null)
+    ?? (!modelProviders.includes(addProtocol) ? t('modelsPage.supportedProtocol') : null);
   const rotationError = !selected ? t('modelsPage.selectCatalogModel')
     : hasForeignDraft(['protocol', 'catalogVersion']) ? t('modelsPage.rotationForeignDraft')
       : localizedPositiveIntegerError(catalogVersion, t('common.version'), t)
@@ -198,6 +207,18 @@ export function ModelsPage() {
           />
         </Grid>
 
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          ariaLabel={t('modelsPage.workspaceSections')}
+          options={[
+            { value: 'catalog', label: t('modelsPage.modelCatalog') },
+            { value: 'bindings', label: t('modelsPage.employeeBindings') },
+            { value: 'events', label: t('modelsPage.unavailableModelEvents') }
+          ]}
+        />
+
+        {view === 'catalog' ? (
         <Stack direction="row" spacing={3} wrap alignItems="flex-start">
           <Stack sx={{ flex: '1 1 580px', minWidth: 0 }}>
             <SectionHeader title={t('modelsPage.modelCatalog')} />
@@ -257,26 +278,29 @@ export function ModelsPage() {
               <Grid columns={2}>
                 <Select
                   label={t('common.provider')}
-                  value={provider}
+                  value={addProvider}
                   disabled={writeDisabled || draftMutationPending}
-                  onChange={value => selectModel(value, models.find(model => model.provider === value)?.modelId ?? '')}
-                  options={[{ value: '', label: t('modelsPage.selectProvider') }, ...modelProviders.map(value => ({ value, label: domainLabel(value) }))]}
+                  onChange={setAddProvider}
+                  options={modelProviders.map(value => ({ value, label: domainLabel(value) }))}
                 />
                 <FormField label={t('modelsPage.modelID')}>
-                  <TextInput value={catalogModelId} disabled={writeDisabled || draftMutationPending} onChange={setCatalogModelId} />
+                  <TextInput value={addModelId} disabled={writeDisabled || draftMutationPending} onChange={setAddModelId} />
                 </FormField>
                 <FormField label={t('common.version')}>
-                  <TextInput value={catalogVersion} disabled={writeDisabled || draftMutationPending} onChange={value => markDirty('catalogVersion', value)} />
+                  <TextInput value={addVersion} disabled={writeDisabled || draftMutationPending} onChange={setAddVersion} />
                 </FormField>
                 <Select
                   label={t('modelsPage.protocol')}
-                  value={protocol}
+                  value={addProtocol}
                   disabled={writeDisabled || draftMutationPending}
-                  onChange={value => markDirty('protocol', value)}
+                  onChange={setAddProtocol}
                   options={modelProviders.map(value => ({ value, label: domainLabel(value) }))}
                 />
+                <FormField label={t('common.currency')}>
+                  <TextInput value={addCurrency} disabled={writeDisabled || draftMutationPending} onChange={setAddCurrency} />
+                </FormField>
               </Grid>
-              <Text variant="caption">{t('modelsPage.versionAndProtocolAlsoConfigureRotationForTheSelectedCatalogModel')}</Text>
+              <Text variant="caption">{t('modelsPage.addCatalogModelDescription')}</Text>
               <Stack direction="row" spacing={1} wrap>
                 <Button onClick={() => addModel.mutate()} disabled={writeDisabled || !!addError || draftMutationPending} loading={addModel.isPending}>
                   {t('modelsPage.addModel')}
@@ -372,8 +396,14 @@ export function ModelsPage() {
               </Button>
               {rotationError ? <Text color="error">{rotationError}</Text> : null}
               <LocalizedMutationFeedback mutation={rotateModel} successMessage={t('modelsPage.modelRotationSaved')} />
+              {selected ? <ModelContractTest key={contractTestKey} provider={provider} modelId={modelId} /> : null}
             </Card>
+          </Stack>
+        </Stack>
+        ) : null}
 
+        {view === 'bindings' ? (
+          <Stack spacing={3}>
             <Card title={t('modelsPage.employeeBinding')} headingLevel="h3" padding="small" action={bindingDirty ? <StatusChip label={t('common.domain.draft')} tone="warning" /> : undefined}>
               <Grid columns={2}>
                 <FormField label={t('common.employeeID')}>
@@ -402,26 +432,24 @@ export function ModelsPage() {
               </Button>
               {bindingError ? <Text color="error">{bindingError}</Text> : null}
               <LocalizedMutationFeedback mutation={bind} successMessage={t('modelsPage.employeeBindingSaved')} />
-              {selected ? <ModelContractTest key={contractTestKey} provider={provider} modelId={modelId} /> : null}
+            </Card>
+            <Card title={t('modelsPage.employeeBindings')} headingLevel="h3" padding="small">
+              <LocalizedDataTable
+                rows={bindings}
+                getRowId={row => row.employeeId ?? ''}
+                density="compact"
+                columns={[
+                  { id: 'employee', header: t('modelsPage.employee'), render: row => <Text variant="mono">{row.employeeId ?? ''}</Text> },
+                  { id: 'model', header: t('common.model'), render: row => `${row.provider ?? ''}/${row.modelId ?? ''}` },
+                  { id: 'version', header: t('common.version'), render: row => row.version ?? '', numeric: true },
+                  { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone="neutral" /> }
+                ]}
+              />
             </Card>
           </Stack>
-        </Stack>
+        ) : null}
 
-        {foreignDraft ? <Text color="error">{t('modelsPage.someDraftFieldsStillContainEditsFromAnotherModelTheyArePreservedButRelat')}</Text> : null}
-        <Grid columns={2}>
-          <Card title={t('modelsPage.employeeBindings')} headingLevel="h3" padding="small">
-            <LocalizedDataTable
-              rows={bindings}
-              getRowId={row => row.employeeId ?? ''}
-              density="compact"
-              columns={[
-                { id: 'employee', header: t('modelsPage.employee'), render: row => <Text variant="mono">{row.employeeId ?? ''}</Text> },
-                { id: 'model', header: t('common.model'), render: row => `${row.provider ?? ''}/${row.modelId ?? ''}` },
-                { id: 'version', header: t('common.version'), render: row => row.version ?? '', numeric: true },
-                { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone="neutral" /> }
-              ]}
-            />
-          </Card>
+        {view === 'events' ? (
           <Card title={t('modelsPage.unavailableModelEvents')} headingLevel="h3" padding="small">
             <LocalizedDataTable
               rows={unavailableEvents}
@@ -435,7 +463,9 @@ export function ModelsPage() {
               ]}
             />
           </Card>
-        </Grid>
+        ) : null}
+
+        {foreignDraft ? <Text color="error">{t('modelsPage.someDraftFieldsStillContainEditsFromAnotherModelTheyArePreservedButRelat')}</Text> : null}
 
         <ConfirmDialog
           open={deleteTarget !== null}

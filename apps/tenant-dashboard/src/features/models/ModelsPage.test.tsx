@@ -53,8 +53,9 @@ describe('ModelsPage catalog drafts', () => {
     renderPage(<ModelsPage />);
     expect(await screen.findByDisplayValue('1.5')).toBeInTheDocument();
     expect(screen.getByDisplayValue('2.5')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('USD')).toBeInTheDocument();
-    expect(screen.getAllByDisplayValue('3')).toHaveLength(3);
+    expect(field('Currency', 1)).toHaveValue('USD');
+    expect(screen.getAllByDisplayValue('3')).toHaveLength(1);
+    expect(screen.getByDisplayValue('1')).toBeInTheDocument();
     expect(screen.getAllByRole('combobox', { name: 'Protocol' })[0]).toHaveTextContent('OpenAI');
     expect(screen.getByRole('combobox', { name: 'Tier' })).toHaveTextContent('cheap');
   });
@@ -68,8 +69,8 @@ describe('ModelsPage catalog drafts', () => {
 
     expect(input).toHaveValue('9');
     expect(field('Output price / million')).toHaveValue('');
-    expect(field('Currency')).toHaveValue('EUR');
-    expect(screen.getAllByDisplayValue('4')).toHaveLength(3);
+    expect(field('Currency', 1)).toHaveValue('EUR');
+    expect(screen.getAllByDisplayValue('4')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Save manual price' })).toBeDisabled();
     expect(screen.getByText(/Price edits belong to another model/)).toBeInTheDocument();
 
@@ -79,7 +80,28 @@ describe('ModelsPage catalog drafts', () => {
     expect(screen.getByRole('button', { name: 'Save manual price' })).toBeEnabled();
   });
 
-  it('keeps missing catalog prices blank and blocks accidental zero-price writes', async () => {
+  it('adds a catalog model without requiring an existing selection', async () => {
+    apiMocks.modelPool.mockResolvedValue({ catalog: [], bindings: [], unavailableEvents: [] });
+    apiMocks.addModel.mockResolvedValue({ ...catalog[0], modelId: 'model-new' });
+    renderPage(<ModelsPage />);
+    const heading = await screen.findByRole('heading', { name: 'Add catalog model' });
+    const addCard = heading.closest('.MuiCard-root') as HTMLElement;
+    fireEvent.change(within(addCard).getByRole('textbox', { name: 'Model ID' }), { target: { value: 'model-new' } });
+    fireEvent.change(within(addCard).getByRole('textbox', { name: 'Version' }), { target: { value: '7' } });
+    fireEvent.change(within(addCard).getByRole('textbox', { name: 'Currency' }), { target: { value: 'CNY' } });
+
+    const add = within(addCard).getByRole('button', { name: 'Add model' });
+    expect(add).toBeEnabled();
+    fireEvent.click(add);
+
+    await waitFor(() => expect(apiMocks.addModel).toHaveBeenCalledWith({
+      provider: 'OpenAI', modelId: 'model-new', version: '7', protocol: 'OpenAI',
+      priceState: 'Unpriced', inputPricePerMillion: null, outputPricePerMillion: null,
+      currency: 'CNY', tier: 'Unassigned', source: 'manual-catalog'
+    }));
+  });
+
+it('keeps missing catalog prices blank and blocks accidental zero-price writes', async () => {
     renderPage(<ModelsPage />);
     await screen.findByDisplayValue('1.5');
     fireEvent.mouseDown(screen.getAllByRole('combobox', { name: 'Model' })[0]);
@@ -135,9 +157,9 @@ describe('ModelsPage catalog drafts', () => {
     const rotate = screen.getByRole('button', { name: 'Rotate' });
     expect(rotate).toBeEnabled();
 
-    fireEvent.change(field('Version'), { target: { value: '0' } });
+    fireEvent.change(field('Version', 1), { target: { value: '0' } });
     expect(rotate).toBeDisabled();
-    fireEvent.change(field('Version'), { target: { value: '5' } });
+    fireEvent.change(field('Version', 1), { target: { value: '5' } });
     fireEvent.click(rotate);
     await waitFor(() => expect(apiMocks.rotateModel).toHaveBeenCalledWith('OpenAI', 'model-a', '5', 'OpenAI'));
     expect(await screen.findByText('Model rotation saved.')).toBeInTheDocument();
@@ -286,9 +308,9 @@ describe('ModelsPage catalog drafts', () => {
     fireEvent.change(input, { target: { value: '-1' } });
     expect(screen.getByRole('button', { name: 'Save manual price' })).toBeDisabled();
     fireEvent.change(input, { target: { value: '4' } });
-    fireEvent.change(field('Currency'), { target: { value: 'US' } });
+    fireEvent.change(field('Currency', 1), { target: { value: 'US' } });
     expect(screen.getByRole('button', { name: 'Save manual price' })).toBeDisabled();
-    fireEvent.change(field('Currency'), { target: { value: 'USD' } });
+    fireEvent.change(field('Currency', 1), { target: { value: 'USD' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save manual price' }));
     expect(await screen.findByText('Price conflict')).toBeInTheDocument();
   });
@@ -304,17 +326,19 @@ describe('ModelsPage write permissions', () => {
     expect(screen.getByRole('button', { name: 'Add model' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save manual price' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Assign tier' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Bind employee' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Rotate' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Test local contract' })).toBeDisabled();
     expect(screen.getAllByRole('button', { name: 'Delete' })[0]).toBeDisabled();
     expect(field('Input price / million')).toBeDisabled();
-    expect(field('Employee ID')).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save manual price' }));
     fireEvent.click(screen.getByRole('button', { name: 'Test local contract' }));
     expect(apiMocks.setManualPrice).not.toHaveBeenCalled();
     expect(apiMocks.testModel).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Employee bindings' }));
+    expect(screen.getByRole('button', { name: 'Bind employee' })).toBeDisabled();
+    expect(field('Employee ID')).toBeDisabled();
   });
 
   it('allows a member with tenant.write to save a model price', async () => {
