@@ -192,7 +192,7 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
             entry => entry);
         foreach (var manual in state.Catalog.Where(entry =>
                      entry.Source is "manual-catalog" or "manual-price"))
-            entries[(manual.Provider, manual.ModelId)] = manual;
+            entries.TryAdd((manual.Provider, manual.ModelId), manual);
         state.Catalog = entries.Values
             .OrderBy(entry => entry.Provider, StringComparer.Ordinal)
             .ThenBy(entry => entry.ModelId, StringComparer.Ordinal)
