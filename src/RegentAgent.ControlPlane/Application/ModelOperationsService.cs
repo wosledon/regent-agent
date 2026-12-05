@@ -187,7 +187,16 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
     private static void ApplySnapshot(ModelPoolState state, ModelCatalogSnapshot snapshot)
     {
         state.Snapshots.Add(snapshot.Snapshot);
-        state.Catalog = snapshot.Entries.ToList();
+        var entries = snapshot.Entries.ToDictionary(
+            entry => (entry.Provider, entry.ModelId),
+            entry => entry);
+        foreach (var manual in state.Catalog.Where(entry =>
+                     entry.Source is "manual-catalog" or "manual-price"))
+            entries[(manual.Provider, manual.ModelId)] = manual;
+        state.Catalog = entries.Values
+            .OrderBy(entry => entry.Provider, StringComparer.Ordinal)
+            .ThenBy(entry => entry.ModelId, StringComparer.Ordinal)
+            .ToList();
         foreach (var price in state.ManualPrices)
         {
             var entry = state.Catalog.FirstOrDefault(x => x.Provider == price.Provider && x.ModelId == price.ModelId);

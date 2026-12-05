@@ -8,7 +8,7 @@ import { ModelsPage } from './ModelsPage';
 
 const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({
-  modelPool: vi.fn(), setManualPrice: vi.fn(), assignModelTier: vi.fn(), bindModel: vi.fn(),
+  modelPool: vi.fn(), refreshModelCatalog: vi.fn(), setManualPrice: vi.fn(), assignModelTier: vi.fn(), bindModel: vi.fn(),
   testModel: vi.fn(), addModel: vi.fn(), rotateModel: vi.fn(), deleteModel: vi.fn(), localization: vi.fn()
 }));
 vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
@@ -23,6 +23,7 @@ beforeEach(async () => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
   authMocks.session = makeSessionSummary({ role: 'Member', capabilities: ['tenant.write'] });
   apiMocks.modelPool.mockResolvedValue({ catalog, bindings: [], unavailableEvents: [] });
+  apiMocks.refreshModelCatalog.mockResolvedValue({ catalog, bindings: [], unavailableEvents: [] });
   apiMocks.setManualPrice.mockResolvedValue({});
   apiMocks.assignModelTier.mockResolvedValue({});
   apiMocks.rotateModel.mockResolvedValue({});
@@ -80,7 +81,20 @@ describe('ModelsPage catalog drafts', () => {
     expect(screen.getByRole('button', { name: 'Save manual price' })).toBeEnabled();
   });
 
-  it('adds a catalog model without requiring an existing selection', async () => {
+  it('syncs the models.dev catalog and filters it by model id', async () => {
+    renderPage(<ModelsPage />);
+    await screen.findByDisplayValue('1.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Sync models.dev' }));
+
+    await waitFor(() => expect(apiMocks.refreshModelCatalog).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)));
+    expect(await screen.findByText('models.dev catalog synced.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search catalog' }), { target: { value: 'model-b' } });
+    expect(screen.getByRole('cell', { name: 'model-b' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'model-a' })).not.toBeInTheDocument();
+  });
+
+it('adds a catalog model without requiring an existing selection', async () => {
     apiMocks.modelPool.mockResolvedValue({ catalog: [], bindings: [], unavailableEvents: [] });
     apiMocks.addModel.mockResolvedValue({ ...catalog[0], modelId: 'model-new' });
     renderPage(<ModelsPage />);

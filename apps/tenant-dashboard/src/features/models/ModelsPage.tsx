@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Button, Card, ConfirmDialog, ContentContainer, DetailList, FilterBar, FormField, Grid,
+  Button, Card, ConfirmDialog, ContentContainer, DetailList, FilterBar, FormField, Grid, Icon,
   MetricCard, PageHeader, SectionHeader, SegmentedControl, Select, Stack, StatusChip, Text, TextInput, createUuidV4
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
@@ -45,6 +45,11 @@ export function ModelsPage() {
   const [addCurrency, setAddCurrency] = useState('USD');
   const [deleteTarget, setDeleteTarget] = useState<{ provider: string; modelId: string } | null>(null);
   const [view, setView] = useState<'catalog' | 'bindings' | 'events'>('catalog');
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const visibleModels = useMemo(() => {
+    const term = catalogSearch.trim().toLowerCase();
+    return term ? models.filter(model => `${model.provider ?? ''} ${model.modelId ?? ''}`.toLowerCase().includes(term)) : models;
+  }, [catalogSearch, models]);
   const [dirtyFields, setDirtyFields] = useState<Partial<Record<ModelDraftField, ModelDraftValue>>>({});
   const selected = requestedProvider === null
     ? models[0] ?? null
@@ -122,6 +127,13 @@ export function ModelsPage() {
       await invalidate();
     }
   });
+  const syncCatalog = useMutation({
+    mutationFn: () => runWrite(() => api.refreshModelCatalog(new Date().toISOString().slice(0, 10))),
+    onSuccess: async () => {
+      setContractTestRevision(current => current + 1);
+      await invalidate();
+    }
+  });
   const rotateModel = useMutation({
     mutationFn: ({ provider: modelProvider, modelId: id, version, protocol: modelProtocol }: { provider: string; modelId: string; version: string; protocol: string }) =>
       runWrite(() => api.rotateModel(modelProvider, id, version, modelProtocol)),
@@ -188,7 +200,9 @@ export function ModelsPage() {
           title={t('modelsPage.models')}
           description={t('modelsPage.localCatalogSnapshotsManualPricingTieringAndImmutableEmployeeBindings')}
           meta={<StatusChip label={t('modelsPage.modelCatalog')} tone="info" />}
+          actions={<Button tone="secondary" onClick={() => { if (canWriteTenant) syncCatalog.mutate(); }} disabled={writeDisabled || syncCatalog.isPending} loading={syncCatalog.isPending}>{t('modelsPage.syncModelsDev')}</Button>}
         />
+        <LocalizedMutationFeedback mutation={syncCatalog} successMessage={t('modelsPage.modelsDevCatalogSynced')} />
         {writeDisabled ? <LocalizedReadOnlyNotice /> : null}
         <Grid columns={4}>
           <MetricCard label={t('modelsPage.modelCatalog')} value={format.number(models.length)} icon="model" />
@@ -224,6 +238,9 @@ export function ModelsPage() {
             <SectionHeader title={t('modelsPage.modelCatalog')} />
             <Card padding="small">
               <FilterBar>
+                <Stack sx={{ flex: '1 1 260px' }}>
+                  <TextInput value={catalogSearch} onChange={setCatalogSearch} placeholder={t('modelsPage.searchCatalog')} startAdornment={<Icon name="search" />} inputProps={{ 'aria-label': t('modelsPage.searchCatalog') }} />
+                </Stack>
                 <Stack sx={{ flex: '1 1 220px' }}>
                   <Select
                     label={t('common.provider')}
@@ -244,7 +261,7 @@ export function ModelsPage() {
                 </Stack>
               </FilterBar>
               <LocalizedDataTable
-                rows={models}
+                rows={visibleModels}
                 getRowId={row => `${row.provider}:${row.modelId}`}
                 density="compact"
                 minWidth={760}
