@@ -271,7 +271,7 @@ export function WorkspaceShell({
           </Stack>
         </Toolbar>
       </AppBar>
-      <Box ref={mainRef} component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, mt: `${topbarHeight}px`, ml: { lg: `${designTokens.layout.sidebarWidth}px` } }}>
+      <Box ref={mainRef} component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, mt: `${topbarHeight}px` }}>
         <ContentContainer maxWidth={contentMaxWidth}>{children}</ContentContainer>
       </Box>
     </Box>
