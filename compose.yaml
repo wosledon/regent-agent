@@ -64,6 +64,7 @@ services:
       Identity__Mode: "${Identity__Mode:-local}"
       Identity__AllowDemoLogin: "${Identity__AllowDemoLogin:-false}"
       ModelCatalog__Mode: "${ModelCatalog__Mode:-local}"
+      ModelCatalog__ModelsDevUrl: "${ModelCatalog__ModelsDevUrl:-https://models.dev/api.json}"
       Frontend__Origins__0: "${CONTROLPLANE_FRONTEND_ORIGIN:-http://localhost:5173}"
     ports:
       - "127.0.0.1:5080:8080"
