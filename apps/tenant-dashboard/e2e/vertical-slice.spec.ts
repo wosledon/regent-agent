@@ -243,3 +243,16 @@ test('owner can add a catalog model from the models workspace', async ({ page })
   expect(response.ok(), await response.text()).toBeTruthy();
   await expect(page.getByRole('cell', { name: modelId }).first()).toBeVisible();
 });
+
+test('workspace content starts beside the sidebar without a doubled offset', async ({ page }) => {
+  requireDevelopmentAuth();
+  await signInAsDemoOwner(page);
+  const geometry = await page.evaluate(() => {
+    const nav = document.querySelector('nav')!.getBoundingClientRect();
+    const main = document.querySelector('main')!.getBoundingClientRect();
+    return { navRight: Math.round(nav.right), mainLeft: Math.round(main.left), viewport: window.innerWidth };
+  });
+  expect(Math.abs(geometry.mainLeft - geometry.navRight)).toBeLessThanOrEqual(1);
+  expect(geometry.mainLeft).toBeLessThan(300);
+  expect(geometry.viewport - geometry.mainLeft).toBeGreaterThan(1000);
+});
