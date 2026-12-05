@@ -28,7 +28,7 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
         {
             return await MutateAsync(tenantId, async state =>
             {
-                if (state.Snapshots.Any(x => x.SnapshotDate == date)) return (false, state);
+                if (state.Snapshots.Any(x => x.SnapshotDate == date && x.Source == catalog.SourceId)) return (false, state);
                 ApplySnapshot(state, await catalog.FetchAsync(date, cancellationToken));
                 state.LastCatalogError = null;
                 return (true, state);

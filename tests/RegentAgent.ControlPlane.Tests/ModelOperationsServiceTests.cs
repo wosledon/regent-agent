@@ -16,10 +16,10 @@ public sealed class ModelOperationsServiceTests
         try
         {
             var tenantId = Guid.NewGuid();
-            var source = new QueueCatalog(
-                Snapshot(new DateOnly(2026, 12, 4),
+            var source = new QueueCatalog("models.dev",
+                Snapshot("models.dev", new DateOnly(2026, 12, 4),
                     Entry("OpenAI", "model-a", "1"), Entry("Anthropic", "model-b", "1")),
-                Snapshot(new DateOnly(2026, 12, 5),
+                Snapshot("models.dev", new DateOnly(2026, 12, 5),
                     Entry("OpenAI", "model-a", "2"), Entry("OpenAI", "model-d", "1")));
             var service = new ModelOperationsService(
                 new JsonDocumentStore<ModelPoolState>(Path.Combine(root, "pool.json")),
@@ -58,15 +58,46 @@ public sealed class ModelOperationsServiceTests
         PriceState = "Priced", InputPricePerMillion = 1, OutputPricePerMillion = 2, Currency = "USD"
     };
 
-    private static ModelCatalogSnapshot Snapshot(DateOnly date, params ModelCatalogEntry[] entries) =>
-        new(new ModelSnapshot($"catalog-{date:yyyyMMdd}", date, "models.dev", true),
+    [Fact]
+    public async Task Refresh_same_date_with_a_new_source_fetches_the_new_catalog()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"regent-models-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var tenantId = Guid.NewGuid();
+            var store = new JsonDocumentStore<ModelPoolState>(Path.Combine(root, "pool.json"));
+            var local = new QueueCatalog("local-deterministic-catalog",
+                Snapshot("local-deterministic-catalog", new DateOnly(2026, 12, 5),
+                    Entry("OpenAI", "local-model", "1")));
+            var remote = new QueueCatalog("models.dev",
+                Snapshot("models.dev", new DateOnly(2026, 12, 5),
+                    Entry("OpenAI", "remote-model", "1")));
+            await new ModelOperationsService(store, TimeProvider.System, local)
+                .SeedAsync(tenantId, CancellationToken.None);
+
+            var refreshed = await new ModelOperationsService(store, TimeProvider.System, remote)
+                .RefreshSnapshotAsync(tenantId, new DateOnly(2026, 12, 5), CancellationToken.None);
+
+            Assert.Equal("models.dev", refreshed.Snapshots[^1].Source);
+            Assert.Contains(refreshed.Catalog, entry => entry.ModelId == "remote-model");
+            Assert.DoesNotContain(refreshed.Catalog, entry => entry.ModelId == "local-model");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static ModelCatalogSnapshot Snapshot(string source, DateOnly date, params ModelCatalogEntry[] entries) =>
+        new(new ModelSnapshot($"catalog-{date:yyyyMMdd}", date, source, true),
             entries, "{}", new string('a', 64), DateTimeOffset.UtcNow);
 
-    private sealed class QueueCatalog(params ModelCatalogSnapshot[] snapshots) : IModelCatalogSource
+    private sealed class QueueCatalog(string sourceId, params ModelCatalogSnapshot[] snapshots) : IModelCatalogSource
     {
         private int index;
 
-        public string SourceId => "models.dev";
+        public string SourceId => sourceId;
 
         public Task<ModelCatalogSnapshot> FetchAsync(DateOnly snapshotDate, CancellationToken cancellationToken)
         {
