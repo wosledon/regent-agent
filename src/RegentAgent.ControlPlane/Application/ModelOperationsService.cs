@@ -129,6 +129,50 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
         return state;
     }
 
+    public async Task<ModelPoolState> DisconnectProviderAsync(Guid tenantId, string provider,
+        CancellationToken cancellationToken)
+    {
+        if (providerKeys is null)
+            throw new InvalidOperationException("Provider key storage is not configured.");
+        var state = await GetAsync(tenantId, cancellationToken);
+        var connection = state.Providers.FirstOrDefault(item =>
+            item.ProviderId.Equals(provider, StringComparison.OrdinalIgnoreCase)
+            || item.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase));
+        if (connection is null) throw new InvalidOperationException("The provider is not connected.");
+        if (state.Bindings.Any(binding => ProviderMatchesConnection(binding.Provider, connection)))
+            throw new InvalidOperationException(
+                "Remove employee model bindings before disconnecting this provider.");
+        if (!string.IsNullOrWhiteSpace(connection.KeyRef))
+            await providerKeys.DeleteAsync(tenantId, connection.KeyRef, cancellationToken);
+        return WithoutRawSnapshots(await MutateAsync(tenantId, current =>
+        {
+            var target = current.Providers.FirstOrDefault(item => SameConnection(item, connection));
+            if (target is null) return (false, current);
+            current.Catalog.RemoveAll(entry => ProviderMatchesConnection(entry.Provider, connection)
+                || entry.ProviderId.Equals(connection.ProviderId, StringComparison.OrdinalIgnoreCase));
+            current.ManualPrices.RemoveAll(price => ProviderMatchesConnection(price.Provider, connection));
+            current.TierAssignments.RemoveAll(assignment => ProviderMatchesConnection(assignment.Provider, connection));
+            current.Providers.Remove(target);
+            return (true, current);
+        }, cancellationToken));
+    }
+
+    public Task<bool> UnbindEmployeeAsync(Guid tenantId, Guid employeeId, CancellationToken cancellationToken) =>
+        MutateAsync(tenantId, state =>
+        {
+            var removed = state.Bindings.RemoveAll(binding => binding.EmployeeId == employeeId);
+            if (removed == 0) throw new KeyNotFoundException("Employee binding not found.");
+            return (true, true);
+        }, cancellationToken);
+
+    private static bool ProviderMatchesConnection(string provider, ModelProviderConnection connection) =>
+        provider.Equals(connection.Provider, StringComparison.OrdinalIgnoreCase)
+        || provider.Equals(connection.ProviderId, StringComparison.OrdinalIgnoreCase);
+
+    private static bool SameConnection(ModelProviderConnection left, ModelProviderConnection right) =>
+        left.ProviderId.Equals(right.ProviderId, StringComparison.OrdinalIgnoreCase)
+        || left.Provider.Equals(right.Provider, StringComparison.OrdinalIgnoreCase);
+
     private static ModelProviderCatalogEntry? FindProvider(IEnumerable<ModelProviderCatalogEntry>? catalog,
         string provider) => catalog?.FirstOrDefault(item =>
         item.Id.Equals(provider.Trim(), StringComparison.OrdinalIgnoreCase)

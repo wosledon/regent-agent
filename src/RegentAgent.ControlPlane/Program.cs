@@ -1419,6 +1419,10 @@ modelWrites.MapPost("/providers/connect", async (ConnectProviderRequest request,
     ModelOperationsService service, CancellationToken cancellationToken) =>
     Results.Ok(await service.ConnectProviderAsync(Guid.Parse(CurrentTenant(context)), request, cancellationToken)))
     .Produces<ModelPoolState>().WithTags("Models");
+modelWrites.MapDelete("/providers/{provider}", async (string provider, HttpContext context,
+    ModelOperationsService service, CancellationToken cancellationToken) =>
+    Results.Ok(await service.DisconnectProviderAsync(Guid.Parse(CurrentTenant(context)), provider, cancellationToken)))
+    .Produces<ModelPoolState>().WithTags("Models");
 modelWrites.MapPost("/prices", async (ManualModelPrice price, HttpContext context, ModelOperationsService service,
     CancellationToken cancellationToken) => Results.Ok(await service.SetManualPriceAsync(Guid.Parse(CurrentTenant(context)), price, cancellationToken)))
     .Produces<ManualModelPrice>().WithTags("Models");
@@ -1432,6 +1436,12 @@ modelWrites.MapPost("/bindings/{employeeId:guid}/restore", async (Guid employeeI
     HttpContext context, ModelOperationsService service, CancellationToken cancellationToken) =>
     Results.Ok(await service.RestoreBindingAsync(Guid.Parse(CurrentTenant(context)), employeeId, checkpoint, cancellationToken)))
     .Produces<EmployeeModelBinding>().WithTags("Models");
+modelWrites.MapDelete("/bindings/{employeeId:guid}", async (Guid employeeId, HttpContext context,
+    ModelOperationsService service, CancellationToken cancellationToken) =>
+{
+    await service.UnbindEmployeeAsync(Guid.Parse(CurrentTenant(context)), employeeId, cancellationToken);
+    return Results.NoContent();
+}).WithTags("Models");
 modelWrites.MapPost("/unavailable", async (ModelUnavailableRequest request, HttpContext context, ModelOperationsService service,
     CancellationToken cancellationToken) => Results.Ok(await service.ReportUnavailableAsync(Guid.Parse(CurrentTenant(context)),
         request.EmployeeId, request.Provider, request.ModelId, request.ConsecutiveFailures, request.UnavailableMinutes, cancellationToken)))

@@ -8,6 +8,8 @@ public interface IProviderKeyStore
 {
     Task<ProviderKeyReference> SaveAsync(Guid tenantId, string provider, string? existingKeyRef, string apiKey,
         CancellationToken cancellationToken);
+
+    Task DeleteAsync(Guid tenantId, string keyRef, CancellationToken cancellationToken);
 }
 
 public sealed class GatewayKeyOptions
@@ -48,6 +50,19 @@ public sealed class GatewayProviderKeyStore(HttpClient http, GatewayKeyOptions o
         if (string.IsNullOrWhiteSpace(result.KeyRef))
             throw new InvalidOperationException("Gateway returned an empty key reference.");
         return new ProviderKeyReference(result.KeyRef, result.Version);
+    }
+
+    public async Task DeleteAsync(Guid tenantId, string keyRef, CancellationToken cancellationToken)
+    {
+        var endpoint = options.Endpoint(
+            $"/admin/tenant-keys/{tenantId:D}/{Uri.EscapeDataString(keyRef)}");
+        using var request = new HttpRequestMessage(HttpMethod.Delete, endpoint);
+        if (!string.IsNullOrWhiteSpace(options.AdminToken))
+            request.Headers.Add("X-Regent-Admin-Key", options.AdminToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(
+                $"Gateway rejected provider key deletion (HTTP {(int)response.StatusCode}).");
     }
 
     private sealed record GatewayKeyResponse(string KeyRef, int Version);

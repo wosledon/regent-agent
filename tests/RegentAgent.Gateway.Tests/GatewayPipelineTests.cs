@@ -140,6 +140,10 @@ public sealed class GatewayPipelineTests
         Assert.Equal(2, rotatedJson.GetProperty("version").GetInt32());
         Assert.Equal("sk-tenant-provider-secret-v2",
             await vault.UnlockAsync(tenant, keyRef!, CancellationToken.None));
+
+        using var deleted = await client.DeleteAsync($"/admin/tenant-keys/{tenant}/{keyRef}");
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Null(await vault.UnlockAsync(tenant, keyRef!, CancellationToken.None));
     }
 
     private static HttpRequestMessage CreateRequest(string path, string? token, string keyRef, string body)

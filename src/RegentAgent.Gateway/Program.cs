@@ -325,6 +325,12 @@ tenantKeys.MapPost("/{tenantId}/{provider}", async (string tenantId, string prov
         : await keyVault.RotateAsync(tenantId, request.RotateKeyRef, request.ApiKey, cancellationToken);
     return Results.Ok(new { keyRef = info.KeyRef, version = info.Version, state = info.State });
 });
+tenantKeys.MapDelete("/{tenantId}/{keyRef}", async (string tenantId, string keyRef, IKeyVault keyVault,
+    CancellationToken cancellationToken) =>
+{
+    await keyVault.DeleteAsync(tenantId, keyRef, cancellationToken);
+    return Results.NoContent();
+});
 
 var budgetAdmin = app.MapGroup("/admin/budget").AllowAnonymous();
 budgetAdmin.MapGet("/{tenantId}/periods/{period}", async (string tenantId, string period,

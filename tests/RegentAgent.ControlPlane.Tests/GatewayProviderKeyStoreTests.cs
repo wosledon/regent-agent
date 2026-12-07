@@ -28,6 +28,22 @@ public sealed class GatewayProviderKeyStoreTests
     }
 
     [Fact]
+    public async Task Deletes_the_tenant_scoped_key_by_reference()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.NoContent, string.Empty);
+        var store = new GatewayProviderKeyStore(new HttpClient(handler),
+            new GatewayKeyOptions { BaseUrl = "http://gateway:8080", AdminToken = "admin-token" });
+        var tenantId = Guid.NewGuid();
+
+        await store.DeleteAsync(tenantId, "key-ref-9", CancellationToken.None);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("DELETE", request.Method);
+        Assert.Equal($"/admin/tenant-keys/{tenantId:D}/key-ref-9", request.Path);
+        Assert.Equal("admin-token", request.AdminToken);
+    }
+
+    [Fact]
     public async Task Maps_gateway_failures_to_a_safe_error()
     {
         var handler = new RecordingHandler(HttpStatusCode.Unauthorized, """{"error":"nope"}""");
@@ -43,12 +59,12 @@ public sealed class GatewayProviderKeyStoreTests
 
     private sealed class RecordingHandler(HttpStatusCode status, string response) : HttpMessageHandler
     {
-        public List<(string Path, string? AdminToken, string Body)> Requests { get; } = [];
+        public List<(string Method, string Path, string? AdminToken, string Body)> Requests { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            Requests.Add((request.RequestUri?.AbsolutePath ?? string.Empty,
+            Requests.Add((request.Method.Method, request.RequestUri?.AbsolutePath ?? string.Empty,
                 request.Headers.TryGetValues("X-Regent-Admin-Key", out var values) ? values.Single() : null,
                 request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken)));
             return new HttpResponseMessage(status)

@@ -8,8 +8,8 @@ import { ModelsPage } from './ModelsPage';
 
 const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({
-  modelPool: vi.fn(), refreshModelCatalog: vi.fn(), connectProvider: vi.fn(), setManualPrice: vi.fn(), assignModelTier: vi.fn(), bindModel: vi.fn(),
-  testModel: vi.fn(), addModel: vi.fn(), rotateModel: vi.fn(), deleteModel: vi.fn(), localization: vi.fn()
+  modelPool: vi.fn(), refreshModelCatalog: vi.fn(), connectProvider: vi.fn(), disconnectProvider: vi.fn(), setManualPrice: vi.fn(), assignModelTier: vi.fn(), bindModel: vi.fn(),
+  unbindEmployee: vi.fn(), testModel: vi.fn(), addModel: vi.fn(), rotateModel: vi.fn(), deleteModel: vi.fn(), localization: vi.fn()
 }));
 vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
@@ -33,6 +33,8 @@ beforeEach(async () => {
     catalog, providerCatalog, bindings: [], unavailableEvents: [],
     providers: [{ providerId: 'openai', provider: 'OpenAI', protocol: 'OpenAI', baseUrl: 'https://api.openai.com/v1', keyRef: 'key-ref-1', keyVersion: 1, status: 'Ready', modelCount: 2, connectedAt: '2026-12-07T00:00:00Z' }]
   });
+  apiMocks.disconnectProvider.mockResolvedValue({ catalog: [], providerCatalog, bindings: [], unavailableEvents: [], providers: [] });
+  apiMocks.unbindEmployee.mockResolvedValue(undefined);
   apiMocks.setManualPrice.mockResolvedValue({});
   apiMocks.assignModelTier.mockResolvedValue({});
   apiMocks.rotateModel.mockResolvedValue({});
@@ -116,9 +118,57 @@ it('paginates large provider catalogs instead of rendering every model', async (
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
+it('lists connected providers and disconnects one after confirmation', async () => {
+    const connection = { providerId: 'openai', provider: 'OpenAI', protocol: 'OpenAI', baseUrl: 'https://api.openai.com/v1', keyRef: 'key-ref-1', keyVersion: 1, status: 'Ready', modelCount: 2, connectedAt: '2026-12-07T00:00:00Z' };
+    apiMocks.modelPool.mockResolvedValue({ catalog, providerCatalog, bindings: [], unavailableEvents: [], providers: [connection] });
+    renderPage(<ModelsPage />);
+    await screen.findByDisplayValue('1.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Providers' }));
+    expect((await screen.findAllByText('OpenAI')).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect provider' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect provider' }));
+
+    await waitFor(() => expect(apiMocks.disconnectProvider).toHaveBeenCalledWith('openai'));
+    expect(await screen.findByText('Provider disconnected and its models removed.')).toBeInTheDocument();
+  });
+
+it('blocks provider disconnection while employee bindings reference it', async () => {
+    const connection = { providerId: 'openai', provider: 'OpenAI', protocol: 'OpenAI', baseUrl: 'https://api.openai.com/v1', keyRef: 'key-ref-1', keyVersion: 1, status: 'Ready', modelCount: 2, connectedAt: '2026-12-07T00:00:00Z' };
+    apiMocks.modelPool.mockResolvedValue({
+      catalog, providerCatalog, unavailableEvents: [], providers: [connection],
+      bindings: [{ employeeId: '11111111-1111-1111-1111-111111111111', provider: 'OpenAI', modelId: 'model-a', version: '3', protocol: 'OpenAI', status: 'Active' }]
+    });
+    renderPage(<ModelsPage />);
+    await screen.findByDisplayValue('1.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Providers' }));
+
+    expect(await screen.findByText(/Employees still use models from these providers/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disconnect provider' })).toBeDisabled();
+  });
+
+it('removes an employee model binding from the bindings table', async () => {
+    const employeeId = '11111111-1111-1111-1111-111111111111';
+    apiMocks.modelPool.mockResolvedValue({
+      catalog, providerCatalog, unavailableEvents: [], providers: [],
+      bindings: [{ employeeId, provider: 'OpenAI', modelId: 'model-a', version: '3', protocol: 'OpenAI', status: 'Active' }]
+    });
+    renderPage(<ModelsPage />);
+    await screen.findByDisplayValue('1.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Employee bindings' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove binding' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove binding' }));
+    await waitFor(() => expect(apiMocks.unbindEmployee).toHaveBeenCalledWith(employeeId));
+    expect(await screen.findByText('Employee binding removed.')).toBeInTheDocument();
+  });
+
 it('offers to load models.dev providers when the provider catalog is empty', async () => {
     apiMocks.modelPool.mockResolvedValue({ catalog: [], providerCatalog: [], bindings: [], unavailableEvents: [] });
     renderPage(<ModelsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Providers' }));
     const load = await screen.findByRole('button', { name: 'Load providers' });
     fireEvent.click(load);
     await waitFor(() => expect(apiMocks.refreshModelCatalog).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)));
@@ -127,6 +177,7 @@ it('offers to load models.dev providers when the provider catalog is empty', asy
 it('connects a provider with an API key and imports its models.dev models', async () => {
     renderPage(<ModelsPage />);
     await screen.findByDisplayValue('1.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Providers' }));
     const card = screen.getByRole('heading', { name: 'Connect a provider' }).closest('.MuiCard-root') as HTMLElement;
     const providerSelect = within(card).getByRole('combobox', { name: 'Provider' });
     fireEvent.mouseDown(providerSelect);

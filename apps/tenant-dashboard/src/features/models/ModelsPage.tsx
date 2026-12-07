@@ -45,7 +45,9 @@ export function ModelsPage() {
   const [addProtocol, setAddProtocol] = useState('OpenAI');
   const [addCurrency, setAddCurrency] = useState('USD');
   const [deleteTarget, setDeleteTarget] = useState<{ provider: string; modelId: string } | null>(null);
-  const [view, setView] = useState<'catalog' | 'bindings' | 'events'>('catalog');
+  const [disconnectTarget, setDisconnectTarget] = useState<{ providerId: string; providerName: string } | null>(null);
+  const [unbindTarget, setUnbindTarget] = useState<{ employeeId: string } | null>(null);
+  const [view, setView] = useState<'catalog' | 'providers' | 'bindings' | 'events'>('catalog');
   const [catalogSearch, setCatalogSearch] = useState('');
   const [providerToConnect, setProviderToConnect] = useState('');
   const [providerApiKey, setProviderApiKey] = useState('');
@@ -181,9 +183,29 @@ export function ModelsPage() {
       await invalidate();
     }
   });
+  const disconnectProvider = useMutation({
+    mutationFn: ({ providerId }: { providerId: string; providerName: string }) =>
+      runWrite(() => api.disconnectProvider(providerId)),
+    onSuccess: async (_data, target) => {
+      setDisconnectTarget(null);
+      if (catalogProviderFilter === target.providerId || catalogProviderFilter === target.providerName) setCatalogProviderFilter('all');
+      setContractTestRevision(current => current + 1);
+      await invalidate();
+    }
+  });
+  const unbindEmployee = useMutation({
+    mutationFn: ({ employeeId: targetId }: { employeeId: string }) =>
+      runWrite(() => api.unbindEmployee(targetId)),
+    onSuccess: async () => {
+      setUnbindTarget(null);
+      await invalidate();
+    }
+  });
   const draftMutationPending = setPrice.isPending || assignTier.isPending || bind.isPending || addModel.isPending
-    || rotateModel.isPending || deleteModel.isPending;
+    || rotateModel.isPending || deleteModel.isPending || disconnectProvider.isPending || unbindEmployee.isPending;
   const deleteFeedback = <LocalizedMutationFeedback mutation={deleteModel} successMessage={t('modelsPage.modelDeleted')} />;
+  const disconnectFeedback = <LocalizedMutationFeedback mutation={disconnectProvider} successMessage={t('modelsPage.providerDisconnected')} />;
+  const unbindFeedback = <LocalizedMutationFeedback mutation={unbindEmployee} successMessage={t('modelsPage.bindingRemoved')} />;
 
   if (pool.isLoading) return <LocalizedLoadingState />;
   if (pool.error) return <LocalizedErrorState error={pool.error} onRetry={() => void pool.refetch()} />;
@@ -226,6 +248,18 @@ export function ModelsPage() {
   const providerConnections = pool.data?.providers ?? [];
   const providerCatalog = pool.data?.providerCatalog ?? [];
   const connectableProviders = providerCatalog.filter(provider => provider.supportsOnboarding);
+  const providerHasBindings = (connection: (typeof providerConnections)[number]) =>
+    bindings.some(binding => binding.provider === connection.provider || binding.provider === connection.providerId);
+  const blockedProviderCount = providerConnections.filter(providerHasBindings).length;
+  const showProviderModels = (connection: (typeof providerConnections)[number]) => {
+    const providerId = connection.providerId || connection.provider || '';
+    setCatalogProviderFilter(providerId);
+    setCatalogSearch('');
+    setCatalogPage(0);
+    const first = models.find(model => modelProviderKey(model) === providerId);
+    if (first?.provider && first.modelId) selectModel(first.provider, first.modelId);
+    setView('catalog');
+  };
   const selectedConnectProvider = connectableProviders.find(provider => provider.id === providerToConnect) ?? null;
   const connectableModelCount = toFiniteNumber(selectedConnectProvider?.modelCount) ?? 0;
   const providerKeyError = providerApiKey.trim().length >= 8 ? null : t('modelsPage.providerKeyRequired');
@@ -265,6 +299,7 @@ export function ModelsPage() {
           ariaLabel={t('modelsPage.workspaceSections')}
           options={[
             { value: 'catalog', label: t('modelsPage.modelCatalog') },
+            { value: 'providers', label: t('modelsPage.providers') },
             { value: 'bindings', label: t('modelsPage.employeeBindings') },
             { value: 'events', label: t('modelsPage.unavailableModelEvents') }
           ]}
@@ -272,74 +307,6 @@ export function ModelsPage() {
 
         {view === 'catalog' ? (
         <Stack spacing={3}>
-        <Card
-          title={t('modelsPage.connectProvider')}
-          headingLevel="h2"
-          padding="small"
-        >
-          <Grid columns={2}>
-            <Select
-              label={t('common.provider')}
-              value={providerToConnect}
-              disabled={writeDisabled || connectProviderMutation.isPending}
-              onChange={setProviderToConnect}
-              searchable
-              noOptionsText={t('modelsPage.noConnectableProviders')}
-              options={connectableProviders.map(provider => ({
-                value: provider.id ?? '',
-                label: t('modelsPage.providerOption', {
-                  name: provider.name ?? provider.id ?? '',
-                  count: toFiniteNumber(provider.modelCount) ?? 0
-                })
-              }))}
-            />
-            <FormField label={t('modelsPage.providerKey')}>
-              <TextInput
-                type="password"
-                autoComplete="off"
-                value={providerApiKey}
-                disabled={writeDisabled || connectProviderMutation.isPending}
-                onChange={setProviderApiKey}
-              />
-            </FormField>
-          </Grid>
-          <Stack direction="row" spacing={1} wrap alignItems="center">
-            <Button
-              onClick={() => connectProviderMutation.mutate()}
-              disabled={writeDisabled || !selectedConnectProvider || !!providerKeyError || connectProviderMutation.isPending}
-              loading={connectProviderMutation.isPending}
-            >
-              {connectableModelCount > 0
-                ? t('modelsPage.connectAndImportModels', { count: connectableModelCount })
-                : t('modelsPage.connectProvider')}
-            </Button>
-            <Text variant="caption">{t('modelsPage.providerModelsAvailable', { count: connectableModelCount })}</Text>
-          </Stack>
-          {providerKeyError && providerApiKey.length > 0 ? <Text color="error">{providerKeyError}</Text> : null}
-          <Text variant="caption">{t('modelsPage.connectProviderDescription')}</Text>
-          {connectableProviders.length === 0 ? (
-            <Stack direction="row" spacing={1} alignItems="center" wrap>
-              <Text color="error">{t('modelsPage.syncProvidersFirst')}</Text>
-              <Button tone="secondary" size="small" onClick={() => { if (canWriteTenant) syncCatalog.mutate(); }}
-                disabled={writeDisabled || syncCatalog.isPending} loading={syncCatalog.isPending}>
-                {t('modelsPage.loadProviders')}
-              </Button>
-            </Stack>
-          ) : null}
-          {selectedConnectProvider?.baseUrl ? <Text variant="caption">{selectedConnectProvider.baseUrl}</Text> : null}
-          <LocalizedMutationFeedback mutation={connectProviderMutation} successMessage={t('modelsPage.providerConnectedSuccess')} />
-          {providerConnections.length > 0 ? (
-            <Stack direction="row" spacing={1} wrap>
-              {providerConnections.map(connection => (
-                <StatusChip
-                  key={connection.providerId || connection.provider}
-                  label={t('modelsPage.providerConnected', { provider: connection.provider ?? connection.providerId ?? '', count: connection.modelCount ?? 0 })}
-                  tone={connection.status === 'Failed' ? 'warning' : 'success'}
-                />
-              ))}
-            </Stack>
-          ) : null}
-        </Card>
         <Stack direction="row" spacing={3} wrap alignItems="flex-start">
           <Stack sx={{ flex: '1 1 580px', minWidth: 0 }}>
             <SectionHeader title={t('modelsPage.modelCatalog')} />
@@ -560,6 +527,119 @@ export function ModelsPage() {
         </Stack>
         ) : null}
 
+        {view === 'providers' ? (
+        <Stack spacing={3}>
+          <SectionHeader
+            title={t('modelsPage.providers')}
+            action={<StatusChip label={format.number(providerConnections.length)} tone="neutral" />}
+          />
+          <Card padding="small">
+            <LocalizedDataTable
+              rows={providerConnections}
+              getRowId={connection => connection.providerId || connection.provider || ''}
+              density="compact"
+              minWidth={860}
+              emptyTitle={t('modelsPage.noProviders')}
+              emptyDescription={t('modelsPage.noProvidersDescription')}
+              columns={[
+                { id: 'provider', header: t('common.provider'), render: connection => <Stack spacing={0.25} sx={{ minWidth: 0 }}><Text variant="bodyStrong">{connection.provider ?? connection.providerId ?? ''}</Text><Text variant="mono" sx={{ overflowWrap: 'anywhere' }}>{connection.baseUrl ?? ''}</Text></Stack> },
+                { id: 'protocol', header: t('modelsPage.protocol'), render: connection => domainLabel(connection.protocol) },
+                { id: 'models', header: t('modelsPage.models'), render: connection => format.number(toFiniteNumber(connection.modelCount)), numeric: true },
+                { id: 'status', header: t('common.status'), render: connection => <StatusChip label={domainLabel(connection.status)} tone={connection.status === 'Failed' ? 'warning' : 'success'} /> },
+                { id: 'connected', header: t('modelsPage.connectedAt'), render: connection => connection.connectedAt ? format.dateTime(connection.connectedAt) : t('common.notAvailable') },
+                { id: 'actions', header: t('common.actions'), render: connection => {
+                  const blocked = providerHasBindings(connection);
+                  return <Stack direction="row" spacing={1} wrap>
+                    <Button size="small" tone="neutral" onClick={() => showProviderModels(connection)}>{t('modelsPage.viewModels')}</Button>
+                    <Button size="small" tone="danger" disabled={writeDisabled || blocked || draftMutationPending}
+                      onClick={() => {
+                        if (!canWriteTenant) return;
+                        setDisconnectTarget({
+                          providerId: connection.providerId || connection.provider || '',
+                          providerName: connection.provider ?? connection.providerId ?? ''
+                        });
+                      }}>
+                      {t('modelsPage.disconnectProvider')}
+                    </Button>
+                  </Stack>;
+                } }
+              ]}
+            />
+            {blockedProviderCount > 0 ? <Text variant="caption" color="text.secondary">{t('modelsPage.providerBindingsBlockDisconnect')}</Text> : null}
+            {disconnectTarget === null ? disconnectFeedback : null}
+          </Card>
+        <Card
+          title={t('modelsPage.connectProvider')}
+          headingLevel="h2"
+          padding="small"
+        >
+          <Grid columns={2}>
+            <Select
+              label={t('common.provider')}
+              value={providerToConnect}
+              disabled={writeDisabled || connectProviderMutation.isPending}
+              onChange={setProviderToConnect}
+              searchable
+              noOptionsText={t('modelsPage.noConnectableProviders')}
+              options={connectableProviders.map(provider => ({
+                value: provider.id ?? '',
+                label: t('modelsPage.providerOption', {
+                  name: provider.name ?? provider.id ?? '',
+                  count: toFiniteNumber(provider.modelCount) ?? 0
+                })
+              }))}
+            />
+            <FormField label={t('modelsPage.providerKey')}>
+              <TextInput
+                type="password"
+                autoComplete="off"
+                value={providerApiKey}
+                disabled={writeDisabled || connectProviderMutation.isPending}
+                onChange={setProviderApiKey}
+              />
+            </FormField>
+          </Grid>
+          <Stack direction="row" spacing={1} wrap alignItems="center">
+            <Button
+              onClick={() => connectProviderMutation.mutate()}
+              disabled={writeDisabled || !selectedConnectProvider || !!providerKeyError || connectProviderMutation.isPending}
+              loading={connectProviderMutation.isPending}
+            >
+              {connectableModelCount > 0
+                ? t('modelsPage.connectAndImportModels', { count: connectableModelCount })
+                : t('modelsPage.connectProvider')}
+            </Button>
+            <Text variant="caption">{t('modelsPage.providerModelsAvailable', { count: connectableModelCount })}</Text>
+          </Stack>
+          {providerKeyError && providerApiKey.length > 0 ? <Text color="error">{providerKeyError}</Text> : null}
+          <Text variant="caption">{t('modelsPage.connectProviderDescription')}</Text>
+          {connectableProviders.length === 0 ? (
+            <Stack direction="row" spacing={1} alignItems="center" wrap>
+              <Text color="error">{t('modelsPage.syncProvidersFirst')}</Text>
+              <Button tone="secondary" size="small" onClick={() => { if (canWriteTenant) syncCatalog.mutate(); }}
+                disabled={writeDisabled || syncCatalog.isPending} loading={syncCatalog.isPending}>
+                {t('modelsPage.loadProviders')}
+              </Button>
+            </Stack>
+          ) : null}
+          {selectedConnectProvider?.baseUrl ? <Text variant="caption">{selectedConnectProvider.baseUrl}</Text> : null}
+          <LocalizedMutationFeedback mutation={connectProviderMutation} successMessage={t('modelsPage.providerConnectedSuccess')} />
+          {providerConnections.length > 0 ? (
+            <Stack direction="row" spacing={1} wrap>
+              {providerConnections.map(connection => (
+                <StatusChip
+                  key={connection.providerId || connection.provider}
+                  label={t('modelsPage.providerConnected', { provider: connection.provider ?? connection.providerId ?? '', count: connection.modelCount ?? 0 })}
+                  tone={connection.status === 'Failed' ? 'warning' : 'success'}
+                />
+              ))}
+            </Stack>
+          ) : null}
+        </Card>
+
+        </Stack>
+        ) : null}
+
         {view === 'bindings' ? (
           <Stack spacing={3}>
             <Card title={t('modelsPage.employeeBinding')} headingLevel="h3" padding="small" action={bindingDirty ? <StatusChip label={t('common.domain.draft')} tone="warning" /> : undefined}>
@@ -600,9 +680,16 @@ export function ModelsPage() {
                   { id: 'employee', header: t('modelsPage.employee'), render: row => <Text variant="mono">{row.employeeId ?? ''}</Text> },
                   { id: 'model', header: t('common.model'), render: row => `${row.provider ?? ''}/${row.modelId ?? ''}` },
                   { id: 'version', header: t('common.version'), render: row => row.version ?? '', numeric: true },
-                  { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone="neutral" /> }
+                  { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone="neutral" /> },
+                  { id: 'actions', header: t('common.actions'), render: row => <Button size="small" tone="danger"
+                    disabled={writeDisabled || draftMutationPending || !row.employeeId}
+                    onClick={() => {
+                      if (!canWriteTenant || !row.employeeId) return;
+                      setUnbindTarget({ employeeId: row.employeeId });
+                    }}>{t('modelsPage.removeBinding')}</Button> }
                 ]}
               />
+              {unbindTarget === null ? unbindFeedback : null}
             </Card>
           </Stack>
         ) : null}
@@ -644,6 +731,42 @@ export function ModelsPage() {
           }}
         >
           {deleteFeedback}
+        </ConfirmDialog>
+        <ConfirmDialog
+          open={disconnectTarget !== null}
+          title={t('modelsPage.disconnectProvider')}
+          description={disconnectTarget ? t('modelsPage.confirmDisconnectProvider', { provider: disconnectTarget.providerName }) : undefined}
+          confirmLabel={t('modelsPage.disconnectProvider')}
+          cancelLabel={t('common.cancel')}
+          tone="danger"
+          loading={disconnectProvider.isPending}
+          onConfirm={() => {
+            if (!canWriteTenant || !disconnectTarget || disconnectProvider.isPending) return;
+            disconnectProvider.mutate(disconnectTarget);
+          }}
+          onClose={() => {
+            if (!disconnectProvider.isPending) setDisconnectTarget(null);
+          }}
+        >
+          {disconnectFeedback}
+        </ConfirmDialog>
+        <ConfirmDialog
+          open={unbindTarget !== null}
+          title={t('modelsPage.removeBinding')}
+          description={unbindTarget ? t('modelsPage.confirmRemoveBinding', { employeeId: unbindTarget.employeeId }) : undefined}
+          confirmLabel={t('modelsPage.removeBinding')}
+          cancelLabel={t('common.cancel')}
+          tone="danger"
+          loading={unbindEmployee.isPending}
+          onConfirm={() => {
+            if (!canWriteTenant || !unbindTarget || unbindEmployee.isPending) return;
+            unbindEmployee.mutate(unbindTarget);
+          }}
+          onClose={() => {
+            if (!unbindEmployee.isPending) setUnbindTarget(null);
+          }}
+        >
+          {unbindFeedback}
         </ConfirmDialog>
       </Stack>
     </ContentContainer>

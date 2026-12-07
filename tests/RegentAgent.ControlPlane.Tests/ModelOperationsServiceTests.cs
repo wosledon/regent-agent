@@ -94,6 +94,53 @@ public sealed class ModelOperationsServiceTests
     }
 
     [Fact]
+    public async Task Disconnect_provider_is_blocked_by_bindings_and_removes_models_and_keys()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"regent-models-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var tenantId = Guid.NewGuid();
+            var employeeId = Guid.NewGuid();
+            var providers = new[]
+            {
+                Provider("openai", "OpenAI", "OpenAI", "https://api.openai.com/v1", 1),
+                Provider("deepseek", "DeepSeek", "OpenAI", "https://api.deepseek.com", 1)
+            };
+            var source = new QueueCatalog("models.dev",
+                Snapshot("models.dev", DateOnly.FromDateTime(DateTime.UtcNow), providers,
+                    Entry("OpenAI", "gpt-a", "1"), Entry("DeepSeek", "deepseek-chat", "1", "OpenAI")));
+            var keys = new RecordingProviderKeyStore();
+            var service = new ModelOperationsService(
+                new JsonDocumentStore<ModelPoolState>(Path.Combine(root, "pool.json")),
+                TimeProvider.System, source, keys);
+            await service.SeedAsync(tenantId, CancellationToken.None);
+            await service.ConnectProviderAsync(tenantId,
+                new ConnectProviderRequest("deepseek", "sk-deepseek-provider-key"), CancellationToken.None);
+
+            await service.BindEmployeeAsync(tenantId, new EmployeeModelBinding
+            {
+                EmployeeId = employeeId, Provider = "DeepSeek", ModelId = "deepseek-chat",
+                Version = "1", Protocol = "OpenAI", ReasoningEffort = "medium"
+            }, CancellationToken.None);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.DisconnectProviderAsync(tenantId, "deepseek", CancellationToken.None));
+            Assert.Empty(keys.Deleted);
+
+            await service.UnbindEmployeeAsync(tenantId, employeeId, CancellationToken.None);
+            var pool = await service.DisconnectProviderAsync(tenantId, "deepseek", CancellationToken.None);
+
+            Assert.Empty(pool.Catalog);
+            Assert.Empty(pool.Providers);
+            Assert.Equal(new[] { "key-ref-1" }, keys.Deleted);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Connect_provider_rejects_unsupported_providers_and_short_keys()
     {
         var root = Path.Combine(Path.GetTempPath(), $"regent-models-{Guid.NewGuid():N}");
@@ -226,12 +273,19 @@ public sealed class ModelOperationsServiceTests
     private sealed class RecordingProviderKeyStore : IProviderKeyStore
     {
         public List<(Guid TenantId, string Provider, string ApiKey)> Saved { get; } = [];
+        public List<string> Deleted { get; } = [];
 
         public Task<ProviderKeyReference> SaveAsync(Guid tenantId, string provider, string? existingKeyRef,
             string apiKey, CancellationToken cancellationToken)
         {
             Saved.Add((tenantId, provider, apiKey));
             return Task.FromResult(new ProviderKeyReference("key-ref-1", existingKeyRef is null ? 1 : 2));
+        }
+
+        public Task DeleteAsync(Guid tenantId, string keyRef, CancellationToken cancellationToken)
+        {
+            Deleted.Add(keyRef);
+            return Task.CompletedTask;
         }
     }
 

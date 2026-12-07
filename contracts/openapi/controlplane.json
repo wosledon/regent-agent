@@ -6736,6 +6736,35 @@
         }
       }
     },
+    "/v1/models/providers/{provider}": {
+      "delete": {
+        "tags": [
+          "Models"
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelPoolState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/models/prices": {
       "post": {
         "tags": [
@@ -6859,6 +6888,29 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/models/bindings/{employeeId}": {
+      "delete": {
+        "tags": [
+          "Models"
+        ],
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }

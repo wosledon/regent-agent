@@ -294,6 +294,8 @@ const apiMethods = {
   refreshModelCatalog: (date: string) => post<Schema['ModelPoolState']>('/v1/models/snapshots/refresh', { date }),
   connectProvider: (provider: string, apiKey: string) =>
     post<Schema['ModelPoolState']>('/v1/models/providers/connect', { provider, apiKey }),
+  disconnectProvider: (provider: string) =>
+    request<Schema['ModelPoolState']>(`/v1/models/providers/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
   addModel: (entry: Schema['ModelCatalogEntry']) => post<Schema['ModelCatalogEntry']>('/v1/models/catalog', entry),
   rotateModel: (provider: string, modelId: string, version: string, protocol: string) =>
     put<Schema['ModelCatalogEntry']>(`/v1/models/catalog/${encodeURIComponent(provider)}/${encodeURIComponent(modelId)}/rotate`, { version, protocol }),
@@ -302,6 +304,8 @@ const apiMethods = {
   setManualPrice: (price: Schema['ManualModelPrice']) => post<Schema['ManualModelPrice']>('/v1/models/prices', price),
   assignModelTier: (assignment: Schema['ModelTierAssignment']) => post<Schema['ModelTierAssignment']>('/v1/models/tiers', assignment),
   bindModel: (binding: Schema['EmployeeModelBinding']) => post<Schema['EmployeeModelBinding']>('/v1/models/bindings', binding),
+  unbindEmployee: (employeeId: string) =>
+    request<void>(`/v1/models/bindings/${encodeURIComponent(employeeId)}`, { method: 'DELETE' }),
   testModel: (provider: string, modelId: string) => post<Schema['ModelTestResult']>('/v1/models/test', { provider, modelId }),
   runtimePolicy: () => request<Schema['RuntimePolicyState']>('/v1/runtime-policy'),
   recordCost: (cost: Schema['CostEntry']) => post<Schema['CostEntry']>('/v1/runtime-policy/costs', cost),
