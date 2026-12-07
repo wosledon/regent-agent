@@ -138,8 +138,12 @@ export function ModelsPage() {
   });
   const connectProviderMutation = useMutation({
     mutationFn: () => runWrite(() => api.connectProvider(providerToConnect, providerApiKey.trim())),
-    onSuccess: async () => {
+    onSuccess: async (data) => {
+      const provider = providerToConnect;
       setProviderApiKey('');
+      setCatalogSearch(provider);
+      const first = data.catalog?.find(model => model.provider === provider);
+      if (first?.provider && first.modelId) selectModel(first.provider, first.modelId);
       await invalidate();
     }
   });
