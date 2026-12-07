@@ -1,4 +1,4 @@
-import { Children, useId, type ElementType, type PropsWithChildren, type ReactNode } from 'react';
+import { Children, Fragment, createContext, isValidElement, useContext, useId, type ElementType, type PropsWithChildren, type ReactNode } from 'react';
 import { Box, Stack as MuiStack, Grid as MuiGrid, type SxProps, type Theme } from '@mui/material';
 import { Text } from './Text';
 import { FormFieldContext } from './formFieldContext';
@@ -22,11 +22,19 @@ export interface GridProps extends PropsWithChildren {
   spacing?: number;
 }
 
+function visibleChildren(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).flatMap(child =>
+    isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
+      ? visibleChildren(child.props.children)
+      : [child]);
+}
+
 export function Grid({ columns = 2, spacing = 2, children }: GridProps) {
+  const items = visibleChildren(children);
   return (
     <MuiGrid container spacing={spacing}>
-      {Children.map(children, child => (
-        <MuiGrid size={{ xs: columns === 4 ? 6 : 12, md: 12 / columns }}>{child}</MuiGrid>
+      {items.map((child, index) => (
+        <MuiGrid key={(isValidElement<unknown>(child) && child.key) || index} size={{ xs: columns === 4 ? 6 : 12, md: 12 / columns }}>{child}</MuiGrid>
       ))}
     </MuiGrid>
   );
@@ -38,15 +46,21 @@ export interface ContentContainerProps extends PropsWithChildren {
   sx?: SxProps<Theme>;
 }
 
+const ContentContainerContext = createContext(false);
+
 export function ContentContainer({ maxWidth = designTokens.layout.contentMaxWidth, component = 'div', sx, children }: ContentContainerProps) {
+  const nested = useContext(ContentContainerContext);
+  if (nested) return <>{children}</>;
   return (
-    <MuiStack
-      component={component}
-      spacing={3}
-      sx={[{ width: '100%', maxWidth, mx: 'auto', minWidth: 0, px: { xs: 2, sm: 3.5, lg: 5 }, py: { xs: 3, sm: 4, lg: 4.5 } }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
-    >
-      {children}
-    </MuiStack>
+    <ContentContainerContext.Provider value>
+      <MuiStack
+        component={component}
+        spacing={3}
+        sx={[{ width: '100%', maxWidth, mx: 'auto', minWidth: 0, px: { xs: 2, sm: 3.5, lg: 5 }, py: { xs: 3, sm: 4, lg: 4.5 } }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      >
+        {children}
+      </MuiStack>
+    </ContentContainerContext.Provider>
   );
 }
 
