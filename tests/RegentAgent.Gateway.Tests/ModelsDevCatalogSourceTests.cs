@@ -7,13 +7,15 @@ namespace RegentAgent.Gateway.Tests;
 public sealed class ModelsDevCatalogSourceTests
 {
     [Fact]
-    public async Task Models_dev_snapshot_is_checksummed_and_filters_supported_providers()
+    public async Task Models_dev_snapshot_is_checksummed_and_lists_compatible_providers()
     {
         const string catalog = """
         {
-          "openai": { "models": { "gpt-test": { "id": "gpt-test", "version": "1", "cost": { "input": 0.5, "output": 1.5 } } } },
-          "anthropic": { "models": { "claude-test": { "id": "claude-test", "last_updated": "2026-11", "cost": { "input": 1 } } } },
-          "google": { "models": { "gemini-test": { "id": "gemini-test", "cost": { "input": 1, "output": 2 } } } }
+          "openai": { "name": "OpenAI", "npm": "@ai-sdk/openai", "models": { "gpt-test": { "id": "gpt-test", "version": "1", "cost": { "input": 0.5, "output": 1.5 } } } },
+          "anthropic": { "name": "Anthropic", "npm": "@ai-sdk/anthropic", "models": { "claude-test": { "id": "claude-test", "last_updated": "2026-11", "cost": { "input": 1 } } } },
+          "google": { "name": "Google", "npm": "@ai-sdk/google", "models": { "gemini-test": { "id": "gemini-test", "cost": { "input": 1, "output": 2 } } } },
+          "deepseek": { "name": "DeepSeek", "npm": "@ai-sdk/openai-compatible", "api": "https://api.deepseek.com", "env": ["DEEPSEEK_API_KEY"], "models": { "deepseek-chat": { "id": "deepseek-chat", "cost": { "input": 0.2, "output": 0.8 } } } },
+          "bedrock": { "name": "Bedrock", "npm": "@ai-sdk/amazon-bedrock", "models": { "bedrock-model": { "id": "bedrock-model" } } }
         }
         """;
         var handler = new FakeHttpMessageHandler((_, _) => Task.FromResult(FakeHttpMessageHandler.Json(catalog)));
@@ -25,11 +27,26 @@ public sealed class ModelsDevCatalogSourceTests
 
         var snapshot = await source.FetchAsync(new DateOnly(2026, 11, 24), CancellationToken.None);
 
-        Assert.Equal(2, snapshot.Entries.Count);
-        Assert.Contains(snapshot.Entries, entry => entry.Provider == "OpenAI" && entry.PriceState == "Priced"
-            && entry.InputPricePerMillion == 0.5m && entry.OutputPricePerMillion == 1.5m);
-        Assert.Contains(snapshot.Entries, entry => entry.Provider == "Anthropic" && entry.PriceState == "Unpriced");
-        Assert.DoesNotContain(snapshot.Entries, entry => entry.Provider == "Google");
+        Assert.Equal(4, snapshot.Entries.Count);
+        Assert.Contains(snapshot.Entries, entry => entry.ProviderId == "openai" && entry.Provider == "OpenAI"
+            && entry.PriceState == "Priced" && entry.InputPricePerMillion == 0.5m && entry.OutputPricePerMillion == 1.5m);
+        Assert.Contains(snapshot.Entries, entry => entry.ProviderId == "anthropic" && entry.PriceState == "Unpriced");
+        Assert.Contains(snapshot.Entries, entry => entry.ProviderId == "google" && entry.Protocol == "OpenAI");
+        Assert.Contains(snapshot.Entries, entry => entry.ProviderId == "deepseek" && entry.Protocol == "OpenAI");
+        Assert.DoesNotContain(snapshot.Entries, entry => entry.ProviderId == "bedrock");
+
+        var providers = Assert.IsAssignableFrom<IReadOnlyList<RegentAgent.Contracts.Models.ModelProviderCatalogEntry>>(snapshot.Providers);
+        Assert.Equal(5, providers.Count);
+        var deepseek = Assert.Single(providers, provider => provider.Id == "deepseek");
+        Assert.True(deepseek.SupportsOnboarding);
+        Assert.Equal("https://api.deepseek.com", deepseek.BaseUrl);
+        Assert.Equal("DEEPSEEK_API_KEY", deepseek.EnvironmentVariable);
+        var google = Assert.Single(providers, provider => provider.Id == "google");
+        Assert.Equal("https://generativelanguage.googleapis.com/v1beta/openai", google.BaseUrl);
+        var bedrock = Assert.Single(providers, provider => provider.Id == "bedrock");
+        Assert.False(bedrock.SupportsOnboarding);
+        Assert.NotNull(bedrock.UnsupportedReason);
+
         Assert.Equal(catalog, snapshot.RawJson);
         Assert.Equal(64, snapshot.Checksum.Length);
         Assert.Equal(catalog, snapshot.Snapshot.RawJson);

@@ -23,9 +23,11 @@ public sealed class ModelOperationsServiceTests
                     Entry("OpenAI", "model-a", "2"), Entry("OpenAI", "model-d", "1")));
             var service = new ModelOperationsService(
                 new JsonDocumentStore<ModelPoolState>(Path.Combine(root, "pool.json")),
-                TimeProvider.System, source);
+                TimeProvider.System, source, new RecordingProviderKeyStore());
 
             await service.SeedAsync(tenantId, CancellationToken.None);
+            await service.ConnectProviderAsync(tenantId,
+                new ConnectProviderRequest("openai", "sk-test-provider-key"), CancellationToken.None);
             await service.AddModelAsync(tenantId, new ModelCatalogEntry
             {
                 Provider = "OpenAI", ModelId = "manual-c", Version = "1", Protocol = "OpenAI"
@@ -73,10 +75,14 @@ public sealed class ModelOperationsServiceTests
                 new ConnectProviderRequest("OpenAI", "sk-test-provider-key"), CancellationToken.None);
 
             var connection = Assert.Single(pool.Providers);
+            Assert.Equal("openai", connection.ProviderId);
             Assert.Equal("OpenAI", connection.Provider);
+            Assert.Equal("OpenAI", connection.Protocol);
+            Assert.Equal("https://api.openai.com/v1", connection.BaseUrl);
             Assert.Equal("key-ref-1", connection.KeyRef);
             Assert.Equal(2, connection.ModelCount);
             Assert.Equal("Ready", connection.Status);
+            Assert.DoesNotContain(pool.Catalog, entry => entry.ProviderId == "anthropic");
             Assert.Equal("sk-test-provider-key", Assert.Single(keys.Saved).ApiKey);
             Assert.DoesNotContain("sk-test-provider-key",
                 await File.ReadAllTextAsync(Path.Combine(root, "pool.json")));
@@ -111,9 +117,56 @@ public sealed class ModelOperationsServiceTests
         }
     }
 
-    private static ModelCatalogEntry Entry(string provider, string modelId, string version) => new()
+    [Fact]
+    public async Task Connecting_an_openai_compatible_provider_imports_only_that_providers_models()
     {
-        Provider = provider, ModelId = modelId, Version = version, Protocol = provider,
+        var root = Path.Combine(Path.GetTempPath(), $"regent-models-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var tenantId = Guid.NewGuid();
+            var providers = new[]
+            {
+                Provider("openai", "OpenAI", "OpenAI", "https://api.openai.com/v1", 1),
+                Provider("anthropic", "Anthropic", "Anthropic", "https://api.anthropic.com/v1", 1),
+                Provider("deepseek", "DeepSeek", "OpenAI", "https://api.deepseek.com", 1)
+            };
+            var source = new QueueCatalog("models.dev",
+                Snapshot("models.dev", DateOnly.FromDateTime(DateTime.UtcNow), providers,
+                    Entry("OpenAI", "gpt-a", "1"), Entry("Anthropic", "claude-a", "1"),
+                    Entry("DeepSeek", "deepseek-chat", "1", "OpenAI")));
+            var keys = new RecordingProviderKeyStore();
+            var service = new ModelOperationsService(
+                new JsonDocumentStore<ModelPoolState>(Path.Combine(root, "pool.json")),
+                TimeProvider.System, source, keys);
+
+            await service.SeedAsync(tenantId, CancellationToken.None);
+            var seeded = await service.GetAsync(tenantId, CancellationToken.None);
+            Assert.Empty(seeded.Catalog);
+            Assert.Equal(3, seeded.ProviderCatalog.Count);
+
+            var pool = await service.ConnectProviderAsync(tenantId,
+                new ConnectProviderRequest("deepseek", "sk-deepseek-provider-key"), CancellationToken.None);
+
+            var model = Assert.Single(pool.Catalog);
+            Assert.Equal("DeepSeek", model.Provider);
+            Assert.Equal("deepseek", model.ProviderId);
+            Assert.Equal("OpenAI", model.Protocol);
+            var connection = Assert.Single(pool.Providers);
+            Assert.Equal("deepseek", connection.ProviderId);
+            Assert.Equal("https://api.deepseek.com", connection.BaseUrl);
+            Assert.Equal("deepseek", Assert.Single(keys.Saved).Provider);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static ModelCatalogEntry Entry(string provider, string modelId, string version, string? protocol = null) => new()
+    {
+        ProviderId = provider.ToLowerInvariant(), Provider = provider, ModelId = modelId, Version = version,
+        Protocol = protocol ?? provider,
         PriceState = "Priced", InputPricePerMillion = 1, OutputPricePerMillion = 2, Currency = "USD"
     };
 
@@ -139,8 +192,9 @@ public sealed class ModelOperationsServiceTests
                 .RefreshSnapshotAsync(tenantId, new DateOnly(2026, 12, 5), CancellationToken.None);
 
             Assert.Equal("models.dev", refreshed.Snapshots[^1].Source);
-            Assert.Contains(refreshed.Catalog, entry => entry.ModelId == "remote-model");
-            Assert.DoesNotContain(refreshed.Catalog, entry => entry.ModelId == "local-model");
+            Assert.Contains(refreshed.ProviderCatalog, provider => provider.Id == "openai");
+            Assert.Contains(refreshed.Catalog, entry => entry.ModelId == "local-model");
+            Assert.DoesNotContain(refreshed.Catalog, entry => entry.ModelId == "remote-model");
         }
         finally
         {
@@ -149,8 +203,25 @@ public sealed class ModelOperationsServiceTests
     }
 
     private static ModelCatalogSnapshot Snapshot(string source, DateOnly date, params ModelCatalogEntry[] entries) =>
+        Snapshot(source, date, DefaultProviders, entries);
+
+    private static ModelCatalogSnapshot Snapshot(string source, DateOnly date,
+        ModelProviderCatalogEntry[] providers, params ModelCatalogEntry[] entries) =>
         new(new ModelSnapshot($"catalog-{date:yyyyMMdd}", date, source, true),
-            entries, "{}", new string('a', 64), DateTimeOffset.UtcNow);
+            entries, "{}", new string('a', 64), DateTimeOffset.UtcNow, providers);
+
+    private static readonly ModelProviderCatalogEntry[] DefaultProviders =
+    [
+        Provider("openai", "OpenAI", "OpenAI", "https://api.openai.com/v1", 2),
+        Provider("anthropic", "Anthropic", "Anthropic", "https://api.anthropic.com/v1", 1)
+    ];
+
+    private static ModelProviderCatalogEntry Provider(string id, string name, string protocol, string baseUrl,
+        int modelCount) => new()
+    {
+        Id = id, Name = name, Protocol = protocol, BaseUrl = baseUrl, ModelCount = modelCount,
+        SupportsOnboarding = true
+    };
 
     private sealed class RecordingProviderKeyStore : IProviderKeyStore
     {

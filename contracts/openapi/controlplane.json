@@ -15829,6 +15829,9 @@
       "ModelCatalogEntry": {
         "type": "object",
         "properties": {
+          "providerId": {
+            "type": "string"
+          },
           "provider": {
             "type": "string"
           },
@@ -15912,6 +15915,12 @@
               "$ref": "#/components/schemas/ModelUnavailableEvent"
             }
           },
+          "providerCatalog": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelProviderCatalogEntry"
+            }
+          },
           "providers": {
             "type": "array",
             "items": {
@@ -15926,10 +15935,65 @@
           }
         }
       },
+      "ModelProviderCatalogEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "documentationUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "environmentVariable": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modelCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "supportsOnboarding": {
+            "type": "boolean"
+          },
+          "unsupportedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ModelProviderConnection": {
         "type": "object",
         "properties": {
+          "providerId": {
+            "type": "string"
+          },
           "provider": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "baseUrl": {
             "type": "string"
           },
           "keyRef": {

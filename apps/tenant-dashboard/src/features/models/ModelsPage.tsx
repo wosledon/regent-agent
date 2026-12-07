@@ -23,6 +23,7 @@ type ModelDraftField = 'inputPrice' | 'outputPrice' | 'currency' | 'tier' | 'pro
 interface ModelDraftValue { source: string; value: string }
 interface ModelContractTestProps { provider: string; modelId: string }
 const modelProviders = ['Local', 'OpenAI', 'Anthropic'];
+const modelProviderKey = (model: { providerId?: string; provider?: string }) => model.providerId || model.provider || '';
 
 export function ModelsPage() {
   const format = useTenantFormatting();
@@ -46,12 +47,25 @@ export function ModelsPage() {
   const [deleteTarget, setDeleteTarget] = useState<{ provider: string; modelId: string } | null>(null);
   const [view, setView] = useState<'catalog' | 'bindings' | 'events'>('catalog');
   const [catalogSearch, setCatalogSearch] = useState('');
-  const [providerToConnect, setProviderToConnect] = useState('OpenAI');
+  const [providerToConnect, setProviderToConnect] = useState('');
   const [providerApiKey, setProviderApiKey] = useState('');
+  const [catalogProviderFilter, setCatalogProviderFilter] = useState('all');
+  const [catalogPage, setCatalogPage] = useState(0);
+  const importedProviders = useMemo(() => {
+    const providers = new Map<string, string>();
+    for (const model of models) providers.set(modelProviderKey(model), model.provider ?? modelProviderKey(model));
+    return [...providers].map(([value, label]) => ({ value, label })).sort((left, right) => left.label.localeCompare(right.label));
+  }, [models]);
   const visibleModels = useMemo(() => {
     const term = catalogSearch.trim().toLowerCase();
-    return term ? models.filter(model => `${model.provider ?? ''} ${model.modelId ?? ''}`.toLowerCase().includes(term)) : models;
-  }, [catalogSearch, models]);
+    return models.filter(model =>
+      (catalogProviderFilter === 'all' || modelProviderKey(model) === catalogProviderFilter)
+      && (!term || `${model.provider ?? ''} ${model.modelId ?? ''}`.toLowerCase().includes(term)));
+  }, [catalogProviderFilter, catalogSearch, models]);
+  const catalogPageSize = 20;
+  const catalogPageCount = Math.max(1, Math.ceil(visibleModels.length / catalogPageSize));
+  const safeCatalogPage = Math.min(catalogPage, catalogPageCount - 1);
+  const pagedModels = visibleModels.slice(safeCatalogPage * catalogPageSize, (safeCatalogPage + 1) * catalogPageSize);
   const [dirtyFields, setDirtyFields] = useState<Partial<Record<ModelDraftField, ModelDraftValue>>>({});
   const selected = requestedProvider === null
     ? models[0] ?? null
@@ -141,8 +155,10 @@ export function ModelsPage() {
     onSuccess: async (data) => {
       const provider = providerToConnect;
       setProviderApiKey('');
-      setCatalogSearch(provider);
-      const first = data.catalog?.find(model => model.provider === provider);
+      setCatalogSearch('');
+      setCatalogPage(0);
+      setCatalogProviderFilter(provider);
+      const first = data.catalog?.find(model => modelProviderKey(model) === provider);
       if (first?.provider && first.modelId) selectModel(first.provider, first.modelId);
       await invalidate();
     }
@@ -195,7 +211,10 @@ export function ModelsPage() {
       : localizedPositiveIntegerError(catalogVersion, t('common.version'), t)
         ?? (!modelProviders.includes(protocol) ? t('modelsPage.supportedProtocol') : null);
   const foreignDraft = hasForeignDraft(['inputPrice', 'outputPrice', 'currency', 'tier', 'protocol', 'bindingVersion', 'catalogVersion']);
-  const providerOptions = models.filter(model => model.provider === provider).map(model => ({ value: model.modelId ?? '', label: model.modelId ?? '' }));
+  const providerOptions = models
+    .filter(model => catalogProviderFilter === 'all' || modelProviderKey(model) === catalogProviderFilter)
+    .map(model => ({ value: `${modelProviderKey(model)}:${model.modelId ?? ''}`, label: model.modelId ?? '' }));
+  const selectedModelOption = selected ? `${modelProviderKey(selected)}:${selected.modelId ?? ''}` : '';
   const hasSelectedDraft = (fields: ModelDraftField[]) => fields.some(field => dirtyFields[field]?.source === selectedKey);
   const priceDirty = hasSelectedDraft(['inputPrice', 'outputPrice', 'currency']);
   const tierDirty = hasSelectedDraft(['tier', 'bindingVersion']);
@@ -205,7 +224,10 @@ export function ModelsPage() {
   const bindings = pool.data?.bindings ?? [];
   const unavailableEvents = pool.data?.unavailableEvents ?? [];
   const providerConnections = pool.data?.providers ?? [];
-  const connectableModels = models.filter(model => model.provider === providerToConnect);
+  const providerCatalog = pool.data?.providerCatalog ?? [];
+  const connectableProviders = providerCatalog.filter(provider => provider.supportsOnboarding);
+  const selectedConnectProvider = connectableProviders.find(provider => provider.id === providerToConnect) ?? null;
+  const connectableModelCount = toFiniteNumber(selectedConnectProvider?.modelCount) ?? 0;
   const providerKeyError = providerApiKey.trim().length >= 8 ? null : t('modelsPage.providerKeyRequired');
   const unpricedCount = models.filter(model => model.priceState?.toLowerCase() === 'unpriced').length;
 
@@ -261,7 +283,15 @@ export function ModelsPage() {
               value={providerToConnect}
               disabled={writeDisabled || connectProviderMutation.isPending}
               onChange={setProviderToConnect}
-              options={['OpenAI', 'Anthropic'].map(value => ({ value, label: domainLabel(value) }))}
+              searchable
+              noOptionsText={t('modelsPage.noConnectableProviders')}
+              options={connectableProviders.map(provider => ({
+                value: provider.id ?? '',
+                label: t('modelsPage.providerOption', {
+                  name: provider.name ?? provider.id ?? '',
+                  count: toFiniteNumber(provider.modelCount) ?? 0
+                })
+              }))}
             />
             <FormField label={t('modelsPage.providerKey')}>
               <TextInput
@@ -276,25 +306,35 @@ export function ModelsPage() {
           <Stack direction="row" spacing={1} wrap alignItems="center">
             <Button
               onClick={() => connectProviderMutation.mutate()}
-              disabled={writeDisabled || !!providerKeyError || connectProviderMutation.isPending}
+              disabled={writeDisabled || !selectedConnectProvider || !!providerKeyError || connectProviderMutation.isPending}
               loading={connectProviderMutation.isPending}
             >
-              {connectableModels.length > 0
-                ? t('modelsPage.connectAndImportModels', { count: connectableModels.length })
+              {connectableModelCount > 0
+                ? t('modelsPage.connectAndImportModels', { count: connectableModelCount })
                 : t('modelsPage.connectProvider')}
             </Button>
-            <Text variant="caption">{t('modelsPage.providerModelsAvailable', { count: connectableModels.length })}</Text>
+            <Text variant="caption">{t('modelsPage.providerModelsAvailable', { count: connectableModelCount })}</Text>
           </Stack>
           {providerKeyError && providerApiKey.length > 0 ? <Text color="error">{providerKeyError}</Text> : null}
           <Text variant="caption">{t('modelsPage.connectProviderDescription')}</Text>
+          {connectableProviders.length === 0 ? (
+            <Stack direction="row" spacing={1} alignItems="center" wrap>
+              <Text color="error">{t('modelsPage.syncProvidersFirst')}</Text>
+              <Button tone="secondary" size="small" onClick={() => { if (canWriteTenant) syncCatalog.mutate(); }}
+                disabled={writeDisabled || syncCatalog.isPending} loading={syncCatalog.isPending}>
+                {t('modelsPage.loadProviders')}
+              </Button>
+            </Stack>
+          ) : null}
+          {selectedConnectProvider?.baseUrl ? <Text variant="caption">{selectedConnectProvider.baseUrl}</Text> : null}
           <LocalizedMutationFeedback mutation={connectProviderMutation} successMessage={t('modelsPage.providerConnectedSuccess')} />
           {providerConnections.length > 0 ? (
             <Stack direction="row" spacing={1} wrap>
               {providerConnections.map(connection => (
                 <StatusChip
-                  key={connection.provider}
-                  label={t('modelsPage.providerConnected', { provider: domainLabel(connection.provider), count: connection.modelCount ?? 0 })}
-                  tone="success"
+                  key={connection.providerId || connection.provider}
+                  label={t('modelsPage.providerConnected', { provider: connection.provider ?? connection.providerId ?? '', count: connection.modelCount ?? 0 })}
+                  tone={connection.status === 'Failed' ? 'warning' : 'success'}
                 />
               ))}
             </Stack>
@@ -306,34 +346,67 @@ export function ModelsPage() {
             <Card padding="small">
               <FilterBar>
                 <Stack sx={{ flex: '1 1 260px' }}>
-                  <TextInput value={catalogSearch} onChange={setCatalogSearch} placeholder={t('modelsPage.searchCatalog')} startAdornment={<Icon name="search" />} inputProps={{ 'aria-label': t('modelsPage.searchCatalog') }} />
+                  <TextInput value={catalogSearch} onChange={value => { setCatalogSearch(value); setCatalogPage(0); }} placeholder={t('modelsPage.searchCatalog')} startAdornment={<Icon name="search" />} inputProps={{ 'aria-label': t('modelsPage.searchCatalog') }} />
                 </Stack>
                 <Stack sx={{ flex: '1 1 220px' }}>
                   <Select
                     label={t('common.provider')}
-                    value={provider}
+                    value={catalogProviderFilter}
                     disabled={draftMutationPending}
-                    onChange={value => selectModel(value, models.find(model => model.provider === value)?.modelId ?? '')}
-                    options={[{ value: '', label: t('modelsPage.selectProvider') }, ...modelProviders.map(value => ({ value, label: domainLabel(value) }))]}
+                    onChange={value => {
+                      setCatalogProviderFilter(value);
+                      setCatalogPage(0);
+                      if (value === 'all') return;
+                      const first = models.find(model => modelProviderKey(model) === value);
+                      if (first) selectModel(first.provider ?? '', first.modelId ?? '');
+                    }}
+                    options={[{ value: 'all', label: t('modelsPage.allProviders') }, ...importedProviders]}
                   />
                 </Stack>
                 <Stack sx={{ flex: '1 1 240px' }}>
                   <Select
                     label={t('common.model')}
-                    value={modelId}
+                    value={selectedModelOption}
                     disabled={draftMutationPending}
-                    onChange={value => selectModel(provider, value)}
+                    onChange={value => {
+                      const separator = value.indexOf(':');
+                      const providerId = separator < 0 ? value : value.slice(0, separator);
+                      const id = separator < 0 ? '' : value.slice(separator + 1);
+                      const model = models.find(item => modelProviderKey(item) === providerId && item.modelId === id);
+                      if (model) selectModel(model.provider ?? '', model.modelId ?? '');
+                    }}
                     options={[{ value: '', label: t('modelsPage.selectModel') }, ...providerOptions]}
                   />
                 </Stack>
               </FilterBar>
               <LocalizedDataTable
-                rows={visibleModels}
+                rows={pagedModels}
                 getRowId={row => `${row.provider}:${row.modelId}`}
                 density="compact"
                 minWidth={760}
+                emptyTitle={t('modelsPage.noModelsYet')}
+                emptyDescription={t('modelsPage.noModelsDescription')}
+                footer={visibleModels.length > catalogPageSize ? (
+                  <Stack direction="row" spacing={1.5} alignItems="center" wrap sx={{ justifyContent: 'flex-end', width: '100%' }}>
+                    <Text variant="caption">
+                      {t('modelsPage.pageRange', {
+                        start: safeCatalogPage * catalogPageSize + 1,
+                        end: Math.min((safeCatalogPage + 1) * catalogPageSize, visibleModels.length),
+                        total: visibleModels.length
+                      })}
+                    </Text>
+                    <Button size="small" tone="neutral" disabled={safeCatalogPage === 0}
+                      onClick={() => setCatalogPage(page => Math.max(0, page - 1))}>
+                      {t('modelsPage.previousPage')}
+                    </Button>
+                    <Button size="small" tone="neutral" disabled={safeCatalogPage >= catalogPageCount - 1}
+                      onClick={() => setCatalogPage(page => Math.min(catalogPageCount - 1, page + 1))}>
+                      {t('modelsPage.nextPage')}
+                    </Button>
+                  </Stack>
+                ) : undefined}
                 columns={[
-                  { id: 'provider', header: t('common.provider'), render: row => domainLabel(row.provider) },
+                  { id: 'provider', header: t('common.provider'), render: row => row.provider ?? '' },
                   { id: 'model', header: t('common.model'), render: row => <Text variant="mono">{row.modelId ?? ''}</Text> },
                   { id: 'tier', header: t('modelsPage.tier'), render: row => <StatusChip label={domainLabel(row.tier)} tone="info" /> },
                   { id: 'price', header: t('modelsPage.priceState'), render: row => t('modelsPage.priceStateValue', { state: domainLabel(row.priceState), currency: row.currency ?? '' }) },

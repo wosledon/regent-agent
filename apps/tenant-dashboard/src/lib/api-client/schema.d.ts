@@ -12966,6 +12966,7 @@ export interface components {
             indexVersion: string;
         };
         ModelCatalogEntry: {
+            providerId?: string;
             provider?: string;
             modelId?: string;
             version?: string;
@@ -12986,11 +12987,27 @@ export interface components {
             tierAssignments?: components["schemas"]["ModelTierAssignment"][];
             bindings?: components["schemas"]["EmployeeModelBinding"][];
             unavailableEvents?: components["schemas"]["ModelUnavailableEvent"][];
+            providerCatalog?: components["schemas"]["ModelProviderCatalogEntry"][];
             providers?: components["schemas"]["ModelProviderConnection"][];
             lastCatalogError?: null | string;
         };
+        ModelProviderCatalogEntry: {
+            id?: string;
+            name?: string;
+            protocol?: string;
+            baseUrl?: string;
+            documentationUrl?: null | string;
+            environmentVariable?: null | string;
+            /** Format: int32 */
+            modelCount?: number | string;
+            supportsOnboarding?: boolean;
+            unsupportedReason?: null | string;
+        };
         ModelProviderConnection: {
+            providerId?: string;
             provider?: string;
+            protocol?: string;
+            baseUrl?: string;
             keyRef?: string;
             /** Format: int32 */
             keyVersion?: number | string;

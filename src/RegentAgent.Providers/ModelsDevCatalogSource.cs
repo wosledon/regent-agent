@@ -67,15 +67,15 @@ public sealed class ModelsDevCatalogSource(HttpClient http, ModelsDevCatalogOpti
                 JsonNode root;
                 try { root = JsonNode.Parse(raw) ?? throw new JsonException("Empty catalog."); }
                 catch (JsonException exception) { throw new ModelCatalogSourceException("models.dev returned invalid JSON.", innerException: exception); }
-                var entries = ParseEntries(root, snapshotDate).ToArray();
-                if (entries.Length == 0) throw new ModelCatalogSourceException("models.dev catalog contains no supported OpenAI or Anthropic models.");
+                var (entries, providers) = ParseCatalog(root, snapshotDate);
+                if (entries.Count == 0) throw new ModelCatalogSourceException("models.dev catalog contains no compatible provider models.");
                 var checksum = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();
                 var fetchedAt = clock.GetUtcNow();
                 var snapshot = new ModelSnapshot($"models-dev-{snapshotDate:yyyyMMdd}", snapshotDate, SourceId, true)
                 {
                     RawJson = raw, Checksum = checksum, FetchedAt = fetchedAt
                 };
-                return new ModelCatalogSnapshot(snapshot, entries, raw, checksum, fetchedAt);
+                return new ModelCatalogSnapshot(snapshot, entries, raw, checksum, fetchedAt, providers);
             }
             catch (ModelCatalogSourceException) { throw; }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -92,14 +92,33 @@ public sealed class ModelsDevCatalogSource(HttpClient http, ModelsDevCatalogOpti
         }
     }
 
-    private static IEnumerable<ModelCatalogEntry> ParseEntries(JsonNode root, DateOnly snapshotDate)
+    private static (IReadOnlyList<ModelCatalogEntry> Entries, IReadOnlyList<ModelProviderCatalogEntry> Providers)
+        ParseCatalog(JsonNode root, DateOnly snapshotDate)
     {
-        if (root is not JsonObject providers) yield break;
+        if (root is not JsonObject providers) return ([], []);
+        var entries = new List<ModelCatalogEntry>();
+        var catalog = new List<ModelProviderCatalogEntry>();
         foreach (var provider in providers)
         {
+            if (provider.Value is not JsonObject node) continue;
             var providerId = provider.Key.ToLowerInvariant();
-            var protocol = providerId switch { "openai" => "OpenAI", "anthropic" => "Anthropic", _ => null };
-            if (protocol is null || provider.Value?["models"] is not JsonObject models) continue;
+            var name = ReadString(node["name"]) ?? providerId;
+            var npm = ReadString(node["npm"]);
+            var resolution = ResolveProtocol(providerId, npm, ReadString(node["api"]));
+            var models = node["models"] as JsonObject;
+            catalog.Add(new ModelProviderCatalogEntry
+            {
+                Id = providerId,
+                Name = name,
+                Protocol = resolution.Protocol ?? string.Empty,
+                BaseUrl = resolution.BaseUrl ?? string.Empty,
+                DocumentationUrl = ReadString(node["doc"]),
+                EnvironmentVariable = ReadFirstString(node["env"]),
+                ModelCount = models?.Count ?? 0,
+                SupportsOnboarding = resolution.Protocol is not null,
+                UnsupportedReason = resolution.Reason
+            });
+            if (resolution.Protocol is null || models is null) continue;
             foreach (var model in models)
             {
                 if (model.Value is not JsonObject value) continue;
@@ -110,17 +129,96 @@ public sealed class ModelsDevCatalogSource(HttpClient http, ModelsDevCatalogOpti
                 var cost = value["cost"];
                 var input = ReadDecimal(cost?["input"]);
                 var output = ReadDecimal(cost?["output"]);
-                yield return new ModelCatalogEntry
+                entries.Add(new ModelCatalogEntry
                 {
-                    Provider = protocol, ModelId = modelId, Version = version, Protocol = protocol,
+                    ProviderId = providerId,
+                    Provider = name,
+                    ModelId = modelId,
+                    Version = version,
+                    Protocol = resolution.Protocol,
                     PriceState = input.HasValue && output.HasValue ? "Priced" : "Unpriced",
-                    InputPricePerMillion = input, OutputPricePerMillion = output,
+                    InputPricePerMillion = input,
+                    OutputPricePerMillion = output,
                     Currency = cost?["currency"]?.GetValue<string>() ?? "USD",
-                    Tier = "Unassigned", Source = SourceName
-                };
+                    Tier = "Unassigned",
+                    Source = SourceName
+                });
             }
         }
+        catalog.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name));
+        return (entries, catalog);
     }
+
+    private static (string? Protocol, string? BaseUrl, string? Reason) ResolveProtocol(string providerId,
+        string? npm, string? apiBaseUrl)
+    {
+        string? protocol = null;
+        string? baseUrl = null;
+        if (KnownProviders.TryGetValue(providerId, out var known))
+        {
+            protocol = known.Protocol;
+            baseUrl = known.BaseUrl;
+        }
+        else if (npm is OpenAiCompatibleSdk or "@ai-sdk/openai" or "@openrouter/ai-sdk-provider")
+            protocol = "OpenAI";
+        else if (npm is "@ai-sdk/anthropic")
+            protocol = "Anthropic";
+        if (string.IsNullOrWhiteSpace(protocol))
+            return (null, null, $"The provider requires an unsupported SDK ({npm ?? "native"}).");
+        if (!string.IsNullOrWhiteSpace(apiBaseUrl))
+        {
+            if (!TryNormalizeBaseUrl(apiBaseUrl, out var normalized))
+                return (null, null, "The provider API base URL is not a secure absolute URL.");
+            baseUrl = normalized;
+        }
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            return (null, null, "The provider does not publish an API base URL.");
+        return (protocol, baseUrl, null);
+    }
+
+    private static bool TryNormalizeBaseUrl(string value, out string normalized)
+    {
+        normalized = string.Empty;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Host)
+            || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query)
+            || !string.IsNullOrEmpty(uri.Fragment))
+            return false;
+        var loopback = uri.IsLoopback || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+        if (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && loopback)) return false;
+        normalized = uri.ToString().TrimEnd('/');
+        return true;
+    }
+
+    private static string? ReadString(JsonNode? node)
+    {
+        try { return node?.GetValue<string>(); }
+        catch (InvalidOperationException) { return null; }
+    }
+
+    private static string? ReadFirstString(JsonNode? node)
+    {
+        if (node is not JsonArray array) return null;
+        return array.Select(ReadString).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+    }
+
+    private const string OpenAiCompatibleSdk = "@ai-sdk/openai-compatible";
+
+    private static readonly Dictionary<string, (string Protocol, string BaseUrl)> KnownProviders =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["openai"] = ("OpenAI", "https://api.openai.com/v1"),
+            ["anthropic"] = ("Anthropic", "https://api.anthropic.com/v1"),
+            ["google"] = ("OpenAI", "https://generativelanguage.googleapis.com/v1beta/openai"),
+            ["groq"] = ("OpenAI", "https://api.groq.com/openai/v1"),
+            ["mistral"] = ("OpenAI", "https://api.mistral.ai/v1"),
+            ["xai"] = ("OpenAI", "https://api.x.ai/v1"),
+            ["togetherai"] = ("OpenAI", "https://api.together.xyz/v1"),
+            ["deepinfra"] = ("OpenAI", "https://api.deepinfra.com/v1/openai"),
+            ["cerebras"] = ("OpenAI", "https://api.cerebras.ai/v1"),
+            ["perplexity"] = ("OpenAI", "https://api.perplexity.ai"),
+            ["cohere"] = ("OpenAI", "https://api.cohere.ai/compatibility/v1"),
+            ["openrouter"] = ("OpenAI", "https://openrouter.ai/api/v1")
+        };
 
     private static decimal? ReadDecimal(JsonNode? node)
     {

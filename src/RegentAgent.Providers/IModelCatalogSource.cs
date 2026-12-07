@@ -7,7 +7,8 @@ public sealed record ModelCatalogSnapshot(
     IReadOnlyList<ModelCatalogEntry> Entries,
     string RawJson,
     string Checksum,
-    DateTimeOffset FetchedAt);
+    DateTimeOffset FetchedAt,
+    IReadOnlyList<ModelProviderCatalogEntry>? Providers = null);
 
 public interface IModelCatalogSource
 {

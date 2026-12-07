@@ -23,7 +23,7 @@ public static class LocalModelCatalog
     private static ModelCatalogEntry Entry(string provider, string modelId, string version, string protocol,
         string tier, decimal? input = null, decimal? output = null, string currency = "USD") => new()
     {
-        Provider = provider, ModelId = modelId, Version = version, Protocol = protocol,
+        ProviderId = provider.ToLowerInvariant(), Provider = provider, ModelId = modelId, Version = version, Protocol = protocol,
         PriceState = input is null ? "Unpriced" : "Priced", InputPricePerMillion = input,
         OutputPricePerMillion = output, Currency = currency, Tier = tier,
         Source = provider == "Local" ? "local-deterministic-catalog" : "manual-required"

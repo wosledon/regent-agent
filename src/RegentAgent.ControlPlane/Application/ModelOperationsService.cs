@@ -20,34 +20,24 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
         return (true, state);
     }, cancellationToken);
 
-    public Task<ModelPoolState> GetAsync(Guid tenantId, CancellationToken cancellationToken) =>
-        MutateAsync(tenantId, state => (false, state), cancellationToken);
+    public async Task<ModelPoolState> GetAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        WithoutRawSnapshots(await MutateAsync(tenantId, state => (false, state), cancellationToken));
 
     public async Task<ModelPoolState> RefreshSnapshotAsync(Guid tenantId, DateOnly date, CancellationToken cancellationToken)
     {
         try
         {
-            return await MutateAsync(tenantId, async state =>
+            return WithoutRawSnapshots(await MutateAsync(tenantId, async state =>
             {
                 if (state.Snapshots.Any(x => x.SnapshotDate == date && x.Source == catalog.SourceId)) return (false, state);
                 ApplySnapshot(state, await catalog.FetchAsync(date, cancellationToken));
                 state.LastCatalogError = null;
                 return (true, state);
-            }, cancellationToken);
+            }, cancellationToken));
         }
         catch (ModelCatalogSourceException exception)
         {
-            await MutateAsync(tenantId, state =>
-            {
-                var latest = state.Snapshots.LastOrDefault();
-                if (latest is not null)
-                {
-                    state.Snapshots[^1] = latest with { Status = "Stale" };
-                    state.LastCatalogError = exception.Message;
-                    return (true, state);
-                }
-                return (false, state);
-            }, cancellationToken);
+            await MarkCatalogFailureAsync(tenantId, exception, cancellationToken);
             throw;
         }
     }
@@ -55,9 +45,6 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
     public async Task<ModelPoolState> ConnectProviderAsync(Guid tenantId, ConnectProviderRequest request,
         CancellationToken cancellationToken)
     {
-        var provider = request.Provider.Trim();
-        if (provider is not ("OpenAI" or "Anthropic"))
-            throw new InvalidOperationException("Only OpenAI and Anthropic native endpoints can be connected.");
         var apiKey = request.ApiKey.Trim();
         if (apiKey.Length < 8)
             throw new InvalidOperationException("A provider API key with at least 8 characters is required.");
@@ -66,33 +53,116 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
 
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var state = await GetAsync(tenantId, cancellationToken);
-        if (!state.Snapshots.Any(snapshot => snapshot.SnapshotDate == today && snapshot.Source == catalog.SourceId))
+        var provider = FindProvider(state.ProviderCatalog, request.Provider);
+        EnsureOnboardable(provider);
+        var fetched = default(ModelCatalogSnapshot);
+        if (provider is null || !state.Catalog.Any(entry => IsProvider(entry, provider)))
         {
-            await RefreshSnapshotAsync(tenantId, today, cancellationToken);
-            state = await GetAsync(tenantId, cancellationToken);
+            try { fetched = await catalog.FetchAsync(today, cancellationToken); }
+            catch (ModelCatalogSourceException exception)
+            {
+                await MarkCatalogFailureAsync(tenantId, exception, cancellationToken);
+                throw;
+            }
+            provider = FindProvider(fetched.Providers, request.Provider);
+            EnsureOnboardable(provider);
         }
-        if (!state.Catalog.Any(entry => entry.Provider == provider))
-            throw new InvalidOperationException("The catalog has no models for this provider.");
+        if (provider is null) throw new InvalidOperationException("The provider is not present in the catalog.");
+        var selectedProvider = provider;
+        var fetchedSnapshot = fetched;
 
-        var existing = state.Providers.FirstOrDefault(connection => connection.Provider == provider);
-        var key = await providerKeys.SaveAsync(tenantId, provider, existing?.KeyRef, apiKey, cancellationToken);
-        return await MutateAsync(tenantId, current =>
+        await MutateAsync(tenantId, current =>
         {
-            var modelCount = current.Catalog.Count(entry => entry.Provider == provider);
-            var connection = current.Providers.FirstOrDefault(item => item.Provider == provider);
+            var connection = current.Providers.FirstOrDefault(item => IsConnection(item, selectedProvider));
             if (connection is null)
             {
-                connection = new ModelProviderConnection { Provider = provider };
+                connection = new ModelProviderConnection();
                 current.Providers.Add(connection);
             }
-            connection.KeyRef = key.KeyRef;
-            connection.KeyVersion = key.Version;
-            connection.Status = "Ready";
-            connection.ModelCount = modelCount;
-            connection.ConnectedAt = clock.GetUtcNow();
+            connection.ProviderId = selectedProvider.Id;
+            connection.Provider = selectedProvider.Name;
+            connection.Protocol = selectedProvider.Protocol;
+            connection.BaseUrl = selectedProvider.BaseUrl;
+            if (connection.Status != "Ready") connection.Status = "Provisioning";
+            if (fetchedSnapshot is not null)
+            {
+                ApplySnapshot(current, fetchedSnapshot);
+                current.LastCatalogError = null;
+            }
             return (true, current);
         }, cancellationToken);
+
+        state = await GetAsync(tenantId, cancellationToken);
+        var existing = state.Providers.First(item => IsConnection(item, selectedProvider));
+        try
+        {
+            var key = await providerKeys.SaveAsync(tenantId, selectedProvider.Id, existing.KeyRef, apiKey,
+                cancellationToken);
+            return WithoutRawSnapshots(await MutateAsync(tenantId, current =>
+            {
+                var connection = current.Providers.First(item => IsConnection(item, selectedProvider));
+                connection.KeyRef = key.KeyRef;
+                connection.KeyVersion = key.Version;
+                connection.Status = "Ready";
+                connection.ModelCount = current.Catalog.Count(entry => IsProvider(entry, selectedProvider));
+                connection.ConnectedAt = clock.GetUtcNow();
+                return (true, current);
+            }, cancellationToken));
+        }
+        catch
+        {
+            await MutateAsync(tenantId, current =>
+            {
+                var failed = current.Providers.FirstOrDefault(item => IsConnection(item, selectedProvider));
+                if (failed is not null) failed.Status = "Failed";
+                return (true, current);
+            }, cancellationToken);
+            throw;
+        }
     }
+
+    private static ModelPoolState WithoutRawSnapshots(ModelPoolState state)
+    {
+        state.Snapshots = state.Snapshots
+            .Select(snapshot => snapshot.RawJson is null ? snapshot : snapshot with { RawJson = null })
+            .ToList();
+        return state;
+    }
+
+    private static ModelProviderCatalogEntry? FindProvider(IEnumerable<ModelProviderCatalogEntry>? catalog,
+        string provider) => catalog?.FirstOrDefault(item =>
+        item.Id.Equals(provider.Trim(), StringComparison.OrdinalIgnoreCase)
+        || item.Name.Equals(provider.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private static void EnsureOnboardable(ModelProviderCatalogEntry? provider)
+    {
+        if (provider is null) return;
+        if (!provider.SupportsOnboarding)
+            throw new InvalidOperationException(provider.UnsupportedReason ?? "This provider is not supported.");
+        if (provider.Protocol is not ("OpenAI" or "Anthropic"))
+            throw new InvalidOperationException("This provider protocol is not supported.");
+        if (string.IsNullOrWhiteSpace(provider.BaseUrl))
+            throw new InvalidOperationException("The provider has no API base URL.");
+    }
+
+    private static bool IsProvider(ModelCatalogEntry entry, ModelProviderCatalogEntry provider) =>
+        entry.ProviderId.Equals(provider.Id, StringComparison.OrdinalIgnoreCase)
+        || entry.Provider.Equals(provider.Name, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsConnection(ModelProviderConnection connection, ModelProviderCatalogEntry provider) =>
+        connection.ProviderId.Equals(provider.Id, StringComparison.OrdinalIgnoreCase)
+        || connection.Provider.Equals(provider.Id, StringComparison.OrdinalIgnoreCase)
+        || connection.Provider.Equals(provider.Name, StringComparison.OrdinalIgnoreCase);
+
+    private Task MarkCatalogFailureAsync(Guid tenantId, ModelCatalogSourceException exception,
+        CancellationToken cancellationToken) => MutateAsync(tenantId, state =>
+    {
+        var latest = state.Snapshots.LastOrDefault();
+        if (latest is null) return (false, true);
+        state.Snapshots[^1] = latest with { Status = "Stale" };
+        state.LastCatalogError = exception.Message;
+        return (true, true);
+    }, cancellationToken);
 
     public Task<ModelCatalogEntry> AddModelAsync(Guid tenantId, ModelCatalogEntry entry,
         CancellationToken cancellationToken) => MutateAsync(tenantId, state =>
@@ -103,6 +173,8 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
         if (state.Catalog.Any(x => x.Provider == entry.Provider && x.ModelId == entry.ModelId))
             throw new InvalidOperationException("Model already exists.");
         entry.Source = "manual-catalog";
+        if (string.IsNullOrWhiteSpace(entry.ProviderId))
+            entry.ProviderId = entry.Provider.Trim().ToLowerInvariant();
         state.Catalog.Add(entry);
         return (true, entry);
     }, cancellationToken);
@@ -229,10 +301,28 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
 
     private static void ApplySnapshot(ModelPoolState state, ModelCatalogSnapshot snapshot)
     {
-        state.Snapshots.Add(snapshot.Snapshot);
-        var entries = snapshot.Entries.ToDictionary(
-            entry => (entry.Provider, entry.ModelId),
-            entry => entry);
+        if (state.Snapshots.All(existing => existing.Id != snapshot.Snapshot.Id
+                || existing.Source != snapshot.Snapshot.Source))
+            state.Snapshots.Add(snapshot.Snapshot);
+        if (snapshot.Providers is { Count: > 0 })
+            state.ProviderCatalog = snapshot.Providers
+                .OrderBy(provider => provider.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        var connected = state.Providers
+            .Select(connection => string.IsNullOrWhiteSpace(connection.ProviderId)
+                ? connection.Provider
+                : connection.ProviderId)
+            .Where(provider => !string.IsNullOrWhiteSpace(provider))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var importAll = snapshot.Snapshot.Source == LocalModelCatalogSource.SourceName
+            || snapshot.Providers is not { Count: > 0 };
+        var entries = snapshot.Entries
+            .Where(entry => importAll || connected.Contains(entry.ProviderId) || connected.Contains(entry.Provider))
+            .ToDictionary(entry => (entry.Provider, entry.ModelId), entry => entry);
+        foreach (var existing in state.Catalog.Where(entry => !importAll
+                     && entry.Source is not ("manual-catalog" or "manual-price")
+                     && !connected.Contains(entry.ProviderId) && !connected.Contains(entry.Provider)))
+            entries.TryAdd((existing.Provider, existing.ModelId), existing);
         foreach (var manual in state.Catalog.Where(entry =>
                      entry.Source is "manual-catalog" or "manual-price"))
             entries.TryAdd((manual.Provider, manual.ModelId), manual);

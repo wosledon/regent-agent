@@ -14,19 +14,24 @@ const apiMocks = vi.hoisted(() => ({
 vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
 
+const providerCatalog = [
+  { id: 'openai', name: 'OpenAI', protocol: 'OpenAI', baseUrl: 'https://api.openai.com/v1', modelCount: 2, supportsOnboarding: true },
+  { id: 'anthropic', name: 'Anthropic', protocol: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1', modelCount: 1, supportsOnboarding: true },
+  { id: 'deepseek', name: 'DeepSeek', protocol: 'OpenAI', baseUrl: 'https://api.deepseek.com', modelCount: 1, supportsOnboarding: true }
+];
 const catalog = [
-  { provider: 'OpenAI', modelId: 'model-a', version: '3', protocol: 'OpenAI', priceState: 'Manual', inputPricePerMillion: 1.5, outputPricePerMillion: 2.5, currency: 'USD', tier: 'cheap' },
-  { provider: 'OpenAI', modelId: 'model-b', version: '4', protocol: 'OpenAI', priceState: 'Unpriced', inputPricePerMillion: null, outputPricePerMillion: null, currency: 'EUR', tier: 'Unassigned' }
+  { providerId: 'openai', provider: 'OpenAI', modelId: 'model-a', version: '3', protocol: 'OpenAI', priceState: 'Manual', inputPricePerMillion: 1.5, outputPricePerMillion: 2.5, currency: 'USD', tier: 'cheap' },
+  { providerId: 'openai', provider: 'OpenAI', modelId: 'model-b', version: '4', protocol: 'OpenAI', priceState: 'Unpriced', inputPricePerMillion: null, outputPricePerMillion: null, currency: 'EUR', tier: 'Unassigned' }
 ];
 
 beforeEach(async () => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
   authMocks.session = makeSessionSummary({ role: 'Member', capabilities: ['tenant.write'] });
-  apiMocks.modelPool.mockResolvedValue({ catalog, bindings: [], unavailableEvents: [] });
-  apiMocks.refreshModelCatalog.mockResolvedValue({ catalog, bindings: [], unavailableEvents: [] });
+  apiMocks.modelPool.mockResolvedValue({ catalog, providerCatalog, bindings: [], unavailableEvents: [] });
+  apiMocks.refreshModelCatalog.mockResolvedValue({ catalog, providerCatalog, bindings: [], unavailableEvents: [] });
   apiMocks.connectProvider.mockResolvedValue({
-    catalog, bindings: [], unavailableEvents: [],
-    providers: [{ provider: 'OpenAI', keyRef: 'key-ref-1', keyVersion: 1, status: 'Ready', modelCount: 2, connectedAt: '2026-12-07T00:00:00Z' }]
+    catalog, providerCatalog, bindings: [], unavailableEvents: [],
+    providers: [{ providerId: 'openai', provider: 'OpenAI', protocol: 'OpenAI', baseUrl: 'https://api.openai.com/v1', keyRef: 'key-ref-1', keyVersion: 1, status: 'Ready', modelCount: 2, connectedAt: '2026-12-07T00:00:00Z' }]
   });
   apiMocks.setManualPrice.mockResolvedValue({});
   apiMocks.assignModelTier.mockResolvedValue({});
@@ -98,18 +103,42 @@ describe('ModelsPage catalog drafts', () => {
     expect(screen.queryByRole('cell', { name: 'model-a' })).not.toBeInTheDocument();
   });
 
+it('paginates large provider catalogs instead of rendering every model', async () => {
+    const many = Array.from({ length: 25 }, (_, index) => ({ ...catalog[0], modelId: `model-${index}` }));
+    apiMocks.modelPool.mockResolvedValue({ catalog: many, providerCatalog, bindings: [], unavailableEvents: [] });
+    renderPage(<ModelsPage />);
+    await screen.findByDisplayValue('1.5');
+    expect(screen.getByRole('cell', { name: 'model-19' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'model-20' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('cell', { name: 'model-20' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
+
+it('offers to load models.dev providers when the provider catalog is empty', async () => {
+    apiMocks.modelPool.mockResolvedValue({ catalog: [], providerCatalog: [], bindings: [], unavailableEvents: [] });
+    renderPage(<ModelsPage />);
+    const load = await screen.findByRole('button', { name: 'Load providers' });
+    fireEvent.click(load);
+    await waitFor(() => expect(apiMocks.refreshModelCatalog).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)));
+  });
+
 it('connects a provider with an API key and imports its models.dev models', async () => {
     renderPage(<ModelsPage />);
     await screen.findByDisplayValue('1.5');
     const card = screen.getByRole('heading', { name: 'Connect a provider' }).closest('.MuiCard-root') as HTMLElement;
+    const providerSelect = within(card).getByRole('combobox', { name: 'Provider' });
+    fireEvent.mouseDown(providerSelect);
+    fireEvent.click(await screen.findByRole('option', { name: 'OpenAI · 2 models' }));
     const keyInput = within(card).getByLabelText('API key');
     expect(keyInput).toHaveAttribute('type', 'password');
     const connect = within(card).getByRole('button', { name: /Connect and import/ });
     expect(connect).toBeDisabled();
 
     const connectedPool = {
-      catalog, bindings: [], unavailableEvents: [],
-      providers: [{ provider: 'OpenAI', keyRef: 'key-ref-1', keyVersion: 1, status: 'Ready', modelCount: 2, connectedAt: '2026-12-07T00:00:00Z' }]
+      catalog, providerCatalog, bindings: [], unavailableEvents: [],
+      providers: [{ providerId: 'openai', provider: 'OpenAI', protocol: 'OpenAI', baseUrl: 'https://api.openai.com/v1', keyRef: 'key-ref-1', keyVersion: 1, status: 'Ready', modelCount: 2, connectedAt: '2026-12-07T00:00:00Z' }]
     };
     apiMocks.connectProvider.mockImplementation(async () => {
       apiMocks.modelPool.mockResolvedValue(connectedPool);
@@ -119,14 +148,14 @@ it('connects a provider with an API key and imports its models.dev models', asyn
     expect(connect).toBeEnabled();
     fireEvent.click(connect);
 
-    await waitFor(() => expect(apiMocks.connectProvider).toHaveBeenCalledWith('OpenAI', 'sk-test-provider-key'));
+    await waitFor(() => expect(apiMocks.connectProvider).toHaveBeenCalledWith('openai', 'sk-test-provider-key'));
     expect(await screen.findByText('Provider connected and models imported.')).toBeInTheDocument();
     expect((await screen.findAllByText('OpenAI connected · 2 models')).length).toBeGreaterThan(0);
     expect(keyInput).toHaveValue('');
   });
 
 it('adds a catalog model without requiring an existing selection', async () => {
-    apiMocks.modelPool.mockResolvedValue({ catalog: [], bindings: [], unavailableEvents: [] });
+    apiMocks.modelPool.mockResolvedValue({ catalog: [], providerCatalog, bindings: [], unavailableEvents: [] });
     apiMocks.addModel.mockResolvedValue({ ...catalog[0], modelId: 'model-new' });
     renderPage(<ModelsPage />);
     const heading = await screen.findByRole('heading', { name: 'Add catalog model' });
@@ -166,7 +195,7 @@ it('keeps missing catalog prices blank and blocks accidental zero-price writes',
     fireEvent.mouseDown(screen.getAllByRole('combobox', { name: 'Model' })[0]);
     fireEvent.click(await screen.findByRole('option', { name: 'model-b' }));
 
-    apiMocks.modelPool.mockResolvedValue({ catalog: [catalog[0]], bindings: [], unavailableEvents: [] });
+    apiMocks.modelPool.mockResolvedValue({ catalog: [catalog[0]], providerCatalog, bindings: [], unavailableEvents: [] });
     await act(async () => { await client.refetchQueries({ queryKey: ['model-pool'] }); });
 
     expect(field('Input price / million')).toHaveValue('');
@@ -180,7 +209,7 @@ it('keeps missing catalog prices blank and blocks accidental zero-price writes',
   it('reconciles only saved price fields after a successful mutation', async () => {
     apiMocks.setManualPrice.mockImplementation(async () => {
       apiMocks.modelPool.mockResolvedValue({
-        catalog: [{ ...catalog[0], inputPricePerMillion: 4, outputPricePerMillion: 5 }], bindings: [], unavailableEvents: []
+        catalog: [{ ...catalog[0], inputPricePerMillion: 4, outputPricePerMillion: 5 }], providerCatalog, bindings: [], unavailableEvents: []
       });
       return {};
     });
@@ -275,7 +304,7 @@ it('keeps missing catalog prices blank and blocks accidental zero-price writes',
     await waitFor(() => expect(apiMocks.modelPool).toHaveBeenCalledTimes(2));
 
     expect(screen.queryByText(message)).not.toBeInTheDocument();
-    await act(async () => completeRefetch({ catalog: [rotated, catalog[1]], bindings: [], unavailableEvents: [] }));
+    await act(async () => completeRefetch({ catalog: [rotated, catalog[1]], providerCatalog, bindings: [], unavailableEvents: [] }));
     expect(await screen.findByText('Model rotation saved.')).toBeInTheDocument();
     expect(screen.queryByText(message)).not.toBeInTheDocument();
   });
@@ -291,7 +320,7 @@ it('keeps missing catalog prices blank and blocks accidental zero-price writes',
     await waitFor(() => expect(apiMocks.modelPool).toHaveBeenCalledTimes(2));
 
     expect(screen.queryByText(message)).not.toBeInTheDocument();
-    await act(async () => completeRefetch({ catalog: [catalog[1]], bindings: [], unavailableEvents: [] }));
+    await act(async () => completeRefetch({ catalog: [catalog[1]], providerCatalog, bindings: [], unavailableEvents: [] }));
     expect(await screen.findByText('Model deleted.')).toBeInTheDocument();
     expect(screen.queryByText(message)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Test local contract' })).not.toBeInTheDocument();
