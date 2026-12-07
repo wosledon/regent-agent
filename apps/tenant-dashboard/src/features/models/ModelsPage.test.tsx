@@ -9,7 +9,7 @@ import { ModelsPage } from './ModelsPage';
 const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({
   modelPool: vi.fn(), refreshModelCatalog: vi.fn(), connectProvider: vi.fn(), disconnectProvider: vi.fn(), removeProviderModels: vi.fn(), setManualPrice: vi.fn(), assignModelTier: vi.fn(), bindModel: vi.fn(),
-  unbindEmployee: vi.fn(), testModel: vi.fn(), addModel: vi.fn(), rotateModel: vi.fn(), deleteModel: vi.fn(), localization: vi.fn()
+  unbindEmployee: vi.fn(), employees: vi.fn(), testModel: vi.fn(), addModel: vi.fn(), rotateModel: vi.fn(), deleteModel: vi.fn(), localization: vi.fn()
 }));
 vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
@@ -36,6 +36,9 @@ beforeEach(async () => {
   apiMocks.disconnectProvider.mockResolvedValue({ catalog: [], providerCatalog, bindings: [], unavailableEvents: [], providers: [] });
   apiMocks.removeProviderModels.mockResolvedValue({ catalog: [], providerCatalog, bindings: [], unavailableEvents: [], providers: [] });
   apiMocks.unbindEmployee.mockResolvedValue(undefined);
+  apiMocks.employees.mockResolvedValue([
+    { id: '11111111-1111-1111-1111-111111111111', displayName: 'Controller', employeeNo: 'EMP-0001', position: 'Controller', state: 'Active', freshness: 'fresh' }
+  ]);
   apiMocks.setManualPrice.mockResolvedValue({});
   apiMocks.assignModelTier.mockResolvedValue({});
   apiMocks.rotateModel.mockResolvedValue({});

@@ -936,6 +936,7 @@ export const businessCopy = {
   "modelsPage.modelCatalog": { zh: "Model catalog", en: "Model catalog" },
   "modelsPage.modelDeleted": { zh: "Model deleted.", en: "Model deleted." },
   "modelsPage.modelID": { zh: "Model ID", en: "Model ID" },
+  "modelsPage.priceRequiredForBinding": { zh: "运行前需要先给该模型设置输入和输出价格。", en: "Set an input and output price for this model before binding it to an employee." },
   "modelsPage.modelRotationSaved": { zh: "Model rotation saved.", en: "Model rotation saved." },
   "modelsPage.models": { zh: "Models", en: "Models" },
   "modelsPage.modelTierSaved": { zh: "Model tier saved.", en: "Model tier saved." },

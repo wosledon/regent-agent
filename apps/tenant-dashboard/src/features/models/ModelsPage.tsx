@@ -60,6 +60,7 @@ export function ModelsPage() {
   const [removeModelsTarget, setRemoveModelsTarget] = useState<{ providerId: string; providerName: string; modelCount: number } | null>(null);
   const [unbindTarget, setUnbindTarget] = useState<{ employeeId: string } | null>(null);
   const [view, setView] = useState<'catalog' | 'providers' | 'bindings' | 'events'>('catalog');
+  const employees = useQuery({ queryKey: ['employees'], queryFn: api.employees, enabled: view === 'bindings' });
   const [catalogSearch, setCatalogSearch] = useState('');
   const [providerToConnect, setProviderToConnect] = useState('');
   const [providerApiKey, setProviderApiKey] = useState('');
@@ -243,8 +244,9 @@ export function ModelsPage() {
         : localizedPositiveIntegerError(bindingVersion, t('common.version'), t);
   const bindingError = !selected ? t('modelsPage.selectCatalogModel')
     : hasForeignDraft(['bindingVersion', 'protocol']) ? t('modelsPage.bindingForeignDraft')
-      : localizedRequiredTextError(employeeId, t('common.employeeID'), t)
-        ?? localizedPositiveIntegerError(bindingVersion, t('common.version'), t);
+      : selected.priceState?.toLowerCase() !== 'priced' ? t('modelsPage.priceRequiredForBinding')
+        : localizedRequiredTextError(employeeId, t('common.employeeID'), t)
+          ?? localizedPositiveIntegerError(bindingVersion, t('common.version'), t);
   const addError = localizedRequiredTextError(addModelId, t('modelsPage.modelID'), t)
     ?? localizedPositiveIntegerError(addVersion, t('common.version'), t)
     ?? localizedCurrencyError(addCurrency, t)
@@ -707,9 +709,22 @@ export function ModelsPage() {
           <Stack spacing={3}>
             <Card title={t('modelsPage.employeeBinding')} headingLevel="h3" padding="small" action={bindingDirty ? <StatusChip label={t('common.domain.draft')} tone="warning" /> : undefined}>
               <Grid columns={2}>
-                <FormField label={t('common.employeeID')}>
-                  <TextInput value={employeeId} disabled={writeDisabled || draftMutationPending} onChange={setEmployeeId} placeholder={t('modelsPage.employeeGUID')} />
-                </FormField>
+                <Select
+                  label={t('common.employeeID')}
+                  value={employeeId}
+                  disabled={writeDisabled || draftMutationPending || employees.isLoading}
+                  onChange={setEmployeeId}
+                  searchable
+                  loading={employees.isLoading}
+                  noOptionsText={t('common.noRecords')}
+                  options={[
+                    { value: '', label: t('evaluationsPage.selectEmployee') },
+                    ...(employees.data ?? []).map(employee => ({
+                      value: employee.id,
+                      label: `${employee.displayName ?? employee.id} · ${employee.employeeNo ?? ''}`
+                    }))
+                  ]}
+                />
                 <FormField label={t('common.version')}>
                   <TextInput value={bindingVersion} disabled={writeDisabled || draftMutationPending} onChange={value => markDirty('bindingVersion', value)} />
                 </FormField>

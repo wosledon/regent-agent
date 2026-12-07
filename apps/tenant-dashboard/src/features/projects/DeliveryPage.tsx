@@ -240,7 +240,7 @@ export function DeliveryPage() {
         weight: 2,
         status: 'Backlog',
         author: '',
-        assignee: null,
+        assignee: 'Controller',
         validator: null,
         acceptanceCriteria
       }));
