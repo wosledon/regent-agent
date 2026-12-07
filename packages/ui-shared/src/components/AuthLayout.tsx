@@ -110,10 +110,10 @@ export function AuthLayout({ audience, headline, description, highlights, footer
             width: '100%',
             maxWidth: 460,
             p: { xs: 3, sm: 4 },
-            borderRadius: designTokens.radius.lg,
+            borderRadius: designTokens.radius.sm,
             bgcolor: 'background.paper',
             borderColor: designTokens.color.borderSubtle,
-            boxShadow: '0 28px 70px rgba(26,23,20,.06)'
+            boxShadow: '0 18px 45px rgba(26,23,20,.05)'
           }}>
             {children}
           </Paper>

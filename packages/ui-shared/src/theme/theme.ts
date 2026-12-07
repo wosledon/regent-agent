@@ -45,7 +45,7 @@ export const designTokens = {
     display: '"Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", serif',
     mono: '"SFMono-Regular", Consolas, "Liberation Mono", monospace'
   },
-  radius: { xs: 3, sm: 6, md: 10, lg: 16, pill: 999 },
+  radius: { xs: '3px', sm: '6px', md: '10px', lg: '16px', pill: '999px' },
   spacing: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 },
   layout: {
     sidebarWidth: 236,
@@ -129,7 +129,7 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
         focus: 'rgba(184,67,39,.16)'
       }
     },
-    shape: { borderRadius: designTokens.radius.md },
+    shape: { borderRadius: 10 },
     shadows,
     typography: {
       fontFamily: designTokens.font.sans,
