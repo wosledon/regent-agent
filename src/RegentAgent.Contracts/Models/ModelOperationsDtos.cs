@@ -66,6 +66,18 @@ public sealed class ModelUnavailableEvent
 
 public sealed record ModelTestResult(string Provider, string ModelId, string Protocol, bool Supported, string Message);
 
+public sealed class ModelProviderConnection
+{
+    public string Provider { get; set; } = string.Empty;
+    public string KeyRef { get; set; } = string.Empty;
+    public int KeyVersion { get; set; }
+    public string Status { get; set; } = "Ready";
+    public int ModelCount { get; set; }
+    public DateTimeOffset ConnectedAt { get; set; }
+}
+
+public sealed record ConnectProviderRequest(string Provider, string ApiKey);
+
 public sealed class ModelPoolState
 {
     public List<ModelSnapshot> Snapshots { get; set; } = [];
@@ -74,5 +86,6 @@ public sealed class ModelPoolState
     public List<ModelTierAssignment> TierAssignments { get; set; } = [];
     public List<EmployeeModelBinding> Bindings { get; set; } = [];
     public List<ModelUnavailableEvent> UnavailableEvents { get; set; } = [];
+    public List<ModelProviderConnection> Providers { get; set; } = [];
     public string? LastCatalogError { get; set; }
 }

@@ -200,7 +200,8 @@ app.Use(async (context, next) =>
             return;
         }
     }
-    if ((path.StartsWith("/admin/keys", StringComparison.Ordinal) || path.StartsWith("/admin/budget", StringComparison.Ordinal))
+    if ((path.StartsWith("/admin/keys", StringComparison.Ordinal) || path.StartsWith("/admin/budget", StringComparison.Ordinal)
+        || path.StartsWith("/admin/tenant-keys", StringComparison.Ordinal))
         && !string.IsNullOrWhiteSpace(gatewayAdminToken)
         && !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(context.Request.Headers["X-Regent-Admin-Key"].ToString()),
             Encoding.UTF8.GetBytes(gatewayAdminToken)))
@@ -310,6 +311,19 @@ admin.MapDelete("/{keyRef}", async (string keyRef, IKeyVault keyVault, Cancellat
 {
     await keyVault.DeleteAsync("demo", keyRef, cancellationToken);
     return Results.NoContent();
+});
+
+var tenantKeys = app.MapGroup("/admin/tenant-keys").AllowAnonymous();
+tenantKeys.MapPost("/{tenantId}/{provider}", async (string tenantId, string provider, TenantProviderKeyRequest request,
+    IKeyVault keyVault, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(provider)
+        || string.IsNullOrWhiteSpace(request.ApiKey) || request.ApiKey.Length < 8)
+        return Results.BadRequest(new { error = new { code = "INVALID_KEY", message = "Tenant, provider and API key are required." } });
+    var info = string.IsNullOrWhiteSpace(request.RotateKeyRef)
+        ? await keyVault.SetAsync(tenantId, provider, "*", request.ApiKey, cancellationToken)
+        : await keyVault.RotateAsync(tenantId, request.RotateKeyRef, request.ApiKey, cancellationToken);
+    return Results.Ok(new { keyRef = info.KeyRef, version = info.Version, state = info.State });
 });
 
 var budgetAdmin = app.MapGroup("/admin/budget").AllowAnonymous();
@@ -490,5 +504,7 @@ static async Task<string?> ResolveKeyAsync(HttpContext context, string tenant, I
 }
 
 public sealed record SetKeyRequest(string ApiKey);
+
+public sealed record TenantProviderKeyRequest(string ApiKey, string? RotateKeyRef);
 
 public partial class Program { }

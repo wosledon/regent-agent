@@ -292,6 +292,8 @@ const apiMethods = {
   recordLicense: (license: Schema['LicenseRecord']) => post<Schema['LicenseRecord']>('/v1/lifecycle/licenses', license),
   modelPool: () => request<Schema['ModelPoolState']>('/v1/models/pool'),
   refreshModelCatalog: (date: string) => post<Schema['ModelPoolState']>('/v1/models/snapshots/refresh', { date }),
+  connectProvider: (provider: string, apiKey: string) =>
+    post<Schema['ModelPoolState']>('/v1/models/providers/connect', { provider, apiKey }),
   addModel: (entry: Schema['ModelCatalogEntry']) => post<Schema['ModelCatalogEntry']>('/v1/models/catalog', entry),
   rotateModel: (provider: string, modelId: string, version: string, protocol: string) =>
     put<Schema['ModelCatalogEntry']>(`/v1/models/catalog/${encodeURIComponent(provider)}/${encodeURIComponent(modelId)}/rotate`, { version, protocol }),

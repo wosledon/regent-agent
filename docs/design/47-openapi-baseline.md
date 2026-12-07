@@ -219,7 +219,8 @@ Capability handler 从当前 `MembershipRecord` 解析租户/用户对应的角�
 | 预算账本 | `/budgets`、`/usage`、`/ledger`、`/internal/metering/usage` | ControlPlane Ledger |
 | 评测 | `/benchmark-suites`、`/evaluations` | Evaluation |
 | 治理 | `/escalations`、`/compliance`、`/notifications` | Governance |
-| 模型管理 | `/admin/tenants/{tenant}/models` | Gateway Admin |
+| 模型目录与接入 | `/models/pool`、`/models/snapshots/refresh`、`/models/providers/connect` | ControlPlane Models |
+| 模型管理 | `/admin/tenants/{tenant}/models`、`/admin/tenant-keys/{tenant}/{provider}` | Gateway Admin |
 | 运行接入 | `/runners`、`/tasks/{id}/lease` | ControlPlane Runtime |
 | 运营 | `/ops/tenants`、`/ops/support-grants`、`/ops/backups`、`/ops/backup-jobs`、`/ops/restores`、`/ops/audit`、`/ops/audit/{id}` | Operations |
 

@@ -8132,6 +8132,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/models/providers/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConnectProviderRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModelPoolState"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/models/prices": {
         parameters: {
             query?: never;
@@ -11734,6 +11773,10 @@ export interface components {
             version: number | string;
             status: string;
         };
+        ConnectProviderRequest: {
+            provider: string;
+            apiKey: string;
+        };
         ContainIncidentRequest: {
             action: string;
         };
@@ -12943,7 +12986,19 @@ export interface components {
             tierAssignments?: components["schemas"]["ModelTierAssignment"][];
             bindings?: components["schemas"]["EmployeeModelBinding"][];
             unavailableEvents?: components["schemas"]["ModelUnavailableEvent"][];
+            providers?: components["schemas"]["ModelProviderConnection"][];
             lastCatalogError?: null | string;
+        };
+        ModelProviderConnection: {
+            provider?: string;
+            keyRef?: string;
+            /** Format: int32 */
+            keyVersion?: number | string;
+            status?: string;
+            /** Format: int32 */
+            modelCount?: number | string;
+            /** Format: date-time */
+            connectedAt?: string;
         };
         ModelSnapshot: {
             id: string;

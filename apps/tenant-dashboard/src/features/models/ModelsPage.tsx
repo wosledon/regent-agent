@@ -46,6 +46,8 @@ export function ModelsPage() {
   const [deleteTarget, setDeleteTarget] = useState<{ provider: string; modelId: string } | null>(null);
   const [view, setView] = useState<'catalog' | 'bindings' | 'events'>('catalog');
   const [catalogSearch, setCatalogSearch] = useState('');
+  const [providerToConnect, setProviderToConnect] = useState('OpenAI');
+  const [providerApiKey, setProviderApiKey] = useState('');
   const visibleModels = useMemo(() => {
     const term = catalogSearch.trim().toLowerCase();
     return term ? models.filter(model => `${model.provider ?? ''} ${model.modelId ?? ''}`.toLowerCase().includes(term)) : models;
@@ -134,6 +136,13 @@ export function ModelsPage() {
       await invalidate();
     }
   });
+  const connectProviderMutation = useMutation({
+    mutationFn: () => runWrite(() => api.connectProvider(providerToConnect, providerApiKey.trim())),
+    onSuccess: async () => {
+      setProviderApiKey('');
+      await invalidate();
+    }
+  });
   const rotateModel = useMutation({
     mutationFn: ({ provider: modelProvider, modelId: id, version, protocol: modelProtocol }: { provider: string; modelId: string; version: string; protocol: string }) =>
       runWrite(() => api.rotateModel(modelProvider, id, version, modelProtocol)),
@@ -191,6 +200,9 @@ export function ModelsPage() {
   const selectedDirty = priceDirty || tierDirty || bindingDirty || rotationDirty;
   const bindings = pool.data?.bindings ?? [];
   const unavailableEvents = pool.data?.unavailableEvents ?? [];
+  const providerConnections = pool.data?.providers ?? [];
+  const connectableModels = models.filter(model => model.provider === providerToConnect);
+  const providerKeyError = providerApiKey.trim().length >= 8 ? null : t('modelsPage.providerKeyRequired');
   const unpricedCount = models.filter(model => model.priceState?.toLowerCase() === 'unpriced').length;
 
   return (
@@ -233,6 +245,57 @@ export function ModelsPage() {
         />
 
         {view === 'catalog' ? (
+        <Stack spacing={3}>
+        <Card
+          title={t('modelsPage.connectProvider')}
+          headingLevel="h3"
+          padding="small"
+        >
+          <Grid columns={2}>
+            <Select
+              label={t('common.provider')}
+              value={providerToConnect}
+              disabled={writeDisabled || connectProviderMutation.isPending}
+              onChange={setProviderToConnect}
+              options={['OpenAI', 'Anthropic'].map(value => ({ value, label: domainLabel(value) }))}
+            />
+            <FormField label={t('modelsPage.providerKey')}>
+              <TextInput
+                type="password"
+                autoComplete="off"
+                value={providerApiKey}
+                disabled={writeDisabled || connectProviderMutation.isPending}
+                onChange={setProviderApiKey}
+              />
+            </FormField>
+          </Grid>
+          <Stack direction="row" spacing={1} wrap alignItems="center">
+            <Button
+              onClick={() => connectProviderMutation.mutate()}
+              disabled={writeDisabled || !!providerKeyError || connectProviderMutation.isPending}
+              loading={connectProviderMutation.isPending}
+            >
+              {connectableModels.length > 0
+                ? t('modelsPage.connectAndImportModels', { count: connectableModels.length })
+                : t('modelsPage.connectProvider')}
+            </Button>
+            <Text variant="caption">{t('modelsPage.providerModelsAvailable', { count: connectableModels.length })}</Text>
+          </Stack>
+          {providerKeyError && providerApiKey.length > 0 ? <Text color="error">{providerKeyError}</Text> : null}
+          <Text variant="caption">{t('modelsPage.connectProviderDescription')}</Text>
+          <LocalizedMutationFeedback mutation={connectProviderMutation} successMessage={t('modelsPage.providerConnectedSuccess')} />
+          {providerConnections.length > 0 ? (
+            <Stack direction="row" spacing={1} wrap>
+              {providerConnections.map(connection => (
+                <StatusChip
+                  key={connection.provider}
+                  label={t('modelsPage.providerConnected', { provider: domainLabel(connection.provider), count: connection.modelCount ?? 0 })}
+                  tone="success"
+                />
+              ))}
+            </Stack>
+          ) : null}
+        </Card>
         <Stack direction="row" spacing={3} wrap alignItems="flex-start">
           <Stack sx={{ flex: '1 1 580px', minWidth: 0 }}>
             <SectionHeader title={t('modelsPage.modelCatalog')} />
@@ -416,6 +479,7 @@ export function ModelsPage() {
               {selected ? <ModelContractTest key={contractTestKey} provider={provider} modelId={modelId} /> : null}
             </Card>
           </Stack>
+        </Stack>
         </Stack>
         ) : null}
 

@@ -6707,6 +6707,35 @@
         }
       }
     },
+    "/v1/models/providers/connect": {
+      "post": {
+        "tags": [
+          "Models"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelPoolState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/models/prices": {
       "post": {
         "tags": [
@@ -11426,6 +11455,21 @@
           }
         }
       },
+      "ConnectProviderRequest": {
+        "required": [
+          "provider",
+          "apiKey"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "apiKey": {
+            "type": "string"
+          }
+        }
+      },
       "ContainIncidentRequest": {
         "required": [
           "action"
@@ -15868,11 +15912,51 @@
               "$ref": "#/components/schemas/ModelUnavailableEvent"
             }
           },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelProviderConnection"
+            }
+          },
           "lastCatalogError": {
             "type": [
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ModelProviderConnection": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "keyRef": {
+            "type": "string"
+          },
+          "keyVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "modelCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -109,6 +110,36 @@ public sealed class GatewayPipelineTests
         using var rejectedResponse = await client.SendAsync(rejected);
         Assert.Equal(HttpStatusCode.Unauthorized, rejectedResponse.StatusCode);
         Assert.Empty(factory.OpenAI.Requests);
+    }
+
+    [Fact]
+    public async Task Tenant_key_endpoint_stores_an_encrypted_key_and_returns_only_its_reference()
+    {
+        using var factory = new GatewayPipelineFactory();
+        using var client = factory.CreateClient();
+        var tenant = Guid.NewGuid().ToString();
+
+        using var created = await client.PostAsJsonAsync($"/admin/tenant-keys/{tenant}/openai",
+            new { apiKey = "sk-tenant-provider-secret" });
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var createdBody = await created.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("sk-tenant-provider-secret", createdBody);
+        var createdJson = JsonDocument.Parse(createdBody).RootElement;
+        var keyRef = createdJson.GetProperty("keyRef").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(keyRef));
+        Assert.Equal(1, createdJson.GetProperty("version").GetInt32());
+        var vault = factory.Services.GetRequiredService<IKeyVault>();
+        Assert.Equal("sk-tenant-provider-secret",
+            await vault.UnlockAsync(tenant, keyRef!, CancellationToken.None));
+
+        using var rotated = await client.PostAsJsonAsync($"/admin/tenant-keys/{tenant}/openai",
+            new { apiKey = "sk-tenant-provider-secret-v2", rotateKeyRef = keyRef });
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        var rotatedJson = JsonDocument.Parse(await rotated.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(keyRef, rotatedJson.GetProperty("keyRef").GetString());
+        Assert.Equal(2, rotatedJson.GetProperty("version").GetInt32());
+        Assert.Equal("sk-tenant-provider-secret-v2",
+            await vault.UnlockAsync(tenant, keyRef!, CancellationToken.None));
     }
 
     private static HttpRequestMessage CreateRequest(string path, string? token, string keyRef, string body)

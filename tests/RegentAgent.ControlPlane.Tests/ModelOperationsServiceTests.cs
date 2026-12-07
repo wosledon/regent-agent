@@ -52,6 +52,65 @@ public sealed class ModelOperationsServiceTests
         }
     }
 
+    [Fact]
+    public async Task Connect_provider_stores_an_opaque_key_reference_and_imports_catalog_models()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"regent-models-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var tenantId = Guid.NewGuid();
+            var source = new QueueCatalog("models.dev",
+                Snapshot("models.dev", DateOnly.FromDateTime(DateTime.UtcNow),
+                    Entry("OpenAI", "gpt-a", "2026-11"), Entry("OpenAI", "gpt-b", "2026-11"),
+                    Entry("Anthropic", "claude-a", "2026-11")));
+            var keys = new RecordingProviderKeyStore();
+            var service = new ModelOperationsService(
+                new JsonDocumentStore<ModelPoolState>(Path.Combine(root, "pool.json")),
+                TimeProvider.System, source, keys);
+
+            var pool = await service.ConnectProviderAsync(tenantId,
+                new ConnectProviderRequest("OpenAI", "sk-test-provider-key"), CancellationToken.None);
+
+            var connection = Assert.Single(pool.Providers);
+            Assert.Equal("OpenAI", connection.Provider);
+            Assert.Equal("key-ref-1", connection.KeyRef);
+            Assert.Equal(2, connection.ModelCount);
+            Assert.Equal("Ready", connection.Status);
+            Assert.Equal("sk-test-provider-key", Assert.Single(keys.Saved).ApiKey);
+            Assert.DoesNotContain("sk-test-provider-key",
+                await File.ReadAllTextAsync(Path.Combine(root, "pool.json")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Connect_provider_rejects_unsupported_providers_and_short_keys()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"regent-models-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var service = new ModelOperationsService(
+                new JsonDocumentStore<ModelPoolState>(Path.Combine(root, "pool.json")),
+                TimeProvider.System, new QueueCatalog("models.dev", Snapshot("models.dev",
+                    DateOnly.FromDateTime(DateTime.UtcNow), Entry("OpenAI", "gpt-a", "2026-11"))),
+                new RecordingProviderKeyStore());
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConnectProviderAsync(
+                Guid.NewGuid(), new ConnectProviderRequest("Google", "sk-test-provider-key"), CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConnectProviderAsync(
+                Guid.NewGuid(), new ConnectProviderRequest("OpenAI", "short"), CancellationToken.None));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static ModelCatalogEntry Entry(string provider, string modelId, string version) => new()
     {
         Provider = provider, ModelId = modelId, Version = version, Protocol = provider,
@@ -92,6 +151,18 @@ public sealed class ModelOperationsServiceTests
     private static ModelCatalogSnapshot Snapshot(string source, DateOnly date, params ModelCatalogEntry[] entries) =>
         new(new ModelSnapshot($"catalog-{date:yyyyMMdd}", date, source, true),
             entries, "{}", new string('a', 64), DateTimeOffset.UtcNow);
+
+    private sealed class RecordingProviderKeyStore : IProviderKeyStore
+    {
+        public List<(Guid TenantId, string Provider, string ApiKey)> Saved { get; } = [];
+
+        public Task<ProviderKeyReference> SaveAsync(Guid tenantId, string provider, string? existingKeyRef,
+            string apiKey, CancellationToken cancellationToken)
+        {
+            Saved.Add((tenantId, provider, apiKey));
+            return Task.FromResult(new ProviderKeyReference("key-ref-1", existingKeyRef is null ? 1 : 2));
+        }
+    }
 
     private sealed class QueueCatalog(string sourceId, params ModelCatalogSnapshot[] snapshots) : IModelCatalogSource
     {

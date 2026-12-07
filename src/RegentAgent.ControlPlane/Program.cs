@@ -185,10 +185,19 @@ builder.Services.AddSingleton<IModelCatalogSource>(provider => modelCatalogMode.
         provider.GetRequiredService<ModelsDevCatalogOptions>(), provider.GetRequiredService<TimeProvider>()),
     _ => throw new InvalidOperationException("Model catalog mode must be local or models-dev.")
 });
+var gatewayKeyOptions = new GatewayKeyOptions
+{
+    BaseUrl = builder.Configuration["Gateway:BaseUrl"] ?? string.Empty,
+    AdminToken = builder.Configuration["Gateway:AdminToken"] ?? string.Empty
+};
+builder.Services.AddSingleton(gatewayKeyOptions);
+builder.Services.AddHttpClient("gateway-keys", client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<IProviderKeyStore>(sp => new GatewayProviderKeyStore(
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient("gateway-keys"), gatewayKeyOptions));
 AddPurgeFencedJsonStore<ModelPoolState>(builder.Services, "data/modules/model-pool.json");
 builder.Services.AddSingleton(sp => new ModelOperationsService(
     sp.GetRequiredService<JsonDocumentStore<ModelPoolState>>(), sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<IModelCatalogSource>()));
+    sp.GetRequiredService<IModelCatalogSource>(), sp.GetRequiredService<IProviderKeyStore>()));
 builder.Services.AddSingleton(sp => new RuntimePolicyService(
     CreatePurgeFencedJsonStore<RuntimePolicyState>(sp, "data/modules/runtime-policy.json"), sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp => new WorkflowService(
@@ -1405,6 +1414,10 @@ modelWrites.MapDelete("/catalog/{provider}/{modelId}", async (string provider, s
 modelWrites.MapPost("/snapshots/refresh", async (RefreshSnapshotRequest request, HttpContext context,
     ModelOperationsService service, CancellationToken cancellationToken) =>
     Results.Ok(await service.RefreshSnapshotAsync(Guid.Parse(CurrentTenant(context)), request.Date, cancellationToken)))
+    .Produces<ModelPoolState>().WithTags("Models");
+modelWrites.MapPost("/providers/connect", async (ConnectProviderRequest request, HttpContext context,
+    ModelOperationsService service, CancellationToken cancellationToken) =>
+    Results.Ok(await service.ConnectProviderAsync(Guid.Parse(CurrentTenant(context)), request, cancellationToken)))
     .Produces<ModelPoolState>().WithTags("Models");
 modelWrites.MapPost("/prices", async (ManualModelPrice price, HttpContext context, ModelOperationsService service,
     CancellationToken cancellationToken) => Results.Ok(await service.SetManualPriceAsync(Guid.Parse(CurrentTenant(context)), price, cancellationToken)))

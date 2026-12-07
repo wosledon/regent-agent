@@ -318,6 +318,7 @@ WHERE tenant_id = :tenant
 - 流式中断在 `finally` 中结算已报告 token；请求失败释放未使用预留，已发生费用不退回。
 - 迟到用量按 `occurred_period` 归属、按 `posted_period` 入账；供应商账单差异追加更正/退款条目，不修改原始账目。
 - `/admin/budget` 提供周期快照、账本、对账、更正和过期端点；生产环境必须配置 Gateway 管理凭据。
+- models.dev 目录通过 `POST /v1/models/snapshots/refresh` 原子发布；`POST /v1/models/providers/connect` 校验 Provider、调用 Gateway `/admin/tenant-keys/{tenant}/{provider}` 加密保存密钥并只持久化 `key_ref`，随后按目录导入该 Provider 的模型。`key_ref` 不包含密钥、哈希或可逆标识。
 - `HttpUsageProjector` 持久化待投影事件并按 `usage_event_id` 去重；ControlPlane 幂等写成本账本、审计和项目支出，投影响应 204 后 Gateway 才删除队列项。
 - 生产必须显式配置 `Gateway:ControlPlaneUrl`、`Gateway:MeteringToken` 和 ControlPlane `Metering:Token`；内部端点使用 `X-Regent-Metering-Token`。
 - 当前持久化实现面向本地单进程；生产多 Worker 原子预留仍需 Postgres 条件更新，见 15/49。

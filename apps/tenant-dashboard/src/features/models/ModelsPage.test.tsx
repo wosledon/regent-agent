@@ -8,7 +8,7 @@ import { ModelsPage } from './ModelsPage';
 
 const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({
-  modelPool: vi.fn(), refreshModelCatalog: vi.fn(), setManualPrice: vi.fn(), assignModelTier: vi.fn(), bindModel: vi.fn(),
+  modelPool: vi.fn(), refreshModelCatalog: vi.fn(), connectProvider: vi.fn(), setManualPrice: vi.fn(), assignModelTier: vi.fn(), bindModel: vi.fn(),
   testModel: vi.fn(), addModel: vi.fn(), rotateModel: vi.fn(), deleteModel: vi.fn(), localization: vi.fn()
 }));
 vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
@@ -24,6 +24,10 @@ beforeEach(async () => {
   authMocks.session = makeSessionSummary({ role: 'Member', capabilities: ['tenant.write'] });
   apiMocks.modelPool.mockResolvedValue({ catalog, bindings: [], unavailableEvents: [] });
   apiMocks.refreshModelCatalog.mockResolvedValue({ catalog, bindings: [], unavailableEvents: [] });
+  apiMocks.connectProvider.mockResolvedValue({
+    catalog, bindings: [], unavailableEvents: [],
+    providers: [{ provider: 'OpenAI', keyRef: 'key-ref-1', keyVersion: 1, status: 'Ready', modelCount: 2, connectedAt: '2026-12-07T00:00:00Z' }]
+  });
   apiMocks.setManualPrice.mockResolvedValue({});
   apiMocks.assignModelTier.mockResolvedValue({});
   apiMocks.rotateModel.mockResolvedValue({});
@@ -92,6 +96,33 @@ describe('ModelsPage catalog drafts', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Search catalog' }), { target: { value: 'model-b' } });
     expect(screen.getByRole('cell', { name: 'model-b' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'model-a' })).not.toBeInTheDocument();
+  });
+
+it('connects a provider with an API key and imports its models.dev models', async () => {
+    renderPage(<ModelsPage />);
+    await screen.findByDisplayValue('1.5');
+    const card = screen.getByRole('heading', { name: 'Connect a provider' }).closest('.MuiCard-root') as HTMLElement;
+    const keyInput = within(card).getByLabelText('API key');
+    expect(keyInput).toHaveAttribute('type', 'password');
+    const connect = within(card).getByRole('button', { name: /Connect and import/ });
+    expect(connect).toBeDisabled();
+
+    const connectedPool = {
+      catalog, bindings: [], unavailableEvents: [],
+      providers: [{ provider: 'OpenAI', keyRef: 'key-ref-1', keyVersion: 1, status: 'Ready', modelCount: 2, connectedAt: '2026-12-07T00:00:00Z' }]
+    };
+    apiMocks.connectProvider.mockImplementation(async () => {
+      apiMocks.modelPool.mockResolvedValue(connectedPool);
+      return connectedPool;
+    });
+    fireEvent.change(keyInput, { target: { value: 'sk-test-provider-key' } });
+    expect(connect).toBeEnabled();
+    fireEvent.click(connect);
+
+    await waitFor(() => expect(apiMocks.connectProvider).toHaveBeenCalledWith('OpenAI', 'sk-test-provider-key'));
+    expect(await screen.findByText('Provider connected and models imported.')).toBeInTheDocument();
+    expect((await screen.findAllByText('OpenAI connected · 2 models')).length).toBeGreaterThan(0);
+    expect(keyInput).toHaveValue('');
   });
 
 it('adds a catalog model without requiring an existing selection', async () => {

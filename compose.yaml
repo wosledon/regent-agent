@@ -65,6 +65,8 @@ services:
       Identity__AllowDemoLogin: "${Identity__AllowDemoLogin:-false}"
       ModelCatalog__Mode: "${ModelCatalog__Mode:-local}"
       ModelCatalog__ModelsDevUrl: "${ModelCatalog__ModelsDevUrl:-https://models.dev/api.json}"
+      Gateway__BaseUrl: "${CONTROLPLANE_GATEWAY_URL:-http://gateway:8080}"
+      Gateway__AdminToken: "${GATEWAY_ADMIN_TOKEN:-${Gateway__AdminToken:-}}"
       Frontend__Origins__0: "${CONTROLPLANE_FRONTEND_ORIGIN:-http://localhost:5173}"
     ports:
       - "127.0.0.1:5080:8080"

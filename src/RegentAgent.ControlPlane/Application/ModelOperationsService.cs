@@ -5,10 +5,11 @@ using RegentAgent.Storage;
 namespace RegentAgent.ControlPlane.Application;
 
 public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> store, TimeProvider clock,
-    IModelCatalogSource? catalog = null)
+    IModelCatalogSource? catalog = null, IProviderKeyStore? providerKeys = null)
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly IModelCatalogSource catalog = catalog ?? new LocalModelCatalogSource(clock);
+    private readonly IProviderKeyStore? providerKeys = providerKeys;
 
     public Task SeedAsync(Guid tenantId, CancellationToken cancellationToken) =>
         MutateAsync(tenantId, async state =>
@@ -49,6 +50,48 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
             }, cancellationToken);
             throw;
         }
+    }
+
+    public async Task<ModelPoolState> ConnectProviderAsync(Guid tenantId, ConnectProviderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var provider = request.Provider.Trim();
+        if (provider is not ("OpenAI" or "Anthropic"))
+            throw new InvalidOperationException("Only OpenAI and Anthropic native endpoints can be connected.");
+        var apiKey = request.ApiKey.Trim();
+        if (apiKey.Length < 8)
+            throw new InvalidOperationException("A provider API key with at least 8 characters is required.");
+        if (providerKeys is null)
+            throw new InvalidOperationException("Provider key storage is not configured.");
+
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var state = await GetAsync(tenantId, cancellationToken);
+        if (!state.Snapshots.Any(snapshot => snapshot.SnapshotDate == today && snapshot.Source == catalog.SourceId))
+        {
+            await RefreshSnapshotAsync(tenantId, today, cancellationToken);
+            state = await GetAsync(tenantId, cancellationToken);
+        }
+        if (!state.Catalog.Any(entry => entry.Provider == provider))
+            throw new InvalidOperationException("The catalog has no models for this provider.");
+
+        var existing = state.Providers.FirstOrDefault(connection => connection.Provider == provider);
+        var key = await providerKeys.SaveAsync(tenantId, provider, existing?.KeyRef, apiKey, cancellationToken);
+        return await MutateAsync(tenantId, current =>
+        {
+            var modelCount = current.Catalog.Count(entry => entry.Provider == provider);
+            var connection = current.Providers.FirstOrDefault(item => item.Provider == provider);
+            if (connection is null)
+            {
+                connection = new ModelProviderConnection { Provider = provider };
+                current.Providers.Add(connection);
+            }
+            connection.KeyRef = key.KeyRef;
+            connection.KeyVersion = key.Version;
+            connection.Status = "Ready";
+            connection.ModelCount = modelCount;
+            connection.ConnectedAt = clock.GetUtcNow();
+            return (true, current);
+        }, cancellationToken);
     }
 
     public Task<ModelCatalogEntry> AddModelAsync(Guid tenantId, ModelCatalogEntry entry,
