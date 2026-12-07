@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button, Card, ContentContainer, DetailList, FormField, FreshnessBadge, Grid,
-  MetricCard, PageHeader, SectionHeader, Select, Stack, StatusChip, Text, TextInput
+  MetricCard, PageHeader, SectionHeader, SegmentedControl, Select, Stack, StatusChip, Text, TextInput
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +29,7 @@ export function ButlerPage() {
   const [answer, setAnswer] = useState<Awaited<ReturnType<typeof api.butlerAsk>> | null>(null);
   const [kind, setKind] = useState('Daily');
   const [frequency, setFrequency] = useState('Daily');
+  const [view, setView] = useState<'reports' | 'schedules'>(() => canReadReports ? 'reports' : 'schedules');
   const invalidate = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ['butler-reports'] }),
     queryClient.invalidateQueries({ queryKey: ['butler-schedules'] })
@@ -62,7 +63,7 @@ export function ButlerPage() {
           description={t('butlerPage.askAboutTheCompanyAndManageDeterministicScheduledReports')}
           meta={<FreshnessBadge freshness="unknown" label={t('common.freshness.unknown')} />}
         />
-        <Grid columns={canReadReports ? 4 : 1}>
+        <Grid columns={4}>
           {canReadReports ? <>
             <MetricCard label={t('butlerPage.reports')} value={format.number(reportRows.length)} icon="journal" />
             <MetricCard label={t('common.domain.completed')} value={format.number(completedReports)} tone="success" icon="success" />
@@ -70,7 +71,8 @@ export function ButlerPage() {
           </> : null}
           <MetricCard label={t('butlerPage.reportSchedule')} value={format.number(enabledSchedules)} tone={enabledSchedules > 0 ? 'info' : 'default'} icon="schedule" />
         </Grid>
-        <Grid columns={2}>
+        <Stack direction="row" spacing={3} wrap alignItems="flex-start">
+          <Stack sx={{ flex: '2 1 560px', minWidth: 0 }}>
           <Card title={t('butlerPage.askTheButler')} headingLevel="h2" padding="small">
             <Stack spacing={2}>
               <FormField label={t('butlerPage.question')}>
@@ -95,6 +97,8 @@ export function ButlerPage() {
               ) : null}
             </Stack>
           </Card>
+          </Stack>
+          <Stack sx={{ flex: '1 1 340px', minWidth: 0 }}>
           <Card title={t('butlerPage.reportSchedule')} headingLevel="h2" padding="small">
             <Stack spacing={2}>
               {!canWriteTenant ? <LocalizedReadOnlyNotice /> : null}
@@ -109,17 +113,22 @@ export function ButlerPage() {
               </Stack>
               <LocalizedMutationFeedback mutation={saveSchedule} successMessage={t('butlerPage.reportScheduleSaved')} />
               <LocalizedMutationFeedback mutation={generate} successMessage={t('butlerPage.reportGenerated')} />
-              <LocalizedDataTable rows={scheduleRows} getRowId={row => row.id ?? ''} density="compact" minWidth={520} columns={[
-                { id: 'kind', header: t('butlerPage.kind'), render: row => domainLabel(row.kind ?? 'unknown') },
-                { id: 'frequency', header: t('common.frequency'), render: row => domainLabel(row.frequency ?? 'unknown') },
-                { id: 'enabled', header: t('common.status'), render: row => <StatusChip label={row.enabled ? t('common.enabled') : t('common.disabled')} tone={row.enabled ? 'success' : 'neutral'} /> },
-                { id: 'next', header: t('butlerPage.nextRun'), render: row => row.nextRunAt ? format.dateTime(row.nextRunAt) : domainLabel('Manual') }
-              ]} />
             </Stack>
           </Card>
-        </Grid>
-        {canReadReports ? <Stack spacing={2}>
-          <SectionHeader title={t('butlerPage.reports')} action={<StatusChip label={format.number(reportRows.length)} tone={retryableReports > 0 ? 'warning' : 'neutral'} />} />
+          </Stack>
+        </Stack>
+        {canReadReports ? (
+          <SegmentedControl
+            value={view}
+            onChange={setView}
+            ariaLabel={t('butlerPage.workspaceSections')}
+            options={[
+              { value: 'reports', label: t('butlerPage.reports') },
+              { value: 'schedules', label: t('butlerPage.schedules') }
+            ]}
+          />
+        ) : <SectionHeader title={t('butlerPage.schedules')} />}
+        {view === 'reports' && canReadReports ? (
           <Card padding="small">
             <LocalizedDataTable rows={reportRows} getRowId={row => row.id ?? ''} density="compact" minWidth={980} emptyTitle={t('butlerPage.noReportsYet')} emptyDescription={t('butlerPage.generateAReportOrWaitForTheScheduler')} columns={[
               { id: 'title', header: t('butlerPage.report'), render: row => <Stack spacing={0.25}><Text variant="bodyStrong">{row.title ?? t('common.notAvailable')}</Text><Text variant="caption">{domainLabel(row.kind ?? 'unknown')}</Text></Stack> },
@@ -127,16 +136,22 @@ export function ButlerPage() {
               { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status ?? 'unknown')} tone={row.status === 'Completed' ? 'success' : row.status === 'Failed' ? 'error' : 'warning'} /> },
               { id: 'evidence', header: t('common.evidence'), render: row => <Text variant="mono">{(row.evidenceRefs ?? []).join(' · ') || t('common.notAvailable')}</Text> },
               { id: 'created', header: t('common.created'), render: row => format.dateTime(row.createdAt) },
-              { id: 'actions', header: t('common.actions'), render: row => <Stack spacing={0.5}>
-                <Text variant="caption">{t('common.nextAction', { action: row.status === 'Completed' ? t('common.domain.completed') : t('common.retry') })}</Text>
-                <Button tone="neutral" size="small" onClick={() => {
-                  if (canWriteTenant) retry.mutate(row.id ?? '');
-                }} disabled={!canWriteTenant || row.status === 'Completed' || retry.isPending} loading={retry.isPending && retry.variables === row.id}>{t('common.retry')}</Button>
-              </Stack> }
+              { id: 'actions', header: t('common.actions'), render: row => <Button tone="neutral" size="small" onClick={() => {
+                if (canWriteTenant) retry.mutate(row.id ?? '');
+              }} disabled={!canWriteTenant || row.status === 'Completed' || retry.isPending} loading={retry.isPending && retry.variables === row.id}>{t('common.retry')}</Button> }
             ]} />
             <LocalizedMutationFeedback mutation={retry} successMessage={t('butlerPage.reportRetried')} />
           </Card>
-        </Stack> : null}
+        ) : (
+          <Card padding="small">
+            <LocalizedDataTable rows={scheduleRows} getRowId={row => row.id ?? ''} density="compact" minWidth={520} emptyTitle={t('butlerPage.noSchedules')} columns={[
+              { id: 'kind', header: t('butlerPage.kind'), render: row => domainLabel(row.kind ?? 'unknown') },
+              { id: 'frequency', header: t('common.frequency'), render: row => domainLabel(row.frequency ?? 'unknown') },
+              { id: 'enabled', header: t('common.status'), render: row => <StatusChip label={row.enabled ? t('common.enabled') : t('common.disabled')} tone={row.enabled ? 'success' : 'neutral'} /> },
+              { id: 'next', header: t('butlerPage.nextRun'), render: row => row.nextRunAt ? format.dateTime(row.nextRunAt) : domainLabel('Manual') }
+            ]} />
+          </Card>
+        )}
       </Stack>
     </ContentContainer>
   );
