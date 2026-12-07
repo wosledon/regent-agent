@@ -18,7 +18,8 @@ describe('JournalPage storage wording', () => {
   it('shows audit integrity as unknown until authoritative evidence is available', async () => {
     renderPage(<JournalPage />);
     const [auditIntegrityLabel] = await screen.findAllByText('Audit integrity');
-    expect(within(auditIntegrityLabel.parentElement ?? document.body).getByText('Unknown')).toBeInTheDocument();
+    const auditIntegrityCard = auditIntegrityLabel.closest('.MuiCard-root') as HTMLElement;
+    expect(within(auditIntegrityCard).getByText('Unknown')).toBeInTheDocument();
     expect(screen.queryByText(/Hash chain enabled/)).not.toBeInTheDocument();
     expect(screen.queryByText(/SQLite/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Audit' })).toHaveAttribute('href', '/governance/security');

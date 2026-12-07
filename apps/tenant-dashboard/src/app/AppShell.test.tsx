@@ -98,7 +98,7 @@ describe('Tenant AppShell authentication labels', () => {
     expect(hubMocks.useTenantHub).toHaveBeenCalledWith(false);
   });
 
-  it('localizes navigation, logout and signed-in caption without translating the display name', async () => {
+  it('localizes navigation, logout and account identity without translating the display name', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter initialEntries={['/']}><AppThemeProvider><Routes>
       <Route element={<AppShell />}><Route path="/" element={<div>Workspace</div>} /></Route>
@@ -106,13 +106,13 @@ describe('Tenant AppShell authentication labels', () => {
 
     expect(screen.getByRole('button', { name: 'Open navigation' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
-    expect(screen.getByText('Signed in as Workspace Owner')).toBeInTheDocument();
+    expect(screen.getByText('Workspace Owner')).toBeInTheDocument();
 
     await i18n.changeLanguage('zh-CN');
 
     expect(screen.getByRole('button', { name: '打开导航' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '退出登录' })).toBeInTheDocument();
-    expect(screen.getByText('已登录：Workspace Owner')).toBeInTheDocument();
+    expect(screen.getByText('Workspace Owner')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '打开导航' }));
     expect(screen.getByRole('link', { name: '总览' })).toBeInTheDocument();
     await user.keyboard('{Escape}');

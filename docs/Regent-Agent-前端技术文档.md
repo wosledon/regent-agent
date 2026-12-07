@@ -16,7 +16,7 @@
 - 运营总览的六张卡片为部署配置、整体状态、活跃告警、待审批、备份覆盖和租户；只将已确认的 `Degraded`/`Down` 组件计入异常，`Unknown` 组件单独以中性未知文案展示。待审批摘要缺失或无效时使用未知/default tone，只有校验后的正数或零分别使用警告或成功。规范锚点为 `/platform#incidents`、`/observability#alerts` 和 `/observability#slos`。
 - Tenant Dashboard 已提供招聘面试/申诉/公平审计、绩效动作/员工改进、Agent 运行时、任务治理、Prompt/Skill 和 Tool 披露页面。
 - `UI.Shared` 已提供 `WorkspaceShell`、`ContentContainer`、`PageHeader`、`SectionHeader`、`Stack`、`Grid`、`FormField`、`Card`、`MetricCard`、`DetailList`、`DataTable`、`FilterBar`、`ConfirmDialog` 以及按钮、文本、输入、选择、状态、头像、分段视图控制器、SVG 图 canvas 和时间线组件，并进入组件注册表；`AuthLayout` 与 `LocaleSwitch` 作为 Candidate 组件提供可交互默认 Demo。
-- 两个应用使用同一套 Regent Ledger 设计令牌和 `createAppTheme({ appKind })` 主题工厂，但创建独立 Theme 实例；桌面共享深墨蓝持久导航，移动端共享临时抽屉，业务权限和导航数据仍由各应用提供。
+- 两个应用使用同一套 Regent Ledger 设计令牌和 `createAppTheme({ appKind })` 主题工厂，但创建独立 Theme 实例；桌面共享石墨色持久导航，移动端共享临时抽屉，业务权限和导航数据仍由各应用提供。
 - API 类型从 `contracts/openapi/controlplane.json` 生成；新增页面使用 TanStack Query 和共享加载、错误、空状态组件。
 - Playwright 覆盖登录、项目、员工、工作流、消息、评测、合规、运营台、审批幂等，以及组织/交付/安全/生命周期/模型/成本页面；协作专项覆盖四种视图切换、员工下钻、Agent 建群/发消息、非成员拒绝和移动端无横向溢出。
 - 知识页提供 claim 捕获、混合召回分数、冲突/待复核提示、投毒 Finding、隔离/申诉/解封、独立纠错和影响图操作。
@@ -173,7 +173,7 @@ flowchart TB
 ### 5.1 Regent Ledger 视觉基线
 
 - 使用 MUI 组件和交互作为实现基线，但视觉语言是“治理证据工作台”，不是通用后台模板。
-- 深墨蓝导航、瓷白表面、钴蓝主操作、发丝级分隔线、紧凑排版和最小阴影构成统一语言。
+- 暖纸内容底、石墨导航、陶土主操作、衬线展示标题与无衬线操作界面的组合构成统一语言；发丝级分隔线、克制的阴影和清晰的数字排版保持治理工作台的证据感。
 - 信息层级优先暴露权威、新鲜度、责任人、证据和下一步动作；状态不能只依赖颜色，同时提供图标和文本。
 - 页面不直接写散落的十六进制颜色和像素间距，统一读取 `designTokens` 或 MUI 主题语义令牌。
 - 危险动作使用共享 `ConfirmDialog`，明确影响、范围和不可逆性，不靠悬停才能发现。
@@ -182,23 +182,24 @@ flowchart TB
 
 | 令牌 | 当前值/示例 | 用途 |
 |---|---|---|
-| `color.primary` | `#3157D5` | 主按钮、选中态、链接 |
-| `color.accent` | `#6D5BD0` | Agent/编排强调，不用于普通次级按钮 |
-| `color.success` | `#157347` | OnTrack、通过、健康 |
-| `color.warning` | `#9A5B00` | AtRisk、Stale、待处理 |
-| `color.error` | `#B42318` | Blocked、Failed、违规 |
-| `color.info` | `#175CD3` | 提示、只读状态 |
-| `color.background` | `#F4F6FA` | AppShell 内容区 |
-| `color.surface` | `#FFFFFF` | 卡片、表格、Dialog、Menu |
-| `color.navBackground` | `#111A2E` | 桌面导航和移动抽屉 |
-| `text.primary/secondary` | `#172033` / `#4B5568` | 标题、正文、辅助说明 |
-| `border.subtle/default` | `#E8ECF2` / `#D8DEE9` | 分隔线与控件边界 |
+| `color.primary` | `#B84327` | 主按钮、选中态、链接 |
+| `color.accent` | `#2E6B55` | Agent/编排强调，不用于普通次级按钮 |
+| `color.success` | `#2E6B55` | OnTrack、通过、健康 |
+| `color.warning` | `#8A5A13` | AtRisk、Stale、待处理 |
+| `color.error` | `#A33327` | Blocked、Failed、违规 |
+| `color.info` | `#2F5F8A` | 提示、只读状态 |
+| `color.background` | `#F2EFE8` | AppShell 内容区 |
+| `color.surface` | `#FFFDF9` | 卡片、表格、Dialog、Menu |
+| `color.navBackground` | `#151310` | 桌面导航和移动抽屉 |
+| `text.primary/secondary` | `#1A1714` / `#575048` | 标题、正文、辅助说明 |
+| `border.subtle/default` | `#E5DED2` / `#D8CFC0` | 分隔线与控件边界 |
+| `font.display/sans` | Iowan Old Style/Palatino/Georgia 栈；Avenir Next/Segoe UI 栈 | 展示标题与操作界面 |
 | `spacing` | 2/4/6/8/12/16/20/24/32/40/48/64 | 布局和组件间距 |
-| `radius` | 4/6/8/12/999 | 状态、控件、卡片、对话框、胶囊 |
-| `typography` | pageTitle 28/36、sectionTitle 20/28、cardTitle 15/22、body 14/22 | 标题和数据层级 |
-| `layout.sidebarWidth` | 248px | 桌面持久导航宽度 |
-| `layout.contentMaxWidth` | 1440px | 默认内容最大宽度 |
-| `motion` | 100/160/220ms | 悬停、进入、抽屉和对话框 |
+| `radius` | 3/6/10/16/999 | 状态、控件、卡片、对话框、胶囊 |
+| `typography` | pageTitle clamp 36–48、sectionTitle 26、cardTitle 16、body 15/24 | 标题和数据层级 |
+| `layout.sidebarWidth` | 236px | 桌面持久导航宽度 |
+| `layout.contentMaxWidth` | 1500px | 默认内容最大宽度 |
+| `motion` | 120/180/260ms | 悬停、进入、抽屉和对话框 |
 
 ### 5.3 页面布局
 
@@ -265,7 +266,7 @@ WorkspaceShell（UI.Shared，路由无关）
 - `ThemeProvider` 包裹每个应用，`CssBaseline` 统一基础样式。
 - 两个应用共享 `designTokens` 和 `createAppTheme({ appKind })` 工厂，但各自创建独立 Theme 实例；Tenant 与 Ops 可在密度和组件覆盖上演进而不共享运行时状态。
 - 当前默认使用浅色主题；深色主题不在本次范围内。
-- 字体使用系统 sans 栈，ID、哈希和版本使用等宽字体；金额、数量和表格使用 tabular numerals。
+- 展示标题使用系统衬线栈（Iowan Old Style/Palatino/Georgia/宋体回退），操作界面使用系统 sans 栈，ID、哈希和版本使用等宽字体；金额、数量和表格使用 tabular numerals。
 - 组件优先使用 `sx` 和主题语义令牌，避免大面积全局 CSS 和硬编码颜色。
 
 ### 6.2 国际化
@@ -308,7 +309,7 @@ WorkspaceShell（UI.Shared，路由无关）
 - Tenant AuthProvider 以 `GET /auth/me`、Ops AuthProvider 以 `GET /ops/auth/me` 为认证事实源，显式维护 checking/authenticated/anonymous/permission-denied/error；仅 401 视为匿名，403 保留 PermissionDenied，网络/5xx 保留可重试错误且登录后的重新认证不得把非 401 失败报告为成功。Tenant 会话摘要必须映射类型化的 `restricted`、`allowedActions`、`effectiveAccess.canReadChat`、`effectiveAccess.canReadCollaboration` 和 `effectiveAccess.collaborationScope`（`none|participant|observer`）；缺失、类型错误或语义不一致时 fail closed 为全部拒绝。普通能力以服务端 `restricted` 为权威，同时非 Standard `sessionKind` 继续 fail closed；SSO 恢复还要求 Owner/CoOwner 和 Ordinal 精确匹配的 `sso.restore` allowlist 动作，不能仅凭 Emergency kind 推断。登录、租户切换和重新认证都会刷新 `/auth/me` 并清空 Query 缓存。完整刷新和新标签页都通过 Cookie 重新引导，sessionStorage 不作为认证依据。
 - API Client 对 401 分发独立应用事件，AuthProvider 清除本地摘要与 QueryClient 缓存并跳转登录；Ops 公共 `/status` 豁免该导航。只有 `/ops/auth/me` 引导期间的 403 映射为全局 PermissionDenied；普通 Ops API 的 403 保持请求级 `ApiError`，由受影响面板显示安全错误，不清除 QueryClient 缓存、写能力外壳，也不派发全局权限失败事件。退出请求失败也在 finally 清理，避免残留已登录外壳和重定向循环。
 - 路由守卫等待引导完成，并仅保留同源相对 path/query/hash 返回目标；只有精确根路径 `/` 被省略，`/?tab=overview#summary` 等安全根 query/hash 目标会保留。绝对地址、protocol-relative、反斜杠、控制字符、跨源和归一化登录路径回环目标均拒绝。
-- Tenant AppShell 的打开导航、退出登录和已登录 caption，以及两个应用路由守卫的会话检查标签均使用 `zh-CN`/`en-US` 资源；显示名称、角色值和 API 标识不翻译。
+- Tenant AppShell 的打开导航、退出登录、顶栏面包屑和侧栏账户身份，以及两个应用路由守卫的会话检查标签均使用 `zh-CN`/`en-US` 资源；显示名称、角色值和 API 标识不翻译。
 - `UI.Shared.createUuidV4()` 优先使用 `crypto.randomUUID`，否则用 `crypto.getRandomValues` 生成 RFC 4122 v4；没有 CSPRNG 时失败关闭，浏览器遥测不得因此抛异常。
 - 生产构建登录页默认 Password，不提供 Local development；开发构建可显示开发登录入口，但服务端仍要求显式 opt-in。
 - 两个登录页共用响应式 `AuthLayout`：桌面展示品牌/营销面板，移动端展示移动品牌、语言切换、表单和页脚；页面不在 `Paper` 内嵌套 `Card`，只使用共享组件。

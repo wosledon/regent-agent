@@ -193,7 +193,7 @@ describe('StatusPage', () => {
     renderPage(true, true, '/platform?cursor=later&previous=first&page=2');
 
     const count = await screen.findByText('2 published incidents');
-    expect(count.closest('.MuiCard-root')).toHaveStyle({ borderLeft: '3px solid #9A5B00' });
+    expect(count.closest('.MuiCard-root')).toHaveStyle({ borderLeft: '2px solid #8A5A13' });
     expect(screen.getByText('Page 2')).toBeInTheDocument();
   });
 
@@ -206,8 +206,8 @@ describe('StatusPage', () => {
     renderPublicPage();
     fireEvent(window, new Event('resize'));
     const cards = await screen.findByTestId('status-mobile-incidents');
-    expect(within(cards).getByText('Severity 1').closest('.MuiChip-root')).toHaveStyle({ color: '#B42318' });
-    expect(within(cards).getByText('Severity 2').closest('.MuiChip-root')).toHaveStyle({ color: '#6E4100' });
+    expect(within(cards).getByText('Severity 1').closest('.MuiChip-root')).toHaveStyle({ color: '#A33327' });
+    expect(within(cards).getByText('Severity 2').closest('.MuiChip-root')).toHaveStyle({ color: '#8A5A13' });
   });
 
   it('hides platform write controls from a read-only operator', async () => {

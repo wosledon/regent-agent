@@ -274,7 +274,7 @@ export function ModelsPage() {
         <Stack spacing={3}>
         <Card
           title={t('modelsPage.connectProvider')}
-          headingLevel="h3"
+          headingLevel="h2"
           padding="small"
         >
           <Grid columns={2}>

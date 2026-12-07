@@ -11,8 +11,7 @@ describe('Text', () => {
     const css = Array.from(document.styleSheets).flatMap(sheet => {
       try { return Array.from(sheet.cssRules).map(rule => rule.cssText); } catch { return []; }
     }).join('\n');
-    expect(css).toMatch(/font-size:\s*1\.75rem/);
-    expect(css).toMatch(/line-height:\s*2\.25rem/);
-    expect(css).not.toMatch(/font-size:\s*4rem/);
+    expect(css).toMatch(/font-family:\s*"Iowan Old Style"/);
+    expect(css).toMatch(/line-height:\s*1\.04/);
   });
 });

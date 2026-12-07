@@ -14,41 +14,27 @@ export interface MetricCardProps {
   action?: ReactNode;
 }
 
-const iconTone: Record<CardTone, { background: string; color: string }> = {
-  default: { background: designTokens.color.primarySoft, color: designTokens.color.primary },
-  info: { background: designTokens.color.infoSoft, color: designTokens.color.info },
-  success: { background: designTokens.color.successSoft, color: designTokens.color.success },
-  warning: { background: designTokens.color.warningSoft, color: designTokens.color.warning },
-  error: { background: designTokens.color.errorSoft, color: designTokens.color.error }
+const toneColor: Record<CardTone, string> = {
+  default: designTokens.color.primary,
+  info: designTokens.color.info,
+  success: designTokens.color.success,
+  warning: designTokens.color.warning,
+  error: designTokens.color.error
 };
 
 export function MetricCard({ label, value, hint, icon, tone = 'default', action }: MetricCardProps) {
-  const iconStyle = iconTone[tone];
   return (
     <Card tone={tone} padding="small" sx={{ height: '100%' }}>
-      <Stack direction="row" spacing={1.5} alignItems="flex-start" justifyContent="space-between">
-        <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-          <Text variant="caption" color="text.secondary">{label}</Text>
-          <Text variant="metric" component="div">{value}</Text>
-          {hint ? <Text variant="secondary">{hint}</Text> : null}
+      <Stack spacing={1.25} sx={{ minWidth: 0 }}>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ justifyContent: 'space-between' }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+            <Box aria-hidden="true" sx={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, bgcolor: toneColor[tone] }} />
+            <Text variant="overline" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</Text>
+          </Stack>
+          {action ?? (icon ? <Icon name={icon} sx={{ color: designTokens.color.textTertiary, fontSize: 17, flexShrink: 0 }} /> : null)}
         </Stack>
-        {action ?? (icon ? (
-          <Box
-            aria-hidden="true"
-            sx={{
-              width: 40,
-              height: 40,
-              borderRadius: `${designTokens.radius.md}px`,
-              display: 'grid',
-              placeItems: 'center',
-              bgcolor: iconStyle.background,
-              color: iconStyle.color,
-              flexShrink: 0
-            }}
-          >
-            <Icon name={icon} sx={{ fontSize: 20 }} />
-          </Box>
-        ) : null)}
+        <Text variant="metric" component="div">{value}</Text>
+        {hint ? <Text variant="caption" color="text.secondary">{hint}</Text> : null}
       </Stack>
     </Card>
   );

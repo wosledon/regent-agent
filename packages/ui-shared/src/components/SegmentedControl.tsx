@@ -1,4 +1,5 @@
 import { Box } from '@mui/material';
+import { designTokens } from '../theme/theme';
 import { Button } from './Button';
 
 export interface SegmentedOption<T extends string> {
@@ -19,29 +20,50 @@ export function SegmentedControl<T extends string>({ value, options, onChange, a
       role="group"
       aria-label={ariaLabel}
       sx={{
-        display: 'flex',
+        display: 'inline-flex',
         flexWrap: 'nowrap',
-        gap: 0.5,
         maxWidth: '100%',
+        gap: '2px',
         overflowX: 'auto',
-        px: 0.5,
-        mx: -0.5,
+        p: '3px',
+        border: `1px solid ${designTokens.color.borderSubtle}`,
+        borderRadius: designTokens.radius.sm,
+        bgcolor: designTokens.color.surfaceHover,
         scrollbarWidth: 'none',
         '&::-webkit-scrollbar': { display: 'none' }
       }}
     >
-      {options.map(option => (
-        <Button
-          key={option.value}
-          size="small"
-          tone={value === option.value ? 'primary' : 'neutral'}
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          sx={{ minWidth: 0, px: 1.25, flexShrink: 0, whiteSpace: 'nowrap' }}
-        >
-          {option.label}
-        </Button>
-      ))}
+      {options.map(option => {
+        const active = value === option.value;
+        return (
+          <Button
+            key={option.value}
+            size="small"
+            tone="neutral"
+            aria-pressed={active}
+            onClick={() => onChange(option.value)}
+            sx={{
+              minWidth: 0,
+              minHeight: 32,
+              px: 1.5,
+              flexShrink: 0,
+              whiteSpace: 'nowrap',
+              borderRadius: designTokens.radius.xs,
+              color: active ? designTokens.color.textPrimary : designTokens.color.textSecondary,
+              bgcolor: active ? designTokens.color.surface : 'transparent',
+              border: active ? `1px solid ${designTokens.color.borderSubtle}` : '1px solid transparent',
+              boxShadow: active ? '0 1px 2px rgba(26,23,20,.06)' : 'none',
+              '&:hover': {
+                bgcolor: active ? designTokens.color.surface : designTokens.color.surfaceSelected,
+                color: designTokens.color.textPrimary
+              },
+              '&:active': { transform: 'none' }
+            }}
+          >
+            {option.label}
+          </Button>
+        );
+      })}
     </Box>
   );
 }

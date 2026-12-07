@@ -63,7 +63,7 @@ export function DataTable<T>({
   const size = density === 'compact' ? 'small' : 'medium';
   const rowHeight = density === 'compact' ? 36 : density === 'comfortable' ? 52 : 44;
   return (
-    <Paper variant="outlined" sx={{ borderRadius: designTokens.radius.md, overflow: 'hidden' }}>
+    <Paper elevation={0} sx={{ bgcolor: 'transparent', border: 0, borderTop: 1, borderBottom: 1, borderColor: 'divider', borderRadius: 0, overflow: 'hidden' }}>
       {toolbar ? <Stack sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap', direction: 'row', gap: 1 }}>{toolbar}</Stack> : null}
       {error ? <Stack sx={{ p: 2 }}><ErrorState message={error} onRetry={onRetry} compact /></Stack> : loading ? (
         <>

@@ -104,7 +104,7 @@ describe('OverviewPage', () => {
     renderPage(client);
     expect((await within(card('overview-alerts')).findAllByText('Stale')).length).toBeGreaterThan(0);
     expect(within(card('overview-alerts')).getByText('0 active alerts')).toBeInTheDocument();
-    expect(card('overview-alerts')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
+    expect(card('overview-alerts')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
   });
 
   it('uses global summaries rather than loaded rows and preserves valid zero', async () => {
@@ -117,7 +117,7 @@ describe('OverviewPage', () => {
     expect(screen.getByText('0 pending approvals')).toBeInTheDocument();
     expect(screen.getByText('34 active support grants')).toBeInTheDocument();
     expect(screen.getByText('Employees · 1,000 · Runners · 88')).toBeInTheDocument();
-    expect(card('overview-approvals')).toHaveStyle({ borderLeft: '3px solid #157347' });
+    expect(card('overview-approvals')).toHaveStyle({ borderLeft: '2px solid #2E6B55' });
   });
 
   it('renders missing summaries as unavailable, never zero', async () => {
@@ -127,8 +127,8 @@ describe('OverviewPage', () => {
     expect(await screen.findAllByText('Summary unavailable')).toHaveLength(4);
     expect(screen.queryByText('0 pending approvals')).not.toBeInTheDocument();
     expect(screen.queryByText('2 tenants')).not.toBeInTheDocument();
-    expect(card('overview-approvals')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
-    expect(card('overview-approvals')).not.toHaveStyle({ borderLeft: '3px solid #9A5B00' });
+    expect(card('overview-approvals')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
+    expect(card('overview-approvals')).not.toHaveStyle({ borderLeft: '2px solid #8A5A13' });
   });
 
   it('uses an unknown tone for an invalid grant summary instead of validated zero', async () => {
@@ -137,8 +137,8 @@ describe('OverviewPage', () => {
     renderPage();
     expect(await screen.findAllByText('Summary unavailable')).toHaveLength(2);
     expect(screen.queryByText('0 pending approvals')).not.toBeInTheDocument();
-    expect(card('overview-approvals')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
-    expect(card('overview-approvals')).not.toHaveStyle({ borderLeft: '3px solid #9A5B00' });
+    expect(card('overview-approvals')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
+    expect(card('overview-approvals')).not.toHaveStyle({ borderLeft: '2px solid #8A5A13' });
   });
 
   it('keeps a 403 request-scoped and never falls back to public status', async () => {
@@ -147,7 +147,7 @@ describe('OverviewPage', () => {
     expect((await screen.findAllByText('Permission denied. You do not have access to this operation.')).length).toBeGreaterThan(0);
     expect(screen.queryByText(/private detail/)).not.toBeInTheDocument();
     expect(apiMocks.status).not.toHaveBeenCalled();
-    expect(card('overview-platform')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
+    expect(card('overview-platform')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
   });
 
   it('retains cached status with a stale warning and suppresses green after background failure', async () => {
@@ -157,14 +157,14 @@ describe('OverviewPage', () => {
     renderPage(client);
     expect(await screen.findByText('Stale / unknown')).toBeInTheDocument();
     expect(screen.getAllByText('The service is temporarily unavailable. Please try again later.')).toHaveLength(2);
-    expect(card('overview-platform')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
+    expect(card('overview-platform')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
   });
 
   it('suppresses healthy tone for an old snapshot', async () => {
     apiMocks.operationalStatus.mockResolvedValue({ ...operationalStatus, snapshot_at: '2026-01-01T00:00:00Z' });
     renderPage();
     expect(await screen.findByText('Stale / unknown')).toBeInTheDocument();
-    expect(card('overview-platform')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
+    expect(card('overview-platform')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
   });
 
   it('counts only confirmed degraded or down components as unhealthy and shows unknown separately', async () => {
@@ -188,7 +188,7 @@ describe('OverviewPage', () => {
     expect(await screen.findByText('0 active alerts on loaded pages')).toBeInTheDocument();
     expect(screen.getByText('No active alerts on the loaded page; remaining matches are not loaded.')).toBeInTheDocument();
     expect(screen.queryByText('0 active alerts')).not.toBeInTheDocument();
-    expect(card('overview-alerts')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
+    expect(card('overview-alerts')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
   });
 
   it('shows the highest loaded alert without claiming global completeness', async () => {
@@ -229,7 +229,7 @@ describe('OverviewPage', () => {
     expect(screen.getByText(/belongs to deployment other-deployment, but the authenticated deployment is deployment-server/)).toBeInTheDocument();
     expect(within(card('overview-backups')).getByRole('link', { name: /Backups/ })).toHaveAttribute('href', '/backups');
     expect(apiMocks.backupCoverage).not.toHaveBeenCalled();
-    expect(card('overview-backups')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
+    expect(card('overview-backups')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
   });
 
   it('renders profile-list failure as an error, not Not configured', async () => {
@@ -249,15 +249,15 @@ describe('OverviewPage', () => {
     renderPage();
     expect(await screen.findByText('Profile: profile-1')).toBeInTheDocument();
     expect(within(card('overview-backups')).getByRole('link', { name: /Backups/ })).toHaveAttribute('href', '/backups?profileId=profile-1');
-    expect(card('overview-backups')).toHaveStyle({ borderLeft: '3px solid #B42318' });
+    expect(card('overview-backups')).toHaveStyle({ borderLeft: '2px solid #A33327' });
   });
 
   it('keeps the backup card non-green when manifest-only verification has no measured RTO', async () => {
     renderPage();
     expect(await within(card('overview-backups')).findByText('Unverified')).toBeInTheDocument();
     expect(within(card('overview-backups')).getByText('RTO evidence: Not measured')).toBeInTheDocument();
-    expect(card('overview-backups')).toHaveStyle({ borderLeft: '3px solid #9A5B00' });
-    expect(card('overview-backups')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
+    expect(card('overview-backups')).toHaveStyle({ borderLeft: '2px solid #8A5A13' });
+    expect(card('overview-backups')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
   });
 
   it('keeps offsite uncertainty warning even when local RPO is missed', async () => {
@@ -269,9 +269,9 @@ describe('OverviewPage', () => {
     });
     renderPage();
     expect(await within(card('overview-backups')).findByText('Unverified')).toBeInTheDocument();
-    expect(card('overview-backups')).toHaveStyle({ borderLeft: '3px solid #9A5B00' });
-    expect(card('overview-backups')).not.toHaveStyle({ borderLeft: '3px solid #B42318' });
-    expect(card('overview-backups')).not.toHaveStyle({ borderLeft: '3px solid #157347' });
+    expect(card('overview-backups')).toHaveStyle({ borderLeft: '2px solid #8A5A13' });
+    expect(card('overview-backups')).not.toHaveStyle({ borderLeft: '2px solid #A33327' });
+    expect(card('overview-backups')).not.toHaveStyle({ borderLeft: '2px solid #2E6B55' });
   });
 
   it('orders cards, provides canonical links and full-width 44px mobile link targets', async () => {

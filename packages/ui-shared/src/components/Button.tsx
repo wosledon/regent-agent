@@ -13,7 +13,7 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
 
 export function Button({ tone = 'primary', loading, startIcon, size = 'medium', children, disabled, sx, ...props }: ButtonProps) {
   const color = tone === 'danger' ? 'error' : tone === 'secondary' ? 'primary' : tone === 'neutral' ? 'inherit' : 'primary';
-  const variant = tone === 'neutral' || tone === 'secondary' ? 'outlined' : 'contained';
+  const variant = tone === 'neutral' ? 'text' : tone === 'secondary' ? 'outlined' : 'contained';
   return (
     <MuiButton
       color={color}
@@ -22,7 +22,7 @@ export function Button({ tone = 'primary', loading, startIcon, size = 'medium', 
       startIcon={loading ? <CircularProgress size={16} color="inherit" aria-hidden="true" /> : startIcon}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      sx={[{ minWidth: 96 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      sx={[{ minWidth: tone === 'neutral' ? 0 : 96 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
       {...props}
     >
       <span style={{ opacity: loading ? 0.72 : 1 }}>{children}</span>

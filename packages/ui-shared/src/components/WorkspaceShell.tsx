@@ -92,59 +92,60 @@ export function WorkspaceShell({
   const activePath = allItems
     .filter(item => isActivePath(item.path, currentPath))
     .sort((left, right) => right.path.length - left.path.length)[0]?.path;
+  const activeItem = allItems.find(item => item.path === activePath);
+  const activeGroup = navigation.find(group => group.items.some(item => item.path === activePath));
+  const breadcrumb = [activeGroup?.label, activeItem?.label].filter(Boolean).join(' / ');
 
   const navigate = (path: string) => {
     setMobileOpen(false);
     if (path !== currentPath) onNavigate(path);
   };
 
-  const sidebar = (
+  const navigationList = (
     <Box component="nav" aria-label={navigationLabel} sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: designTokens.color.navBackground, color: designTokens.color.navText }}>
       <Toolbar sx={{ px: 2.5, height: topbarHeight, minHeight: `${topbarHeight}px !important` }}>
         <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
-          <Box sx={{ width: 30, height: 30, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: designTokens.color.primary, flexShrink: 0 }}>
-            <Icon name="agent" sx={{ color: 'common.white', fontSize: 18 }} />
+          <Box sx={{ width: 30, height: 30, borderRadius: designTokens.radius.sm, display: 'grid', placeItems: 'center', bgcolor: designTokens.color.navIndicator, color: designTokens.color.navBackground, flexShrink: 0 }}>
+            <Icon name="agent" sx={{ color: 'inherit', fontSize: 18 }} />
           </Box>
-          <Typography component="div" sx={{ fontSize: '.9375rem', fontWeight: 700, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>{brand}</Typography>
+          <Typography component="div" sx={{ fontFamily: designTokens.font.sans, fontSize: '.9375rem', fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{brand}</Typography>
         </Stack>
       </Toolbar>
       <Divider sx={{ borderColor: designTokens.color.navBorder }} />
       <Box sx={{ flex: 1, overflowY: 'auto', px: 1.5, py: 2 }}>
-        <Stack spacing={2.5}>
+        <Stack spacing={2.25}>
           {navigation.map(group => (
             <Stack key={group.key} spacing={0.5}>
-              {group.label ? <Text variant="overline" sx={{ px: 1.25, color: designTokens.color.navTextMuted }}>{group.label}</Text> : null}
+              {group.label ? <Text variant="overline" sx={{ px: 1.5, color: designTokens.color.navTextMuted, fontSize: '.6875rem', letterSpacing: '.04em' }}>{group.label}</Text> : null}
               <List disablePadding>
                 {group.items.map(item => {
                   const selected = item.path === activePath;
                   return (
                     <ListItem key={item.key} disablePadding sx={{ display: 'block' }}>
-                    <ListItemButton
-                      key={item.key}
-                      component="a"
-                      href={item.path}
-                      selected={selected}
-                      aria-current={selected ? 'page' : undefined}
-                      onClick={event => { event.preventDefault(); navigate(item.path); }}
-                      sx={{
-                        minHeight: 36,
-                        mb: 0.25,
-                        px: 1.25,
-                        gap: 1.25,
-                        color: designTokens.color.navTextMuted,
-                        borderRadius: 1,
-                        position: 'relative',
-                        '&:hover': { bgcolor: designTokens.color.navSurface, color: designTokens.color.navText },
-                        '&.Mui-selected': { bgcolor: designTokens.color.navActive, color: designTokens.color.navText, '&:hover': { bgcolor: designTokens.color.navActive } },
-                        '&.Mui-selected::before': { content: '""', position: 'absolute', left: -6, top: 8, bottom: 8, width: 3, borderRadius: 2, bgcolor: designTokens.color.navIndicator },
-                        '& .MuiListItemIcon-root': { color: 'inherit', minWidth: 20 },
-                        '& .MuiListItemText-primary': { color: 'inherit', fontSize: '.8125rem', fontWeight: selected ? 600 : 500 }
-                      }}
-                    >
-                      {item.icon ? <Icon name={item.icon} sx={{ fontSize: 18 }} /> : null}
-                      <ListItemText primary={item.label} />
-                      {item.badge}
-                    </ListItemButton>
+                      <ListItemButton
+                        component="a"
+                        href={item.path}
+                        selected={selected}
+                        aria-current={selected ? 'page' : undefined}
+                        onClick={event => { event.preventDefault(); navigate(item.path); }}
+                        sx={{
+                          minHeight: 38,
+                          mb: '2px',
+                          px: 1.5,
+                          gap: 1.25,
+                          color: designTokens.color.navTextMuted,
+                          borderRadius: designTokens.radius.sm,
+                          transition: `background-color ${designTokens.motion.fast} ${designTokens.motion.easing}, color ${designTokens.motion.fast} ${designTokens.motion.easing}`,
+                          '&:hover': { bgcolor: designTokens.color.navSurface, color: designTokens.color.navText },
+                          '&.Mui-selected': { bgcolor: designTokens.color.navActive, color: designTokens.color.navText, boxShadow: `inset 2px 0 0 ${designTokens.color.navIndicator}`, '&:hover': { bgcolor: designTokens.color.navActive } },
+                          '& .MuiListItemIcon-root': { color: 'inherit', minWidth: 20 },
+                          '& .MuiListItemText-primary': { color: 'inherit', fontSize: '.8125rem', fontWeight: selected ? 600 : 500, letterSpacing: '-.005em' }
+                        }}
+                      >
+                        {item.icon ? <Icon name={item.icon} sx={{ fontSize: 17 }} /> : null}
+                        <ListItemText primary={item.label} />
+                        {item.badge}
+                      </ListItemButton>
                     </ListItem>
                   );
                 })}
@@ -156,10 +157,10 @@ export function WorkspaceShell({
       {(footer || user) ? (
         <>
           <Divider sx={{ borderColor: designTokens.color.navBorder }} />
-          <Stack sx={{ p: 2, gap: 1.5 }}>
+          <Stack sx={{ p: 1.5, gap: 1 }}>
             {footer}
             {user ? (
-              <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
+              <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0, p: 1.25, borderRadius: designTokens.radius.sm, bgcolor: designTokens.color.navSurface }}>
                 <Avatar name={user.name} size="small" status="Active" />
                 <Stack sx={{ minWidth: 0 }}>
                   <Text sx={{ color: designTokens.color.navText, fontSize: '.8125rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</Text>
@@ -200,7 +201,7 @@ export function WorkspaceShell({
             }
           }}
         >
-          {sidebar}
+          {navigationList}
         </Drawer>
       ) : (
         <Drawer
@@ -210,7 +211,7 @@ export function WorkspaceShell({
           ModalProps={{ keepMounted: true }}
           PaperProps={{
             sx: {
-              width: 280,
+              width: 288,
               bgcolor: designTokens.color.navBackground,
               borderRight: 0,
               '& .MuiButtonBase-root.Mui-focusVisible, & .MuiButtonBase-root:focus-visible': { outlineColor: designTokens.color.focusDark }
@@ -222,7 +223,7 @@ export function WorkspaceShell({
               <Icon name="close" />
             </SemanticIconButton>
           </Box>
-          {sidebar}
+          {navigationList}
         </Drawer>
       )}
       <AppBar
@@ -232,21 +233,30 @@ export function WorkspaceShell({
         sx={{
           left: { lg: designTokens.layout.sidebarWidth },
           width: { lg: `calc(100% - ${designTokens.layout.sidebarWidth}px)` },
-          height: topbarHeight
+          height: topbarHeight,
+          bgcolor: designTokens.color.canvas,
+          borderBottomColor: designTokens.color.borderSubtle
         }}
       >
-        <Toolbar sx={{ height: topbarHeight, minHeight: `${topbarHeight}px !important`, gap: 1, px: { xs: 1, sm: 2 }, overflow: 'hidden', flexWrap: 'nowrap' }}>
+        <Toolbar sx={{ height: topbarHeight, minHeight: `${topbarHeight}px !important`, gap: 1.25, px: { xs: 1, sm: 2.5 }, overflow: 'hidden', flexWrap: 'nowrap' }}>
           {!desktop ? (
             <SemanticIconButton label={openNavigationLabel} edge="start" onClick={() => setMobileOpen(true)} sx={{ flexShrink: 0 }}>
               <Icon name="menu" />
             </SemanticIconButton>
           ) : null}
           {!desktop ? (
-            <Text sx={{ minWidth: 0, flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 700, fontSize: '.9375rem' }}>
+            <Text sx={{ minWidth: 0, flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 700, fontSize: '.9375rem', letterSpacing: '-.02em' }}>
               {brand}
             </Text>
           ) : null}
-          <Box sx={{ flex: '1 1 auto', minWidth: 0, display: { xs: 'none', sm: 'block' }, overflow: 'hidden', whiteSpace: 'nowrap' }}>{context}</Box>
+          <Box sx={{ flex: '1 1 auto', minWidth: 0, display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+            <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
+              <Box aria-hidden="true" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: designTokens.color.primary, flexShrink: 0 }} />
+              <Text variant="caption" sx={{ color: designTokens.color.textSecondary, overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600 }}>{breadcrumb}</Text>
+              {context ? <Divider orientation="vertical" flexItem sx={{ height: 12, my: 'auto', borderColor: designTokens.color.borderDefault }} /> : null}
+              {context ? <Box sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{context}</Box> : null}
+            </Stack>
+          </Box>
           {connection ? <StatusChip tone={connection.tone} label={connection.label} sx={{ mr: 0.5, flexShrink: 0, display: { xs: 'none', sm: 'inline-flex' } }} /> : null}
           <Stack
             direction="row"
@@ -271,7 +281,7 @@ export function WorkspaceShell({
           </Stack>
         </Toolbar>
       </AppBar>
-      <Box ref={mainRef} component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, mt: `${topbarHeight}px` }}>
+      <Box ref={mainRef} component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, mt: `${topbarHeight}px`, bgcolor: designTokens.color.background }}>
         <ContentContainer maxWidth={contentMaxWidth}>{children}</ContentContainer>
       </Box>
     </Box>

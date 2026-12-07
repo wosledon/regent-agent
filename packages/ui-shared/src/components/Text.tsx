@@ -42,15 +42,17 @@ const variantMap: Record<TextVariant, TypographyProps['variant']> = {
 export function Text({ variant = 'body', children, sx, ...props }: TextProps) {
   const mapped = variantMap[variant];
   const variantStyles = variant === 'display'
-    ? { fontSize: { xs: '2rem', md: '2.75rem' }, lineHeight: 1.1, letterSpacing: '-0.03em' }
+    ? { fontFamily: designTokens.font.display, fontSize: { xs: '2.5rem', md: '4rem' }, lineHeight: { xs: 1.04, md: 0.98 }, letterSpacing: '-0.045em', fontWeight: 600 }
     : variant === 'metric'
-      ? { fontSize: '1.75rem', lineHeight: 1.2, fontWeight: 600, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }
+      ? { fontFamily: designTokens.font.sans, fontSize: '1.875rem', lineHeight: 1.05, fontWeight: 600, letterSpacing: '-0.035em', fontVariantNumeric: 'tabular-nums' }
       : variant === 'bodyStrong'
         ? { fontWeight: 600 }
         : variant === 'secondary'
           ? { color: 'text.secondary' }
           : variant === 'mono'
             ? { fontFamily: designTokens.font.mono, fontSize: '.75rem', fontVariantNumeric: 'tabular-nums' }
-            : {};
+            : variant === 'label'
+              ? { fontWeight: 600 }
+              : {};
   return <Typography variant={mapped} component={variant === 'label' ? 'span' : undefined} sx={[variantStyles, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]} {...props}>{children}</Typography>;
 }

@@ -28,7 +28,14 @@ export function BudgetPage() {
   const projects = data ?? [];
   const currencies = [...new Set(projects.map(project => project.currency))];
   if (currencies.length === 0) {
-    return <ContentContainer><EmptyState title={t('budgetPage.noBudgets')} description={t('budgetPage.createAProjectToEstablishTheFirstBudget')} /></ContentContainer>;
+    return (
+      <ContentContainer>
+        <Stack spacing={3}>
+          <PageHeader title={t('budgetPage.budgetCost')} description={t('budgetPage.projectBudgetsByOriginalCurrency')} />
+          <EmptyState title={t('budgetPage.noBudgets')} description={t('budgetPage.createAProjectToEstablishTheFirstBudget')} />
+        </Stack>
+      </ContentContainer>
+    );
   }
   const atRiskCount = projects.filter(project => {
     const spent = toFiniteNumber(project.spentMinor);

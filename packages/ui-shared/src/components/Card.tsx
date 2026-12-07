@@ -26,9 +26,9 @@ const railColor: Record<CardTone, string> = {
 
 export function Card({ title, description, action, footer, tone = 'default', padding = 'normal', headingLevel = 'h2', sx, children }: CardProps) {
   return (
-    <MuiCard sx={[{ borderLeft: tone === 'default' ? undefined : `3px solid ${railColor[tone]}` }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
+    <MuiCard sx={[{ borderLeft: tone === 'default' ? undefined : `2px solid ${railColor[tone]}` }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
       {title || description || action ? (
-        <Stack direction="row" spacing={2} sx={{ px: padding === 'none' ? 0 : { xs: 2, sm: 2.5 }, pt: padding === 'none' ? 0 : { xs: 2, sm: 2.5 }, pb: title || description ? 1.5 : padding === 'none' ? 0 : 2.5, alignItems: 'flex-start', justifyContent: 'space-between' }}>
+        <Stack direction="row" spacing={2} sx={{ px: padding === 'none' ? 0 : { xs: 2, sm: 2.5 }, pt: padding === 'none' ? 0 : { xs: 2, sm: 2.25 }, pb: title || description ? 1.25 : padding === 'none' ? 0 : 2.25, alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <Stack spacing={0.25} sx={{ minWidth: 0 }}>
             {title ? <Text variant="cardTitle" component={headingLevel}>{title}</Text> : null}
             {description ? <Text variant="secondary">{description}</Text> : null}
@@ -36,7 +36,7 @@ export function Card({ title, description, action, footer, tone = 'default', pad
           {action ? <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>{action}</Stack> : null}
         </Stack>
       ) : null}
-      <CardContent sx={{ p: padding === 'none' ? 0 : padding === 'small' ? { xs: 1.5, sm: 2 } : { xs: 2, sm: 2.5 }, '&:last-child': { pb: padding === 'none' ? 0 : footer ? 1.5 : { xs: 2, sm: 2.5 } } }}>
+      <CardContent sx={{ p: padding === 'none' ? 0 : padding === 'small' ? { xs: 1.75, sm: 2.25 } : { xs: 2, sm: 2.5 }, '&:last-child': { pb: padding === 'none' ? 0 : footer ? 1.5 : { xs: 2, sm: 2.5 } } }}>
         <Stack spacing={2}>{children}</Stack>
       </CardContent>
       {footer ? <><Divider /><Stack sx={{ px: padding === 'none' ? 0 : { xs: 2, sm: 2.5 }, py: 1.5 }}>{footer}</Stack></> : null}

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
 import { AppShell } from './AppShell';
-import { ComponentGalleryPage, EmptyState, ErrorState, LoadingState, buildLoginPath } from '@regent/ui-shared';
+import { ComponentGalleryPage, ContentContainer, ErrorState, LoadingState, PageHeader, buildLoginPath } from '@regent/ui-shared';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { LocalizedPermissionDenied } from '../features/common/LocalizedPermissionDenied';
 import { canAccessTenantSection, canReadChat, canReadCollaboration, getTenantAccess, type TenantSection } from './accessPolicy';
@@ -122,7 +122,11 @@ export function App() {
           {import.meta.env.DEV ? <Route path="dev/components" element={<SectionRoute section="development"><ComponentGalleryPage /></SectionRoute>} /> : null}
         </Route>
         {!import.meta.env.DEV ? <Route path="dev/components" element={
-          <EmptyState title="Component gallery unavailable" description="This gallery is available only in development builds." />
+          <main id="main-content">
+            <ContentContainer>
+              <PageHeader title="Component gallery unavailable" description="This gallery is available only in development builds." />
+            </ContentContainer>
+          </main>
         } /> : null}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
