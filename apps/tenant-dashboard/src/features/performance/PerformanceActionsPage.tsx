@@ -11,11 +11,13 @@ import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
 import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
 import { LocalizedReadOnlyNotice } from '../common/LocalizedReadOnlyNotice';
+import { WorkspaceTabs } from '../common/WorkspaceTabs';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { useTenantPermissions } from '../../hooks/useTenantPermissions';
 import { useAuth } from '../../app/useAuth';
+import { canAccessTenantSection } from '../../app/accessPolicy';
 import { localizedGenericReasonDefaults, localizedRequiredTextError, localizedSpecificTextError } from '../../lib/localizedValidation';
 
 function actionTone(actionType: string): ChipTone {
@@ -40,7 +42,7 @@ export function PerformanceActionsPage() {
   const domainLabel = useDomainLabels();
   const format = useTenantFormatting();
   const { session } = useAuth();
-  const { canWriteTenant, canReadEmployees, canDecideApproval, runWrite } = useTenantPermissions();
+  const { access, canWriteTenant, canReadEmployees, canDecideApproval, runWrite } = useTenantPermissions();
   const queryClient = useQueryClient();
   const actions = useQuery({ queryKey: ['performance-actions'], queryFn: api.performanceActions });
   const improvements = useQuery({ queryKey: ['improvements'], queryFn: api.improvements });
@@ -124,12 +126,20 @@ export function PerformanceActionsPage() {
     <ContentContainer>
       <Stack spacing={3}>
         <PageHeader
-          title={t('performancePage.performanceActions')}
+          title={t('performancePage.actionsAndAppeals')}
           description={t('performancePage.aIAssistedNonTerminationActionsHumanApprovedTerminationAndAppeals')}
           meta={<><StatusChip label={t('common.status')} tone="info" /><StatusChip label={t('common.evidence')} tone="neutral" /></>}
         />
+        <WorkspaceTabs
+          value="actions"
+          ariaLabel={t('performancePage.pageTabs')}
+          items={[
+            { value: 'overview', label: t('performancePage.overview'), path: '/performance' },
+            ...(canAccessTenantSection(access, 'performanceActions') ? [{ value: 'actions', label: t('performancePage.actionsAndAppeals'), path: '/performance/actions' }] : [])
+          ]}
+        />
         <Grid columns={3}>
-          <MetricCard label={t('performancePage.performanceActions')} value={format.number(actionRows.length)} hint={t('performancePage.performAction')} icon="performance" />
+          <MetricCard label={t('performancePage.actionsAndAppeals')} value={format.number(actionRows.length)} hint={t('performancePage.performAction')} icon="performance" />
           <MetricCard label={t('common.appeal')} value={format.number(openAppeals)} hint={t('performancePage.performanceAppealOpened')} icon="approval" tone={openAppeals > 0 ? 'warning' : 'default'} />
           <MetricCard label={t('performancePage.employeeImprovementProposal')} value={format.number(pendingImprovements)} hint={t('performancePage.submitProposal')} icon="workflow" tone={pendingImprovements > 0 ? 'info' : 'default'} />
         </Grid>
@@ -167,14 +177,14 @@ export function PerformanceActionsPage() {
             </Box>
           </Card>
         </Grid>
-        <SectionHeader title={t('performancePage.performanceActions')} action={<StatusChip label={format.number(actionRows.length)} tone="neutral" />} />
+        <SectionHeader title={t('performancePage.actionsAndAppeals')} action={<StatusChip label={format.number(actionRows.length)} tone="neutral" />} />
         <Card padding="none">
           <LocalizedDataTable
             rows={actionRows}
             getRowId={row => row.id}
             density="compact"
             minWidth={1120}
-            ariaLabel={t('performancePage.performanceActions')}
+            ariaLabel={t('performancePage.actionsAndAppeals')}
             columns={[
               { id: 'employee', header: t('performancePage.employee'), render: row => <SemanticLink href={`/organization/employees/${row.employeeId}`}><Text variant="bodyStrong">{row.employeeId}</Text></SemanticLink> },
               { id: 'action', header: t('common.action'), render: row => <StatusChip label={domainLabel(row.actionType)} tone={actionTone(row.actionType)} /> },

@@ -5,6 +5,7 @@ import { resolveActionCenterNextAction } from '../../lib/dashboardPresentation';
 import { useTranslation } from 'react-i18next';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
+import { ApprovalWorkspaceTabs } from './ApprovalWorkspaceTabs';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { governanceRiskTone } from './governancePresentation';
@@ -20,6 +21,7 @@ export function ApprovalListPage() {
     <ContentContainer>
       <Stack spacing={3}>
         <PageHeader title={t('governancePage.approvals')} description={t('governancePage.reviewPendingHighImpactDecisionsAndTheirEvidence')} />
+        <ApprovalWorkspaceTabs value="approvals" />
         <LocalizedDataTable
           rows={approvals}
           getRowId={approval => approval.id}

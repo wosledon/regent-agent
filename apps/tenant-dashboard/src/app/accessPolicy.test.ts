@@ -451,24 +451,18 @@ const navigationSections: Array<[TenantSection, string]> = [
   ['projects', 'projects'],
   ['butler', 'butler'],
   ['organization', 'organization'],
-  ['organizationManage', 'organizationManage'],
   ['workflows', 'workflows'],
   ['recruitment', 'recruitment'],
   ['performance', 'performance'],
-  ['performanceActions', 'performanceActions'],
   ['models', 'models'],
   ['budget', 'budget'],
-  ['runtimePolicy', 'runtimePolicy'],
   ['billing', 'billing'],
   ['knowledge', 'knowledge'],
   ['journal', 'journal'],
   ['agentGovernance', 'agentGovernance'],
   ['evaluations', 'evaluations'],
   ['governance', 'governance'],
-  ['actionCenter', 'actionCenter'],
-  ['notifications', 'notifications'],
   ['security', 'security'],
-  ['incidents', 'incidents'],
   ['lifecycle', 'lifecycle'],
   ['compliance', 'compliance'],
   ['development', 'components'],
@@ -524,8 +518,8 @@ describe('navigation and section access parity', () => {
       canReadCollaboration: false,
       development: false
     });
-    const incidents = navigation.flatMap(group => group.items).find(item => item.key === 'incidents');
-    expect(incidents?.path).toBe('/governance/incidents');
+    const security = navigation.flatMap(group => group.items).find(item => item.key === 'security');
+    expect(security?.path).toBe('/governance/security');
   });
 
   it('does not let effective access override restricted session denial', () => {

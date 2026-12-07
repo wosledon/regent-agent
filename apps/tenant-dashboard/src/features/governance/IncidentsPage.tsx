@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
+import { SecurityWorkspaceTabs } from './SecurityWorkspaceTabs';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { governanceRiskTone, governanceStatusTone } from './governancePresentation';
@@ -19,6 +20,7 @@ export function IncidentsPage() {
     <ContentContainer>
       <Stack spacing={3}>
         <PageHeader title={t('governancePage.securityIncidents')} description={t('governancePage.localIncidentRecordsWillAppearHere')} />
+        <SecurityWorkspaceTabs value="incidents" />
         <Card padding="small">
           {rows.length === 0 ? (
             <EmptyState title={t('governancePage.noOpenIncidents')} description={t('governancePage.localIncidentRecordsWillAppearHere')} compact />

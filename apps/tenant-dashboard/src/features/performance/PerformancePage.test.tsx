@@ -1,13 +1,18 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '../../test/renderPage';
+import type { SessionSummary } from '../../app/AuthContext';
+import { makeSessionSummary } from '../../test/authSession';
 import { PerformancePage } from './PerformancePage';
 
+const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({ kpis: vi.fn() }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
+vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 
 beforeEach(() => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
+  authMocks.session = makeSessionSummary();
 });
 
 describe('PerformancePage KPI target consistency', () => {
@@ -21,6 +26,7 @@ describe('PerformancePage KPI target consistency', () => {
     renderPage(<PerformancePage />);
 
     expect(await screen.findByText('authoritative-hit')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Actions & appeals' })).toHaveAttribute('href', '/performance/actions');
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getAllByText('Yes')).toHaveLength(2);
     expect(screen.getAllByText('No')).toHaveLength(1);

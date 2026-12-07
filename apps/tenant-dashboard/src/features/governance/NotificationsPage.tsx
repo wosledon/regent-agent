@@ -6,6 +6,7 @@ import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
 import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
+import { ApprovalWorkspaceTabs } from './ApprovalWorkspaceTabs';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { governanceRiskTone, governanceStatusTone } from './governancePresentation';
@@ -27,6 +28,7 @@ export function NotificationsPage() {
     <ContentContainer>
       <Stack spacing={3}>
         <PageHeader title={t('governancePage.notifications')} />
+        <ApprovalWorkspaceTabs value="notifications" />
         <LocalizedMutationFeedback mutation={action} successMessage={t('governancePage.notificationUpdated')} />
         <LocalizedDataTable
           rows={notifications}

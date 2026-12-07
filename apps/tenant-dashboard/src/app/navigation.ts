@@ -28,12 +28,10 @@ export function buildTenantNavigation({ translate, access, canReadChat, canReadC
       label: t('shell.groups.organization'),
       items: [
         ...item('organization', 'organization', t('organization'), '/organization', 'organization'),
-        ...item('organizationManage', 'organizationManage', t('organizationManage'), '/organization/manage', 'people'),
         ...(canReadCollaboration && access.sessionDataValid && !access.restricted ? [{ key: 'collaboration', label: t('collaboration'), path: '/organization/collaboration', icon: 'activity' as const }] : []),
         ...item('workflows', 'workflows', t('workflows'), '/workflows', 'workflow'),
         ...item('recruitment', 'recruitment', t('recruitment'), '/recruitment', 'recruitment'),
-        ...item('performance', 'performance', t('performance'), '/performance', 'performance'),
-        ...item('performanceActions', 'performanceActions', t('performanceActions'), '/performance/actions', 'approval')
+        ...item('performance', 'performance', t('performance'), '/performance', 'performance')
       ]
     },
     ...(canReadChat && access.sessionDataValid && !access.restricted ? [{
@@ -47,7 +45,6 @@ export function buildTenantNavigation({ translate, access, canReadChat, canReadC
       items: [
         ...item('models', 'models', t('models'), '/models', 'models'),
         ...item('budget', 'budget', t('budget'), '/budget', 'budget'),
-        ...item('runtimePolicy', 'runtimePolicy', t('runtimePolicy'), '/budget/runtime', 'schedule'),
         ...item('billing', 'billing', t('billing'), '/billing', 'billing'),
         ...item('knowledge', 'knowledge', t('knowledge'), '/knowledge', 'knowledge'),
         ...item('journal', 'journal', t('journal'), '/journal', 'journal')
@@ -60,10 +57,7 @@ export function buildTenantNavigation({ translate, access, canReadChat, canReadC
         ...item('agentGovernance', 'agentGovernance', t('agentGovernance'), '/agent-governance', 'agentGovernance'),
         ...item('evaluations', 'evaluations', t('evaluations'), '/evaluations', 'evaluations'),
         ...item('governance', 'governance', t('governance'), '/governance/approvals', 'governance'),
-        ...item('actionCenter', 'actionCenter', t('actionCenter'), '/governance/action-center', 'approvals'),
-        ...item('notifications', 'notifications', t('notifications'), '/governance/notifications', 'notifications'),
         ...item('security', 'security', t('security'), '/governance/security', 'security'),
-        ...item('incidents', 'incidents', t('governancePage.securityIncidents'), '/governance/incidents', 'security'),
         ...item('lifecycle', 'lifecycle', t('lifecycle'), '/governance/lifecycle', 'lifecycle'),
         ...item('compliance', 'compliance', t('compliance'), '/governance/compliance', 'compliance')
       ]

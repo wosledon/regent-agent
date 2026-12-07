@@ -148,7 +148,7 @@ test('recruitment, performance actions and agent governance are available', asyn
   await page.goto('/recruitment');
   await expect(page.getByRole('heading', { name: 'Recruitment governance' })).toBeVisible();
   await gotoAuthenticated(page, '/performance/actions');
-  await expect(page.getByRole('heading', { name: 'Performance actions', level: 1 })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: 'Actions & appeals', level: 1 })).toBeVisible({ timeout: 15000 });
   await gotoAuthenticated(page, '/agent-governance');
   await expect(page.getByRole('heading', { name: 'Agent & task governance', level: 1 })).toBeVisible({ timeout: 15000 });
 });

@@ -1,14 +1,19 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '../../test/renderPage';
+import type { SessionSummary } from '../../app/AuthContext';
+import { makeSessionSummary } from '../../test/authSession';
 import i18n from '../../lib/i18n';
 import { BudgetPage } from './BudgetPage';
 
+const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({ projects: vi.fn(), localization: vi.fn() }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
+vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 
 beforeEach(async () => {
   Object.values(apiMocks).forEach(mock => mock.mockReset());
+  authMocks.session = makeSessionSummary();
   apiMocks.localization.mockResolvedValue({ locale: 'en-US', timeZone: 'UTC', currency: 'USD', version: 1 });
   apiMocks.projects.mockResolvedValue([
     { id: 'project-usd-1', name: 'USD project one', stage: 'active', health: 'healthy', owner: 'Owner', targetAt: '2026-12-01T00:00:00Z', budgetMinor: 10000, spentMinor: 2500, currency: 'USD', freshness: 'fresh' },
@@ -30,6 +35,7 @@ describe('BudgetPage currency grouping', () => {
     expect(screen.getAllByText('EUR 200.00').length).toBeGreaterThan(0);
     expect(screen.getAllByText('EUR 100.00').length).toBeGreaterThan(0);
     expect(screen.queryByText('USD 350.00')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cost ledger & scheduling' })).toHaveAttribute('href', '/budget/runtime');
     expect(screen.getByRole('link', { name: 'USD project one' })).toHaveAttribute('href', '/projects/project-usd-1');
     expect(screen.getByRole('link', { name: 'EUR project' })).toHaveAttribute('href', '/projects/project-eur-1');
   });

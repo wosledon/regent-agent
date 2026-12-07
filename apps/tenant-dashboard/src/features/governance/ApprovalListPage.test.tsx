@@ -1,12 +1,19 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '../../test/renderPage';
+import type { SessionSummary } from '../../app/AuthContext';
+import { makeSessionSummary } from '../../test/authSession';
 import { ApprovalListPage } from './ApprovalListPage';
 
+const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({ dashboard: vi.fn() }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
+vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 
-beforeEach(() => { apiMocks.dashboard.mockReset(); });
+beforeEach(() => {
+  authMocks.session = makeSessionSummary();
+  apiMocks.dashboard.mockReset();
+});
 
 describe('ApprovalListPage states', () => {
   it('uses the shared loading state without rendering an empty result', () => {

@@ -6,12 +6,13 @@ import {
 } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app/useAuth';
-import { canReadCollaboration as hasCollaborationAccess } from '../../app/accessPolicy';
+import { canAccessTenantSection, canReadCollaboration as hasCollaborationAccess, getTenantAccess } from '../../app/accessPolicy';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedFreshnessBadge } from '../common/LocalizedFreshnessBadge';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
+import { WorkspaceTabs } from '../common/WorkspaceTabs';
 import { api } from '../../lib/api-client/api';
 import type { components } from '../../lib/api-client/schema';
 import { useDomainLabels } from '../../lib/domainLabels';
@@ -56,6 +57,7 @@ export function EmployeeListPage() {
   const domainLabel = useDomainLabels();
   const format = useTenantFormatting();
   const canReadCollaboration = hasCollaborationAccess(session);
+  const canManageOrganization = canAccessTenantSection(getTenantAccess(session), 'organizationManage');
   const { data, isLoading, error } = useQuery({ queryKey: ['employees'], queryFn: api.employees });
   const [query, setQuery] = useState('');
   const [state, setState] = useState('all');
@@ -87,10 +89,15 @@ export function EmployeeListPage() {
         <PageHeader
           title={t('organizationPage.organization')}
           description={t('organizationPage.employeeWorkStateAndPermanentEmploymentIdentity')}
-          actions={<Stack direction="row" spacing={2} wrap>
-            {canReadCollaboration ? <SemanticLink href="/organization/collaboration">{t('organizationPage.collaborationWorkspace')}</SemanticLink> : null}
-            <SemanticLink href="/organization/manage">{t('organizationPage.manageOrganization')}</SemanticLink>
-          </Stack>}
+          actions={canReadCollaboration ? <SemanticLink href="/organization/collaboration">{t('organizationPage.collaborationWorkspace')}</SemanticLink> : undefined}
+        />
+        <WorkspaceTabs
+          value="people"
+          ariaLabel={t('organizationPage.pageTabs')}
+          items={[
+            { value: 'people', label: t('organizationPage.people'), path: '/organization' },
+            ...(canManageOrganization ? [{ value: 'manage', label: t('organizationPage.charterAndPositions'), path: '/organization/manage' }] : [])
+          ]}
         />
         <Grid columns={3}>
           <MetricCard label={t('collaborationPage.employees')} value={format.number(summary.total)} hint={t('organizationPage.employeeWorkStateAndPermanentEmploymentIdentity')} icon="people" />

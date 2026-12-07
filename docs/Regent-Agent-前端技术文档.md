@@ -222,6 +222,7 @@ WorkspaceShell（UI.Shared，路由无关）
 ```
 
 - Tenant Dashboard 导航最多两级。
+- 同一业务域拆成多个路由时，侧栏只保留一个入口，页内使用 `WorkspaceTabs` 切换，路由仍可直接深链：Organization（People / Charter & positions）、Performance（Overview / Actions & appeals）、Budget（Project budgets / Cost ledger & scheduling）、Approvals（Approvals / Action center / Notifications）、Security（Security / Security incidents）。
 - Ops Console 使用独立导航，不进入租户导航。
 - 列表页使用 PageHeader + FilterBar + DataTable。
 - 详情页使用 DetailLayout + 标签页 + 右侧证据/审计面板。

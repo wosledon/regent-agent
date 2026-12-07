@@ -14,6 +14,9 @@ import {
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
+import { WorkspaceTabs } from '../common/WorkspaceTabs';
+import { canAccessTenantSection } from '../../app/accessPolicy';
+import { useTenantPermissions } from '../../hooks/useTenantPermissions';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
@@ -32,6 +35,7 @@ export function PerformancePage() {
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const format = useTenantFormatting();
+  const { access } = useTenantPermissions();
   const { data, isLoading, error } = useQuery({ queryKey: ['kpis'], queryFn: api.kpis });
   const snapshots = data ?? [];
   const onTarget = snapshots.filter(row => {
@@ -49,6 +53,14 @@ export function PerformancePage() {
         <PageHeader
           title={t('performancePage.performance')}
           meta={<StatusChip label={t('performancePage.metric')} tone="neutral" />}
+        />
+        <WorkspaceTabs
+          value="overview"
+          ariaLabel={t('performancePage.pageTabs')}
+          items={[
+            { value: 'overview', label: t('performancePage.overview'), path: '/performance' },
+            ...(canAccessTenantSection(access, 'performanceActions') ? [{ value: 'actions', label: t('performancePage.actionsAndAppeals'), path: '/performance/actions' }] : [])
+          ]}
         />
         <Grid columns={3}>
           <MetricCard

@@ -1,13 +1,18 @@
 import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '../../test/renderPage';
+import type { SessionSummary } from '../../app/AuthContext';
+import { makeSessionSummary } from '../../test/authSession';
 import i18n from '../../lib/i18n';
 import { ActionCenterPage } from './ActionCenterPage';
 
+const authMocks = vi.hoisted(() => ({ session: null as SessionSummary | null }));
 const apiMocks = vi.hoisted(() => ({ dashboard: vi.fn(), localization: vi.fn() }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
+vi.mock('../../app/useAuth', () => ({ useAuth: () => authMocks }));
 
 beforeEach(() => {
+  authMocks.session = makeSessionSummary();
   apiMocks.dashboard.mockReset();
   apiMocks.localization.mockReset();
   apiMocks.localization.mockResolvedValue({ locale: 'en-US', timeZone: 'UTC', currency: 'USD', version: 1 });

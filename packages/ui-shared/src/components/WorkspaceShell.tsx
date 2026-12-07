@@ -94,7 +94,7 @@ export function WorkspaceShell({
     .sort((left, right) => right.path.length - left.path.length)[0]?.path;
   const activeItem = allItems.find(item => item.path === activePath);
   const activeGroup = navigation.find(group => group.items.some(item => item.path === activePath));
-  const breadcrumb = [activeGroup?.label, activeItem?.label].filter(Boolean).join(' / ');
+  const breadcrumb = [...new Set([activeGroup?.label, activeItem?.label].filter(Boolean))].join(' / ');
 
   const navigate = (path: string) => {
     setMobileOpen(false);

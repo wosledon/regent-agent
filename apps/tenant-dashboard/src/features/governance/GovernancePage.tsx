@@ -11,6 +11,7 @@ import { useTenantPermissions } from '../../hooks/useTenantPermissions';
 import { LocalizedReadOnlyNotice } from '../common/LocalizedReadOnlyNotice';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
+import { SecurityWorkspaceTabs } from './SecurityWorkspaceTabs';
 import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
@@ -142,6 +143,7 @@ export function GovernancePage() {
     <ContentContainer>
       <Stack spacing={3}>
         <PageHeader title={t('governancePage.securityGovernance')} description={t('governancePage.executionBoundaryAuthorizationSupplyChainDLPContentSafetyAndIncidentResp')} />
+        <SecurityWorkspaceTabs value="security" />
         {writeDisabled ? <LocalizedReadOnlyNotice /> : null}
         <Grid columns={4}>
           <MetricCard label={t('governancePage.toolSupplyChain')} value={state?.tools?.length ?? 0} icon="governance" />

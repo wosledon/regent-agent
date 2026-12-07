@@ -4,6 +4,7 @@ import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { useTranslation } from 'react-i18next';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
+import { ApprovalWorkspaceTabs } from './ApprovalWorkspaceTabs';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { resolveActionCenterNextAction } from '../../lib/dashboardPresentation';
@@ -20,6 +21,7 @@ export function ActionCenterPage() {
     <ContentContainer>
       <Stack spacing={3}>
         <PageHeader title={t('governancePage.actionCenter')} />
+        <ApprovalWorkspaceTabs value="actions" />
         <LocalizedDataTable
           rows={actions}
           getRowId={action => `${action.sourceType}-${action.id}`}

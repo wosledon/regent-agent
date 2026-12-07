@@ -11,7 +11,9 @@ import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
 import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
 import { LocalizedReadOnlyNotice } from '../common/LocalizedReadOnlyNotice';
+import { WorkspaceTabs } from '../common/WorkspaceTabs';
 import { useTenantPermissions } from '../../hooks/useTenantPermissions';
+import { canAccessTenantSection } from '../../app/accessPolicy';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import type { components } from '../../lib/api-client/schema';
@@ -61,8 +63,12 @@ export function RuntimePolicyPage() {
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const queryClient = useQueryClient();
-  const { canWriteTenant, runWrite } = useTenantPermissions();
+  const { access, canWriteTenant, runWrite } = useTenantPermissions();
   const writeDisabled = !canWriteTenant;
+  const pageTabs = [
+    { value: 'projects', label: t('budgetPage.projectBudgets'), path: '/budget' },
+    ...(canAccessTenantSection(access, 'runtimePolicy') ? [{ value: 'runtime', label: t('budgetPage.costLedgerAndScheduling'), path: '/budget/runtime' }] : [])
+  ];
   const policy = useQuery({ queryKey: ['runtime-policy'], queryFn: api.runtimePolicy });
   const summary = useQuery({ queryKey: ['cost-summary'], queryFn: () => api.costSummary() });
   const [projectId, setProjectId] = useState('');
@@ -205,6 +211,7 @@ export function RuntimePolicyPage() {
           title={t('runtimePolicyPage.budgetCostScheduling')}
           description={t('runtimePolicyPage.originalCurrencyAccountingDeterministicBudgetsWorkWindowsAndBackpressure')}
         />
+        <WorkspaceTabs value="runtime" ariaLabel={t('budgetPage.pageTabs')} items={pageTabs} />
         {writeDisabled ? <LocalizedReadOnlyNotice /> : null}
         <Grid columns={4}>
           <MetricCard label={t('runtimePolicyPage.costLedger')} value={format.number(state.costs?.length ?? 0)} icon="billing" />

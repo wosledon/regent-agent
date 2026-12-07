@@ -11,6 +11,8 @@ import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
 import { LocalizedMutationFeedback } from '../common/LocalizedMutationFeedback';
 import { LocalizedReadOnlyNotice } from '../common/LocalizedReadOnlyNotice';
+import { WorkspaceTabs } from '../common/WorkspaceTabs';
+import { canAccessTenantSection } from '../../app/accessPolicy';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
@@ -127,6 +129,14 @@ export function OrganizationPage() {
             <StatusChip label={localizedCount(t, format, 'organizationPage.employeesInTheCurrentTenant', employees.data?.length ?? 0)} tone="neutral" />
             <StatusChip label={t('organizationPage.positions')} tone="neutral" />
           </>}
+        />
+        <WorkspaceTabs
+          value="manage"
+          ariaLabel={t('organizationPage.pageTabs')}
+          items={[
+            { value: 'people', label: t('organizationPage.people'), path: '/organization' },
+            ...(canAccessTenantSection(access, 'organizationManage') ? [{ value: 'manage', label: t('organizationPage.charterAndPositions'), path: '/organization/manage' }] : [])
+          ]}
         />
         <Grid columns={4}>
           <MetricCard

@@ -8,6 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
+import { WorkspaceTabs } from '../common/WorkspaceTabs';
+import { useAuth } from '../../app/useAuth';
+import { canAccessTenantSection, getTenantAccess } from '../../app/accessPolicy';
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { toFiniteNumber } from '../../lib/formatting';
@@ -22,6 +25,12 @@ export function BudgetPage() {
   const format = useTenantFormatting();
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
+  const { session } = useAuth();
+  const canOpenRuntime = canAccessTenantSection(getTenantAccess(session), 'runtimePolicy');
+  const pageTabs = [
+    { value: 'projects', label: t('budgetPage.projectBudgets'), path: '/budget' },
+    ...(canOpenRuntime ? [{ value: 'runtime', label: t('budgetPage.costLedgerAndScheduling'), path: '/budget/runtime' }] : [])
+  ];
   const { data, isLoading, error } = useQuery({ queryKey: ['projects'], queryFn: api.projects });
   if (isLoading) return <LocalizedLoadingState />;
   if (error) return <LocalizedErrorState error={error} />;
@@ -32,6 +41,7 @@ export function BudgetPage() {
       <ContentContainer>
         <Stack spacing={3}>
           <PageHeader title={t('budgetPage.budgetCost')} description={t('budgetPage.projectBudgetsByOriginalCurrency')} />
+          <WorkspaceTabs value="projects" ariaLabel={t('budgetPage.pageTabs')} items={pageTabs} />
           <EmptyState title={t('budgetPage.noBudgets')} description={t('budgetPage.createAProjectToEstablishTheFirstBudget')} />
         </Stack>
       </ContentContainer>
@@ -49,8 +59,8 @@ export function BudgetPage() {
         <PageHeader
           title={t('budgetPage.budgetCost')}
           description={t('budgetPage.projectBudgetsByOriginalCurrency')}
-          actions={<SemanticLink href="/budget/runtime">{t('budgetPage.openCostLedgerAndScheduling')}</SemanticLink>}
         />
+        <WorkspaceTabs value="projects" ariaLabel={t('budgetPage.pageTabs')} items={pageTabs} />
         <Grid columns={3}>
           <MetricCard label={t('common.project')} value={format.number(projects.length)} icon="projects" />
           <MetricCard label={t('common.currency')} value={format.number(currencies.length)} icon="billing" />
