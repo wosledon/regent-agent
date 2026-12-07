@@ -1423,6 +1423,10 @@ modelWrites.MapDelete("/providers/{provider}", async (string provider, HttpConte
     ModelOperationsService service, CancellationToken cancellationToken) =>
     Results.Ok(await service.DisconnectProviderAsync(Guid.Parse(CurrentTenant(context)), provider, cancellationToken)))
     .Produces<ModelPoolState>().WithTags("Models");
+modelWrites.MapDelete("/providers/{provider}/models", async (string provider, HttpContext context,
+    ModelOperationsService service, CancellationToken cancellationToken) =>
+    Results.Ok(await service.RemoveProviderModelsAsync(Guid.Parse(CurrentTenant(context)), provider, cancellationToken)))
+    .Produces<ModelPoolState>().WithTags("Models");
 modelWrites.MapPost("/prices", async (ManualModelPrice price, HttpContext context, ModelOperationsService service,
     CancellationToken cancellationToken) => Results.Ok(await service.SetManualPriceAsync(Guid.Parse(CurrentTenant(context)), price, cancellationToken)))
     .Produces<ManualModelPrice>().WithTags("Models");

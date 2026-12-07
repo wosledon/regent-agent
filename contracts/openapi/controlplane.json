@@ -6765,6 +6765,35 @@
         }
       }
     },
+    "/v1/models/providers/{provider}/models": {
+      "delete": {
+        "tags": [
+          "Models"
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelPoolState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/models/prices": {
       "post": {
         "tags": [

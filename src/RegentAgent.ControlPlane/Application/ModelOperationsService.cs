@@ -157,6 +157,29 @@ public sealed class ModelOperationsService(JsonDocumentStore<ModelPoolState> sto
         }, cancellationToken));
     }
 
+    public async Task<ModelPoolState> RemoveProviderModelsAsync(Guid tenantId, string provider,
+        CancellationToken cancellationToken)
+    {
+        var state = await GetAsync(tenantId, cancellationToken);
+        if (state.Providers.Any(connection =>
+                connection.ProviderId.Equals(provider, StringComparison.OrdinalIgnoreCase)
+                || connection.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Disconnect the provider instead of removing its models.");
+        if (state.Bindings.Any(binding => binding.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException(
+                "Remove employee model bindings before removing this provider's models.");
+        return WithoutRawSnapshots(await MutateAsync(tenantId, current =>
+        {
+            bool Matches(string candidateId, string candidateName) =>
+                candidateId.Equals(provider, StringComparison.OrdinalIgnoreCase)
+                || candidateName.Equals(provider, StringComparison.OrdinalIgnoreCase);
+            var removed = current.Catalog.RemoveAll(entry => Matches(entry.ProviderId, entry.Provider));
+            current.ManualPrices.RemoveAll(price => Matches(string.Empty, price.Provider));
+            current.TierAssignments.RemoveAll(assignment => Matches(string.Empty, assignment.Provider));
+            return removed > 0 ? (true, current) : (false, current);
+        }, cancellationToken));
+    }
+
     public Task<bool> UnbindEmployeeAsync(Guid tenantId, Guid employeeId, CancellationToken cancellationToken) =>
         MutateAsync(tenantId, state =>
         {

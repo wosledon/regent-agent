@@ -141,6 +141,36 @@ public sealed class ModelOperationsServiceTests
     }
 
     [Fact]
+    public async Task Remove_provider_models_cleans_unconnected_catalog_entries()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"regent-models-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var tenantId = Guid.NewGuid();
+            var service = new ModelOperationsService(
+                new JsonDocumentStore<ModelPoolState>(Path.Combine(root, "pool.json")), TimeProvider.System);
+            await service.AddModelAsync(tenantId, new ModelCatalogEntry
+            {
+                Provider = "OpenAI", ModelId = "old-openai", Version = "1", Protocol = "OpenAI"
+            }, CancellationToken.None);
+            await service.AddModelAsync(tenantId, new ModelCatalogEntry
+            {
+                Provider = "Anthropic", ModelId = "old-claude", Version = "1", Protocol = "Anthropic"
+            }, CancellationToken.None);
+
+            var pool = await service.RemoveProviderModelsAsync(tenantId, "OpenAI", CancellationToken.None);
+
+            Assert.DoesNotContain(pool.Catalog, entry => entry.ModelId == "old-openai");
+            Assert.Contains(pool.Catalog, entry => entry.ModelId == "old-claude");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Connect_provider_rejects_unsupported_providers_and_short_keys()
     {
         var root = Path.Combine(Path.GetTempPath(), $"regent-models-{Guid.NewGuid():N}");

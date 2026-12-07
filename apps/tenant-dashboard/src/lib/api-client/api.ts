@@ -296,6 +296,8 @@ const apiMethods = {
     post<Schema['ModelPoolState']>('/v1/models/providers/connect', { provider, apiKey }),
   disconnectProvider: (provider: string) =>
     request<Schema['ModelPoolState']>(`/v1/models/providers/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
+  removeProviderModels: (provider: string) =>
+    request<Schema['ModelPoolState']>(`/v1/models/providers/${encodeURIComponent(provider)}/models`, { method: 'DELETE' }),
   addModel: (entry: Schema['ModelCatalogEntry']) => post<Schema['ModelCatalogEntry']>('/v1/models/catalog', entry),
   rotateModel: (provider: string, modelId: string, version: string, protocol: string) =>
     put<Schema['ModelCatalogEntry']>(`/v1/models/catalog/${encodeURIComponent(provider)}/${encodeURIComponent(modelId)}/rotate`, { version, protocol }),
