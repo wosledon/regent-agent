@@ -17,7 +17,7 @@
 
 | 能力 | 当前实现 | 现有边界 | 需要补齐 |
 |---|---|---|---|
-| 模型调用 | `IProviderClient` + `LocalProviderClient` + `IProviderRouter` | 默认本地，可配置 remote；OpenAI/Anthropic HTTP 适配支持原生 JSON、SSE 流式透传、有界读取和用量提取 | 真实契约冒烟仍按约束不调试 |
+| 模型调用 | `IProviderClient` + `LocalProviderClient` + `IProviderRouter` | 默认 auto：有 BYOK 密钥时按 OpenAI/Anthropic 协议和 Provider BaseUrl 走远程，无密钥时走本地；HTTP 适配支持原生 JSON、SSE 流式透传、有界读取和用量提取 | 真实外部契约冒烟待用户密钥验证 |
 | 模型目录 | `IModelCatalogSource` + 本地/models.dev 源 | `ModelOperationsService` 通过端口选择，快照保存 raw JSON/checksum；models.dev 解析全部 OpenAI-compatible/Anthropic-compatible 供应商，支持按供应商接入与导入 | 自动分档与第三方调用路由后置 |
 | 关系存储 | EF Core SQLite/Postgres 分支 | Provider 显式校验；所有环境 PostgreSQL 启动只读校验 SchemaVersion 9、精确列契约、vector/ltree 对象、全部租户表强制 RLS/策略和运行角色边界，禁止建表/版本引导/种子；仅 SQLite/InMemory Development 初始化 | 生产事务、并发和升级集成测试未执行 |
 | 记忆向量 | `IMemoryVectorStore` + JSON/Postgres 适配 | 有效 Provider 为 Postgres 时使用 Npgsql/pgvector；SQLite/InMemory 或 `Storage:UseInMemory=true` 使用 JSON；Postgres 失败不回退 | claim、Finding、图谱、纠错、影响和上下文绑定仍为 JSON 本地模块 |

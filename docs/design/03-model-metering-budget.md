@@ -321,6 +321,7 @@ WHERE tenant_id = :tenant
 - models.dev 目录通过 `POST /v1/models/snapshots/refresh` 原子发布，并为所有提供安全 OpenAI-compatible 或 Anthropic-compatible 端点的 Provider 生成接入选项；`POST /v1/models/providers/connect` 校验 Provider、调用 Gateway `/admin/tenant-keys/{tenant}/{provider}` 加密保存密钥并只持久化 `key_ref`，随后只导入该 Provider 的模型。第三方调用路由仍后置；Gateway 调用适配当前只覆盖 OpenAI/Anthropic 原生端点。
 - `HttpUsageProjector` 持久化待投影事件并按 `usage_event_id` 去重；ControlPlane 幂等写成本账本、审计和项目支出，投影响应 204 后 Gateway 才删除队列项。
 - 生产必须显式配置 `Gateway:ControlPlaneUrl`、`Gateway:MeteringToken` 和 ControlPlane `Metering:Token`；内部端点使用 `X-Regent-Metering-Token`。
+- Runner 领取任务时解析员工 `EmployeeModelBinding`，把模型、协议、Provider BaseUrl、`key_ref` 和目录价格带入 Gateway；Gateway `auto` 模式有密钥时走远程 Provider，无密钥时走本地 Provider。价格头只由受信 Runner 发送，缺失时回退 Gateway 价格簿，仍缺失则拒绝调用。
 - 当前持久化实现面向本地单进程；生产多 Worker 原子预留仍需 Postgres 条件更新，见 15/49。
 
 ## 7. 成本异常

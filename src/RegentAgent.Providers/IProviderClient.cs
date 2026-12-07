@@ -8,7 +8,8 @@ public sealed record ProviderRequest(
     int MaxOutputTokens,
     string? ApiKey,
     string? NativeRequestJson = null,
-    Func<ProviderAttemptRecord, CancellationToken, Task>? AttemptObserver = null);
+    Func<ProviderAttemptRecord, CancellationToken, Task>? AttemptObserver = null,
+    string? BaseUrl = null);
 
 public sealed record ProviderAttemptRecord(
     int Attempt,

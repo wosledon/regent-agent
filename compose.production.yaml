@@ -110,7 +110,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
-      Gateway__ProviderMode: "${Gateway__ProviderMode:-local}"
+      Gateway__ProviderMode: "${Gateway__ProviderMode:-auto}"
       Gateway__AdminToken: "${Gateway__AdminToken:?Set Gateway__AdminToken to a non-empty production admin token}"
       Gateway__ControlPlaneUrl: "http://controlplane:8080"
       Gateway__MeteringToken: "${Metering__Token:?Set Metering__Token to a non-empty production metering token}"

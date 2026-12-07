@@ -59,13 +59,12 @@ public abstract class HttpProviderClient(HttpClient http, ProviderEndpointOption
     {
         if (!CanHandle(request.Provider, request.Protocol)) throw new InvalidOperationException("Provider protocol mismatch.");
         if (string.IsNullOrWhiteSpace(request.ApiKey)) throw new ProviderRequestException(null, "PROVIDER_KEY_MISSING", false, "Provider API key is not configured.");
-        options.Validate(ProviderName);
+        var baseUri = ResolveBaseUri(request.BaseUrl);
         var payload = BuildPayload(request);
         var stopwatch = Stopwatch.StartNew();
         for (var attempt = 0; ; attempt++)
         {
-            var baseUrl = options.BaseUrl.EndsWith('/') ? options.BaseUrl : options.BaseUrl + "/";
-            using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(baseUrl), EndpointPath));
+            using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, EndpointPath));
             message.Content = new StringContent(payload, Encoding.UTF8, "application/json");
             ConfigureHeaders(message, request.ApiKey);
             TimeSpan? retryDelay = null;
@@ -122,20 +121,19 @@ public abstract class HttpProviderClient(HttpClient http, ProviderEndpointOption
     {
         if (!CanHandle(request.Provider, request.Protocol)) throw new InvalidOperationException("Provider protocol mismatch.");
         if (string.IsNullOrWhiteSpace(request.ApiKey)) throw new ProviderRequestException(null, "PROVIDER_KEY_MISSING", false, "Provider API key is not configured.");
-        options.Validate(ProviderName);
-        using var response = await OpenStreamingResponseAsync(request, BuildPayload(request), request.ApiKey, cancellationToken);
+        var baseUri = ResolveBaseUri(request.BaseUrl);
+        using var response = await OpenStreamingResponseAsync(request, baseUri, BuildPayload(request), request.ApiKey, cancellationToken);
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         await foreach (var chunk in ProviderSseReader.ReadAsync(stream, options.MaxResponseBytes, cancellationToken))
             yield return chunk;
     }
 
-    private async Task<HttpResponseMessage> OpenStreamingResponseAsync(ProviderRequest request, string payload, string apiKey,
-        CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> OpenStreamingResponseAsync(ProviderRequest request, Uri baseUri, string payload,
+        string apiKey, CancellationToken cancellationToken)
     {
         for (var attempt = 0; ; attempt++)
         {
-            var baseUrl = options.BaseUrl.EndsWith('/') ? options.BaseUrl : options.BaseUrl + "/";
-            using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(baseUrl), EndpointPath));
+            using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, EndpointPath));
             message.Content = new StringContent(payload, Encoding.UTF8, "application/json");
             ConfigureHeaders(message, apiKey);
             TimeSpan? retryDelay = null;
@@ -223,6 +221,41 @@ public abstract class HttpProviderClient(HttpClient http, ProviderEndpointOption
     public bool CanHandle(string provider, string protocol) =>
         provider.Equals(ProviderName, StringComparison.OrdinalIgnoreCase)
         && protocol.Equals(ProtocolName, StringComparison.OrdinalIgnoreCase);
+
+    private Uri ResolveBaseUri(string? overrideBaseUrl)
+    {
+        var value = string.IsNullOrWhiteSpace(overrideBaseUrl) ? options.BaseUrl : overrideBaseUrl;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+            throw new ProviderRequestException(null, "PROVIDER_BASE_URL_INVALID", false, "Provider base URL is invalid.");
+        options.Validate(ProviderName);
+        ValidateRemoteBaseUri(uri, ProviderName);
+        return new Uri(uri.ToString().TrimEnd('/') + "/");
+    }
+
+    private static void ValidateRemoteBaseUri(Uri uri, string provider)
+    {
+        if (string.IsNullOrWhiteSpace(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo)
+            || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            throw new ProviderRequestException(null, "PROVIDER_BASE_URL_INVALID", false, $"{provider} base URL is invalid.");
+        var loopback = uri.IsLoopback || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+        if (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && loopback))
+            throw new ProviderRequestException(null, "PROVIDER_BASE_URL_INVALID", false, $"{provider} base URL must use HTTPS.");
+        if (System.Net.IPAddress.TryParse(uri.Host, out var address) && !System.Net.IPAddress.IsLoopback(address))
+        {
+            var bytes = address.GetAddressBytes();
+            var privateAddress = address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+                ? bytes[0] == 10 || bytes[0] == 127 || (bytes[0] == 172 && bytes[1] is >= 16 and <= 31)
+                    || (bytes[0] == 192 && bytes[1] == 168) || (bytes[0] == 169 && bytes[1] == 254)
+                    || bytes[0] == 0
+                : address.IsIPv6LinkLocal || address.IsIPv6SiteLocal
+                    || (bytes[0] & 0xfe) == 0xfc;
+            if (privateAddress)
+                throw new ProviderRequestException(null, "PROVIDER_BASE_URL_INVALID", false, $"{provider} base URL points to a private address.");
+        }
+        else if (uri.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.Equals("metadata.google.internal", StringComparison.OrdinalIgnoreCase))
+            throw new ProviderRequestException(null, "PROVIDER_BASE_URL_INVALID", false, $"{provider} base URL points to a private address.");
+    }
 
     private string BuildPayload(ProviderRequest request)
     {

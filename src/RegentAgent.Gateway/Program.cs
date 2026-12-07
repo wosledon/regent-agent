@@ -25,8 +25,8 @@ builder.Services.AddOpenApi("v1", options =>
 });
 builder.Services.AddProblemDetails();
 var providerMode = builder.Configuration["Gateway:ProviderMode"] ?? "local";
-if (providerMode.Trim().ToLowerInvariant() is not ("local" or "remote"))
-    throw new InvalidOperationException("Gateway provider mode must be local or remote.");
+if (providerMode.Trim().ToLowerInvariant() is not ("local" or "remote" or "auto"))
+    throw new InvalidOperationException("Gateway provider mode must be local, remote or auto.");
 var gatewayAdminToken = builder.Configuration["Gateway:AdminToken"];
 if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(gatewayAdminToken))
     throw new InvalidOperationException("Production Gateway requires Gateway:AdminToken.");
@@ -225,12 +225,15 @@ app.MapPost("/v1/chat/completions", async (HttpContext context, IProviderRouter 
     var prompt = ExtractOpenAiPrompt(body);
     var maxOutput = body?["max_tokens"]?.GetValue<int?>() ?? 512;
     var key = await ResolveKeyAsync(context, identity.TenantId.ToString(), keyVault, cancellationToken);
+    if (!string.IsNullOrWhiteSpace(Header(context, "X-Regent-Key-Ref")) && string.IsNullOrWhiteSpace(key))
+        return Results.Problem(statusCode: 422, title: "Provider key is unavailable.");
     var reservation = await ReserveBudgetAsync(context, identity, "openai", model, prompt, maxOutput,
         priceBook, pricing, budget, clock, cancellationToken);
     if (reservation is null) return BudgetLimitProblem();
     context.Response.Headers["X-Regent-Budget-Reservation-Id"] = reservation.Id.ToString();
     var request = new ProviderRequest("openai", model, "openai_chat_completions", prompt, maxOutput, key,
-        body?.ToJsonString(), (attempt, token) => ObserveAttemptAsync(usage, projector, budget, pricing, clock, reservation, attempt, token));
+        body?.ToJsonString(), (attempt, token) => ObserveAttemptAsync(usage, projector, budget, pricing, clock, reservation, attempt, token),
+        Header(context, "X-Regent-Provider-Base-Url"));
     try
     {
         if (body?["stream"]?.GetValue<bool>() == true)
@@ -267,12 +270,15 @@ app.MapPost("/v1/messages", async (HttpContext context, IProviderRouter provider
     var prompt = ExtractAnthropicPrompt(body);
     var maxOutput = body?["max_tokens"]?.GetValue<int?>() ?? 512;
     var key = await ResolveKeyAsync(context, identity.TenantId.ToString(), keyVault, cancellationToken);
+    if (!string.IsNullOrWhiteSpace(Header(context, "X-Regent-Key-Ref")) && string.IsNullOrWhiteSpace(key))
+        return Results.Problem(statusCode: 422, title: "Provider key is unavailable.");
     var reservation = await ReserveBudgetAsync(context, identity, "anthropic", model, prompt, maxOutput,
         priceBook, pricing, budget, clock, cancellationToken);
     if (reservation is null) return BudgetLimitProblem();
     context.Response.Headers["X-Regent-Budget-Reservation-Id"] = reservation.Id.ToString();
     var request = new ProviderRequest("anthropic", model, "anthropic_messages", prompt, maxOutput, key,
-        body?.ToJsonString(), (attempt, token) => ObserveAttemptAsync(usage, projector, budget, pricing, clock, reservation, attempt, token));
+        body?.ToJsonString(), (attempt, token) => ObserveAttemptAsync(usage, projector, budget, pricing, clock, reservation, attempt, token),
+        Header(context, "X-Regent-Provider-Base-Url"));
     try
     {
         if (body?["stream"]?.GetValue<bool>() == true)
@@ -395,12 +401,7 @@ static async Task<BudgetReservationRecord?> ReserveBudgetAsync(HttpContext conte
     ModelPricingService pricing, LocalBudgetService budget, TimeProvider clock, CancellationToken cancellationToken)
 {
     var now = clock.GetUtcNow();
-    PriceQuote quote;
-    try { quote = priceBook.Quote(provider, model, now); }
-    catch (InvalidOperationException exception) when (exception.Message.StartsWith("UNPRICED", StringComparison.Ordinal))
-    {
-        throw new ProviderRequestException(422, "UNPRICED", false, "Model has no effective price snapshot.");
-    }
+    var quote = ResolvePriceQuote(context, provider, model, priceBook, now);
     var options = context.RequestServices.GetRequiredService<ProviderHttpOptions>();
     var maxAttempts = (provider == "openai" ? options.OpenAI.MaxRetries : options.Anthropic.MaxRetries) + 1;
     var amount = pricing.EstimateReservationMinor(quote, prompt, maxOutput, maxAttempts);
@@ -408,6 +409,30 @@ static async Task<BudgetReservationRecord?> ReserveBudgetAsync(HttpContext conte
         ModelPricingService.Period(now), amount, quote.Currency, now.AddMinutes(10),
         Header(context, "X-Regent-Request-Id") ?? context.TraceIdentifier,
         identity.EmployeeId.ToString(), identity.TaskId?.ToString(), provider, model, quote), cancellationToken);
+}
+
+static PriceQuote ResolvePriceQuote(HttpContext context, string provider, string model, ModelPriceBook priceBook,
+    DateTimeOffset now)
+{
+    var inputText = Header(context, "X-Regent-Price-Input");
+    var outputText = Header(context, "X-Regent-Price-Output");
+    var currency = Header(context, "X-Regent-Price-Currency");
+    var version = Header(context, "X-Regent-Price-Version");
+    if (decimal.TryParse(inputText, System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var input)
+        && decimal.TryParse(outputText, System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var output))
+    {
+        if (input < 0 || output < 0 || string.IsNullOrWhiteSpace(currency))
+            throw new ProviderRequestException(422, "UNPRICED", false, "Model price headers are invalid.");
+        return new PriceQuote(provider, model, string.IsNullOrWhiteSpace(version) ? "controlplane-catalog" : version,
+            "controlplane-catalog", currency, input, output, input, now, 100m);
+    }
+    try { return priceBook.Quote(provider, model, now); }
+    catch (InvalidOperationException exception) when (exception.Message.StartsWith("UNPRICED", StringComparison.Ordinal))
+    {
+        throw new ProviderRequestException(422, "UNPRICED", false, "Model has no effective price snapshot.");
+    }
 }
 
 static async Task ObserveAttemptAsync(IUsageJournal usage, IUsageProjector projector, LocalBudgetService budget,

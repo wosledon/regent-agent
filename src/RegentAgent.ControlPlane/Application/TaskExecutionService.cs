@@ -10,7 +10,7 @@ namespace RegentAgent.ControlPlane.Application;
 
 public sealed class TaskExecutionService(RegentDbContext db, IObjectStore objects, TimeProvider clock,
     AuditIntegrityService audit, AgentAssignmentTokenService assignmentTokens,
-    DeliveryRuntimeProjectionService deliveryProjection)
+    DeliveryRuntimeProjectionService deliveryProjection, ModelOperationsService? models = null)
 {
     public async Task<TaskClaim?> ClaimAsync(string runnerId, Guid tenantId, CancellationToken cancellationToken)
     {
@@ -72,8 +72,31 @@ public sealed class TaskExecutionService(RegentDbContext db, IObjectStore object
                 scopes.Add(capability);
         var scopeArray = scopes.ToArray();
         var assignment = assignmentTokens.Issue(new AgentAssignmentRequest(tenantId, employee.Id, task.Id, runnerId, scopeArray, period.Id));
+        var modelRoute = await ResolveModelRouteAsync(tenantId, employee.Id, cancellationToken);
         return new TaskClaim(task.Id, task.Title, task.TaskType, task.ProjectId, task.LeaseToken,
-            task.LeaseExpiresAt.Value, tenantId, employee.Id, assignment.Token, assignment.Identity.ExpiresAt, scopeArray, runnerId);
+            task.LeaseExpiresAt.Value, tenantId, employee.Id, assignment.Token, assignment.Identity.ExpiresAt,
+            scopeArray, runnerId, modelRoute);
+    }
+
+    private async Task<TaskModelRoute?> ResolveModelRouteAsync(Guid tenantId, Guid employeeId,
+        CancellationToken cancellationToken)
+    {
+        if (models is null) return null;
+        var pool = await models.GetAsync(tenantId, cancellationToken);
+        var binding = pool.Bindings.FirstOrDefault(candidate => candidate.EmployeeId == employeeId
+            && candidate.Status == "Active");
+        if (binding is null) return null;
+        var entry = pool.Catalog.FirstOrDefault(candidate => candidate.Provider == binding.Provider
+            && candidate.ModelId == binding.ModelId);
+        if (entry is null || entry.Protocol is not ("OpenAI" or "Anthropic")) return null;
+        var connection = pool.Providers.FirstOrDefault(candidate =>
+            candidate.Provider.Equals(binding.Provider, StringComparison.OrdinalIgnoreCase)
+            || candidate.ProviderId.Equals(binding.Provider, StringComparison.OrdinalIgnoreCase));
+        if (connection is null || connection.Status != "Ready" || string.IsNullOrWhiteSpace(connection.KeyRef))
+            return null;
+        return new TaskModelRoute(entry.Protocol == "Anthropic" ? "anthropic" : "openai", entry.ModelId,
+            entry.Protocol, connection.KeyRef, connection.BaseUrl, entry.InputPricePerMillion,
+            entry.OutputPricePerMillion, entry.Currency, entry.Version);
     }
 
     public async Task<bool> CheckpointAsync(Guid taskId, TaskCheckpoint checkpoint, Guid tenantId,

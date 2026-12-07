@@ -113,6 +113,25 @@ public sealed class GatewayPipelineTests
     }
 
     [Fact]
+    public async Task OpenAI_pipeline_uses_the_bound_provider_base_url()
+    {
+        using var factory = new GatewayPipelineFactory();
+        using var client = factory.CreateClient();
+        var keyRef = await SetKeyAsync(factory, "openai");
+        var token = IssueToken(factory, "infer:employee");
+
+        using var request = CreateRequest("/v1/chat/completions", token.Token, keyRef,
+            """{"model":"local-cheap","messages":[{"role":"user","content":"hello"}],"max_tokens":32}""");
+        request.Headers.Add("X-Regent-Provider-Base-Url", "https://api.deepseek.com/v1");
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var upstream = Assert.Single(factory.OpenAI.Requests);
+        Assert.Equal("api.deepseek.com", upstream.Uri.Host);
+        Assert.Equal("/v1/chat/completions", upstream.Uri.AbsolutePath);
+    }
+
+    [Fact]
     public async Task Tenant_key_endpoint_stores_an_encrypted_key_and_returns_only_its_reference()
     {
         using var factory = new GatewayPipelineFactory();

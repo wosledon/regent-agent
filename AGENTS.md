@@ -9,7 +9,7 @@
 - 后端：C# / .NET 10 / MAF，17 个已建立项目（含 AgentIdentity）。
 - 前端：React 19 / TypeScript / MUI / SignalR。
 - 数据：Postgres + 强制 RLS + pgvector，RustFS 存对象。
-- 模型调用适配仍只支持 OpenAI 与 Anthropic 云端原生端点；models.dev 中提供 OpenAI-compatible 或 Anthropic-compatible 端点的供应商可登记和导入模型，其他原生 SDK 与第三方调用路由后置。
+- 模型调用只使用 OpenAI 与 Anthropic 原生协议；models.dev 中 OpenAI-compatible 或 Anthropic-compatible 供应商通过各自 BaseUrl 路由。其他原生 SDK（Bedrock/Vertex/Azure 等）后置。
 - 部署：GitHub Tag 源码 + 本地 Docker Compose + systemd。
 - `src/`、`tests/` 已实现主要本地模块；真实 Provider、生产存储、完整身份认证和部分治理能力仍在实现中，不要把其余设计文档描述成已实现能力。
 

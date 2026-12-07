@@ -27,8 +27,10 @@ public sealed class ProviderRouter(IEnumerable<IProviderClient> clients, Provide
     private IProviderClient SelectClient(ProviderRequest request)
     {
         var mode = options.Mode.Trim().ToLowerInvariant();
-        if (mode is not ("local" or "remote")) throw new InvalidOperationException("Provider mode must be local or remote.");
-        var candidates = this.clients.Where(client => mode == "local"
+        if (mode is not ("local" or "remote" or "auto"))
+            throw new InvalidOperationException("Provider mode must be local, remote or auto.");
+        var useLocal = mode == "local" || (mode == "auto" && string.IsNullOrWhiteSpace(request.ApiKey));
+        var candidates = this.clients.Where(client => useLocal
             ? client.Provider.Equals("local", StringComparison.OrdinalIgnoreCase)
             : !client.Provider.Equals("local", StringComparison.OrdinalIgnoreCase));
         return candidates.FirstOrDefault(client => client.CanHandle(request.Provider, request.Protocol))

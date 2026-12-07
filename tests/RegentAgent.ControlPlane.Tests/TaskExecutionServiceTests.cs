@@ -3,6 +3,7 @@ using RegentAgent.AgentIdentity;
 using RegentAgent.ControlPlane.Application;
 using RegentAgent.ControlPlane.Data;
 using RegentAgent.ControlPlane.Infrastructure;
+using RegentAgent.Contracts.Models;
 using RegentAgent.Contracts.Projects;
 using RegentAgent.Contracts.Runtime;
 using RegentAgent.Projects;
@@ -51,6 +52,70 @@ public sealed class TaskExecutionServiceTests
             Assert.Null(task.LeaseToken);
             Assert.Single(await db.Artifacts.ToListAsync());
             Assert.Contains(await db.AuditRecords.ToListAsync(), x => x.EventType == "task.completed");
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task Claim_includes_the_employee_model_route()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"regent-task-model-{Guid.NewGuid():N}");
+        try
+        {
+            await using var db = new RegentDbContext(new DbContextOptionsBuilder<RegentDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+            await DbInitializer.InitializeAsync(db, CancellationToken.None);
+            var tenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+            var controller = await db.Employees.SingleAsync(x => x.TenantId == tenantId && x.DisplayName == "Controller");
+            var modelStore = new JsonDocumentStore<ModelPoolState>(Path.Combine(root, "models.json"));
+            await modelStore.PutAsync(tenantId.ToString(), new ModelPoolState
+            {
+                Catalog =
+                [
+                    new ModelCatalogEntry
+                    {
+                        ProviderId = "stepfun-step-plan", Provider = "StepFun Step Plan (China)",
+                        ModelId = "step-5-preview", Version = "2026-12", Protocol = "OpenAI",
+                        PriceState = "Priced", InputPricePerMillion = 1m, OutputPricePerMillion = 2m, Currency = "USD"
+                    }
+                ],
+                Providers =
+                [
+                    new ModelProviderConnection
+                    {
+                        ProviderId = "stepfun-step-plan", Provider = "StepFun Step Plan (China)",
+                        Protocol = "OpenAI", BaseUrl = "https://api.stepfun.com/step_plan/v1",
+                        KeyRef = "key-ref-stepfun", Status = "Ready", ModelCount = 1
+                    }
+                ],
+                Bindings =
+                [
+                    new EmployeeModelBinding
+                    {
+                        EmployeeId = controller.Id, Provider = "StepFun Step Plan (China)",
+                        ModelId = "step-5-preview", Version = "2026-12", Protocol = "OpenAI", Status = "Active"
+                    }
+                ]
+            }, CancellationToken.None);
+            var models = new ModelOperationsService(modelStore, TimeProvider.System);
+            var audit = new AuditIntegrityService(db, TimeProvider.System);
+            await audit.BackfillAsync(CancellationToken.None);
+            var options = new AgentIdentityOptions { SigningKey = new string('k', 32), KeyPath = Path.Combine(root, "agent.key") };
+            var delivery = new DeliveryService(new JsonDocumentStore<ProjectDeliveryState>(Path.Combine(root, "delivery.json")), TimeProvider.System);
+            var projection = new DeliveryRuntimeProjectionService(db, delivery, audit, TimeProvider.System);
+            var service = new TaskExecutionService(db, new LocalFileObjectStore(root), TimeProvider.System, audit,
+                new AgentAssignmentTokenService(new FixedAgentKeyProvider(), options), projection, models);
+
+            var claim = await service.ClaimAsync("runner-model", tenantId, CancellationToken.None);
+
+            Assert.NotNull(claim?.Model);
+            Assert.Equal("step-5-preview", claim.Model.ModelId);
+            Assert.Equal("https://api.stepfun.com/step_plan/v1", claim.Model.BaseUrl);
+            Assert.Equal("key-ref-stepfun", claim.Model.KeyRef);
+            Assert.Equal(1m, claim.Model.InputPricePerMillion);
         }
         finally
         {
