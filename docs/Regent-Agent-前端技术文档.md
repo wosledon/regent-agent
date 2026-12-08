@@ -225,7 +225,7 @@ WorkspaceShell（UI.Shared，路由无关）
 - `WorkspaceShell` 持有唯一的 `ContentContainer`；页面内的 `ContentContainer` 作为嵌套容器不再重复添加左右留白和上下节奏，避免双重 gutter。
 - 同一业务域拆成多个路由时，侧栏只保留一个入口，页内使用 `WorkspaceTabs` 切换，路由仍可直接深链：Organization（People / Charter & positions）、Performance（Overview / Actions & appeals）、Budget（Project budgets / Cost ledger & scheduling）、Approvals（Approvals / Action center / Notifications）、Security（Security / Security incidents）。
 - Ops Console 使用独立导航，不进入租户导航。
-- 列表页使用 PageHeader + FilterBar + DataTable。
+- 表单输入统一使用 `FormField` + 外置标签；`Select` 不再使用 MUI 浮动标签，独立使用时也渲染与 `TextInput` 相同的外置标签、40px 控件高度、错误/提示位置和圆角。
 - 详情页使用 DetailLayout + 标签页 + 右侧证据/审计面板。
 - 高风险审批使用固定底部操作栏，明确显示 SLA 和影响。
 

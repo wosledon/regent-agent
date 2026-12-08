@@ -10,7 +10,7 @@ export interface TextInputProps extends Omit<OutlinedInputProps, 'value' | 'onCh
   inputProps?: InputHTMLAttributes<HTMLInputElement>;
 }
 
-export function TextInput({ value, onChange, error, startAdornment, endAdornment, inputProps, id, required, disabled, ...props }: TextInputProps) {
+export function TextInput({ value, onChange, error, startAdornment, endAdornment, inputProps, id, required, disabled, fullWidth = true, ...props }: TextInputProps) {
   const field = useFormFieldContext();
   const controlId = id ?? field?.controlId;
   const describedBy = field?.descriptionId ?? inputProps?.['aria-describedby'];
@@ -27,6 +27,7 @@ export function TextInput({ value, onChange, error, startAdornment, endAdornment
       required={isRequired}
       disabled={isDisabled}
       error={invalid}
+      fullWidth={fullWidth}
       startAdornment={startAdornment ? <InputAdornment position="start">{startAdornment}</InputAdornment> : undefined}
       endAdornment={endAdornment ? <InputAdornment position="end">{endAdornment}</InputAdornment> : undefined}
       inputProps={{

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { FormField } from './Layout';
 import { Select } from './Select';
 
 const options = [
@@ -41,6 +42,13 @@ describe('Select', () => {
 
     expect(onSearchChange).toHaveBeenCalledWith('150');
     expect(screen.getByRole('option', { name: 'Alpha' })).toBeInTheDocument();
+  });
+
+  it('does not duplicate the label when used inside FormField', () => {
+    render(<FormField label="Provider"><Select label="Provider" value="password" options={options} onChange={() => undefined} /></FormField>);
+
+    expect(screen.getAllByText('Provider', { selector: 'label' })).toHaveLength(1);
+    expect(screen.getByRole('combobox', { name: 'Provider' })).toBeInTheDocument();
   });
 
   it('generates unique label IDs for separate selects with the same visible label', () => {
