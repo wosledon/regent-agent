@@ -1079,6 +1079,9 @@ api.MapGet("/recruitment/fairness-audits", async (OrganizationService service,
 api.MapGet("/dashboard/summary", async (DashboardService service, CancellationToken cancellationToken) =>
     Results.Ok(await service.GetAsync(cancellationToken)))
     .Produces<DashboardSummary>(StatusCodes.Status200OK).RequireAuthorization("DashboardRead").WithTags("Dashboard");
+api.MapGet("/dashboard/insights", async (DashboardService service, CancellationToken cancellationToken) =>
+    Results.Ok(await service.GetInsightsAsync(cancellationToken)))
+    .Produces<DashboardInsights>(StatusCodes.Status200OK).RequireAuthorization("DashboardRead").WithTags("Dashboard");
 
 api.MapPost("/projects", async (CreateProjectDto input, ProjectService service,
     CancellationToken cancellationToken) => Results.Ok(await service.CreateAsync(input, cancellationToken)))

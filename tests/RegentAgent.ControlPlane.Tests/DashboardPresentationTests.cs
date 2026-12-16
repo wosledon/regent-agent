@@ -82,6 +82,23 @@ public sealed class DashboardPresentationTests
     }
 
     [Fact]
+    public async Task Insights_group_real_project_stages_and_return_fourteen_days_of_activity()
+    {
+        await using var db = CreateDb();
+        await DbInitializer.InitializeAsync(db, CancellationToken.None);
+        var insights = await new DashboardService(db, new TestTenantContext(), new FixedTimeProvider())
+            .GetInsightsAsync(CancellationToken.None);
+
+        Assert.Equal(3, insights.ProjectStages.Sum(item => item.Count));
+        Assert.Contains(insights.ProjectStages, item => item.Key == "Verifying" && item.Count == 1);
+        Assert.Contains(insights.CommandNodes, item => item.Kind == "Project" && item.Label == "Memory Poisoning Defense");
+        Assert.Contains(insights.CommandLinks, item => item.Kind == "owns");
+        Assert.Equal(14, insights.Activity.Count);
+        Assert.Equal(14, insights.Activity.Select(item => item.Date).Distinct().Count());
+        Assert.All(insights.Activity, item => Assert.True(item.Count >= 0));
+    }
+
+    [Fact]
     public async Task Approval_and_blocked_project_actions_keep_domain_data_and_add_next_action_keys()
     {
         await using var db = CreateDb();

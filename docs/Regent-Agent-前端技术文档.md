@@ -5,7 +5,7 @@
 - 读者：前端研发、设计、QA、架构
 - 关联文档：[后端技术文档](./Regent-Agent-后端技术文档.md)、[租户仪表盘信息架构](./design/35-tenant-dashboard-information-architecture.md)、[国际化与本地化](./design/37-internationalization-and-localization.md)、[内部通知中心](./design/41-internal-notification-center.md)、[前端页面与路由地图](./design/48-frontend-route-map.md)
 
-> 当前 React workspace、UI.Shared、组件展示页、Tenant Dashboard 全部 32 个路由和 Ops Console 当前路由页面已完成 Regent Nightwatch 视觉与交互重设计；自动化 axe WCAG 2.2 AA 与 best-practice 扫描已覆盖 Tenant、Ops 和匿名页面，真实 Provider 状态、生产发布和人工 WCAG 2.2 AA 审计仍在后续阶段。
+> 当前 React workspace、UI.Shared、组件展示页、Tenant Dashboard 全部 32 个路由和 Ops Console 当前路由页面已完成 Regent Cockpit 视觉与交互重设计；自动化 axe WCAG 2.2 AA 与 best-practice 扫描已覆盖 Tenant、Ops 和匿名页面，真实 Provider 状态、生产发布和人工 WCAG 2.2 AA 审计仍在后续阶段。
 
 ### 当前本地实现
 
@@ -15,8 +15,8 @@
 - Ops Console 已提供六卡片运营总览、公开状态页、运营状态刷新、租户列表/详情与启停、支持访问审批/撤销、备份、审计和可观测性页面；租户状态写操作带必填原因和版本条件，支持授权展示完整生命周期并禁止自批准。备份页提供完整版本化 Profile、共享校验、Profile 作用域分页、Full/Tenant 恢复范围校验、双人审批证据、RPO/RTO 证据状态和移动端卡片操作。状态页区分健康快照、最近真实检查与响应生成时间，匿名公开页保持脱敏只读；运营页支持事件发布预览、确认、证据绑定解决和时间线详情。可观测性页覆盖 Elasticsearch 集群健康、版本、数据流文档数、SLO 定义与显式评估、告警历史和静默生命周期；遥测 Profile 对具备写能力的 Operator 也只读展示，并明确提示修改外部配置后重启 Operations。
 - 运营总览的六张卡片为部署配置、整体状态、活跃告警、待审批、备份覆盖和租户；只将已确认的 `Degraded`/`Down` 组件计入异常，`Unknown` 组件单独以中性未知文案展示。待审批摘要缺失或无效时使用未知/default tone，只有校验后的正数或零分别使用警告或成功。规范锚点为 `/platform#incidents`、`/observability#alerts` 和 `/observability#slos`。
 - Tenant Dashboard 已提供招聘面试/申诉/公平审计、绩效动作/员工改进、Agent 运行时、任务治理、Prompt/Skill 和 Tool 披露页面。
-- `UI.Shared` 已提供 `WorkspaceShell`、`CommandPalette`、`ContentContainer`、`PageHeader`、`SectionHeader`、`Stack`、`Grid`、`FormField`、`Card`、`MetricCard`、`DetailList`、`DataTable`、`FilterBar`、`ConfirmDialog`、`DonutChart`、`ComparisonBarChart` 以及按钮、文本、输入、选择、状态、头像、分段视图控制器、SVG 图 canvas 和时间线组件，并进入组件注册表；`AuthLayout` 与 `LocaleSwitch` 作为 Candidate 组件提供可交互默认 Demo。
-- 两个应用使用同一套 Regent Nightwatch 设计令牌和 `createAppTheme({ appKind })` 主题工厂，但创建独立 Theme 实例；桌面共享深色持久导航，移动端共享临时抽屉，业务权限和导航数据仍由各应用提供。顶栏提供 `Ctrl/Cmd + K` 命令面板，只搜索当前会话已授权的导航项。
+- `UI.Shared` 已提供 `WorkspaceShell`、`CommandPalette`、`ContentContainer`、`PageHeader`、`SectionHeader`、`Stack`、`Grid`、`FormField`、`Card`、`MetricCard`、`DetailList`、`DataTable`、`FilterBar`、`ConfirmDialog`、`DonutChart`、`ComparisonBarChart`、`ActivityChart`、`ProjectRoadmap`、`CommandCanvas` 以及按钮、文本、输入、选择、状态、头像、分段视图控制器、SVG 图 canvas 和时间线组件，并进入组件注册表；`AuthLayout` 与 `LocaleSwitch` 作为 Candidate 组件提供可交互默认 Demo。
+- 两个应用使用同一套 Regent Cockpit 设计令牌和 `createAppTheme({ appKind })` 主题工厂，但创建独立 Theme 实例；桌面共享深色持久导航，移动端共享临时抽屉，业务权限和导航数据仍由各应用提供。顶栏提供 `Ctrl/Cmd + K` 命令面板，只搜索当前会话已授权的导航项。
 - API 类型从 `contracts/openapi/controlplane.json` 生成；新增页面使用 TanStack Query 和共享加载、错误、空状态组件。
 - Playwright 覆盖登录、项目、员工、工作流、消息、评测、合规、运营台、审批幂等，以及组织/交付/安全/生命周期/模型/成本页面；协作专项覆盖四种视图切换、员工下钻、Agent 建群/发消息、非成员拒绝和移动端无横向溢出。
 - 知识页提供 claim 捕获、混合召回分数、冲突/待复核提示、投毒 Finding、隔离/申诉/解封、独立纠错和影响图操作。
@@ -170,11 +170,12 @@ flowchart TB
 
 ## 5. 视觉与交互设计
 
-### 5.1 Regent Nightwatch 视觉基线
+### 5.1 Regent Cockpit 视觉基线
 
-- 使用 MUI 组件和交互作为实现基线，视觉语言是“夜间经营指挥台”，不是通用后台模板。
-- 深蓝黑内容底、蓝色主操作、薄荷色成功状态、Funnel Display 展示标题与 Funnel Sans 操作界面构成统一语言；发丝级分隔线、克制的阴影和清晰的数字排版保持治理工作台的证据感。
-- 预算页按原币种展示分配环图和项目对比条图；工作流运行使用可缩放、可键盘选择的步骤画布；组织图画布支持拖动、滚轮缩放和适配。
+- 使用 MUI 组件和交互作为实现基线，视觉语言是“明亮的经营指挥舱”，不是通用后台模板。
+- 冷灰蓝内容底、深青绿导航与主操作、浅色卡片、Funnel Display 展示标题与 Funnel Sans 操作界面构成统一语言；发丝级分隔线、克制的阴影和清晰的数字排版保持治理工作台的证据感。
+- 仪表盘使用 `GET /v1/dashboard/insights` 的真实只读投影构建公司指挥图：员工、项目和决策节点支持无限画布拖动、滚轮缩放、类型筛选、键盘选择与详情查看；14 天审计活动和项目阶段分布使用可交互图表。
+- 预算页按原币种展示分配环图和项目对比条图；项目列表支持表格/路线图切换；工作流运行使用可缩放、可键盘选择的步骤画布；组织图画布支持拖动、滚轮缩放和适配。
 - 信息层级优先暴露权威、新鲜度、责任人、证据和下一步动作；状态不能只依赖颜色，同时提供图标和文本。
 - 页面不直接写散落的十六进制颜色和像素间距，统一读取 `designTokens` 或 MUI 主题语义令牌。
 - 危险动作使用共享 `ConfirmDialog`，明确影响、范围和不可逆性，不靠悬停才能发现。
@@ -183,21 +184,21 @@ flowchart TB
 
 | 令牌 | 当前值/示例 | 用途 |
 |---|---|---|
-| `color.primary` | `#5AB9FC` | 主按钮、选中态、链接 |
-| `color.accent` | `#74DDB2` | Agent/编排强调，不用于普通次级按钮 |
-| `color.success` | `#74DDB2` | OnTrack、通过、健康 |
-| `color.warning` | `#F2C66D` | AtRisk、Stale、待处理 |
-| `color.error` | `#FF8E82` | Blocked、Failed、违规 |
-| `color.info` | `#7DBDFF` | 提示、只读状态 |
-| `color.background` | `#0A0D14` | AppShell 内容区 |
-| `color.surface` | `#131824` | 卡片、表格、Dialog、Menu |
-| `color.navBackground` | `#0D121B` | 桌面导航和移动抽屉 |
-| `text.primary/secondary` | `#E9EDF3` / `#AFB8C6` | 标题、正文、辅助说明 |
-| `border.subtle/default` | `#252D3B` / `#354052` | 分隔线与控件边界 |
+| `color.primary` | `#0F5257` | 主按钮、选中态、链接 |
+| `color.accent` | `#3C7A57` | Agent/编排强调，不用于普通次级按钮 |
+| `color.success` | `#3C7A57` | OnTrack、通过、健康 |
+| `color.warning` | `#9A6418` | AtRisk、Stale、待处理 |
+| `color.error` | `#B44435` | Blocked、Failed、违规 |
+| `color.info` | `#356A8A` | 提示、只读状态 |
+| `color.background` | `#EEF3F5` | AppShell 内容区 |
+| `color.surface` | `#FFFFFF` | 卡片、表格、Dialog、Menu |
+| `color.navBackground` | `#10282B` | 桌面导航和移动抽屉 |
+| `text.primary/secondary` | `#172226` / `#516169` | 标题、正文、辅助说明 |
+| `border.subtle/default` | `#D7E1E5` / `#BCCBD1` | 分隔线与控件边界 |
 | `font.display/sans` | Funnel Display；Funnel Sans，带系统回退 | 展示标题与操作界面 |
 | `spacing` | 2/4/6/8/12/16/20/24/32/40/48/64 | 布局和组件间距 |
 | `radius` | 3/6/10/16/999 | 状态、控件、卡片、对话框、胶囊 |
-| `typography` | pageTitle clamp 40–60、sectionTitle 30、cardTitle 16、body 15/24 | 标题和数据层级 |
+| `typography` | pageTitle clamp 32–44、sectionTitle 30、cardTitle 16、body 15/24 | 标题和数据层级 |
 | `layout.sidebarWidth` | 236px | 桌面持久导航宽度 |
 | `layout.contentMaxWidth` | 1500px | 默认内容最大宽度 |
 | `motion` | 120/180/260ms | 悬停、进入、抽屉和对话框 |
@@ -268,7 +269,7 @@ WorkspaceShell（UI.Shared，路由无关）
 
 - `ThemeProvider` 包裹每个应用，`CssBaseline` 统一基础样式。
 - 两个应用共享 `designTokens` 和 `createAppTheme({ appKind })` 工厂，但各自创建独立 Theme 实例；Tenant 与 Ops 可在密度和组件覆盖上演进而不共享运行时状态。
-- 当前默认使用深色主题；字体加载失败时回退系统无衬线栈，不阻塞应用启动。
+- 当前默认使用浅色主题；字体加载失败时回退系统无衬线栈，不阻塞应用启动。
 - 展示标题使用 Funnel Display，操作界面使用 Funnel Sans，ID、哈希和版本使用 DM Mono/系统等宽字体；金额、数量和表格使用 tabular numerals。
 - 组件优先使用 `sx` 和主题语义令牌，避免大面积全局 CSS 和硬编码颜色。
 

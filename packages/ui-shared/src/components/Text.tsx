@@ -44,7 +44,7 @@ export function Text({ variant = 'body', children, sx, ...props }: TextProps) {
   const variantStyles = variant === 'display'
     ? { fontFamily: designTokens.font.display, fontSize: { xs: '2.5rem', md: '4rem' }, lineHeight: { xs: 1.04, md: 0.98 }, letterSpacing: '-0.045em', fontWeight: 600 }
     : variant === 'metric'
-      ? { fontFamily: designTokens.font.sans, fontSize: '1.875rem', lineHeight: 1.05, fontWeight: 600, letterSpacing: '-0.035em', fontVariantNumeric: 'tabular-nums' }
+      ? { fontFamily: designTokens.font.sans, fontSize: '1.625rem', lineHeight: 1.1, fontWeight: 600, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }
       : variant === 'bodyStrong'
         ? { fontWeight: 600 }
         : variant === 'secondary'

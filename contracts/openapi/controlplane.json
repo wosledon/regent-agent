@@ -2233,6 +2233,25 @@
         }
       }
     },
+    "/v1/dashboard/insights": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardInsights"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects": {
       "post": {
         "tags": [
@@ -9489,7 +9508,7 @@
               "string"
             ]
           },
-          "result": { },
+          "result": {},
           "auditHash": {
             "type": [
               "null",
@@ -12449,6 +12468,27 @@
           }
         }
       },
+      "DashboardActivityPoint": {
+        "required": [
+          "date",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "DashboardCard": {
         "required": [
           "id",
@@ -12592,6 +12632,137 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DashboardCommandLink": {
+        "required": [
+          "source",
+          "target",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
+      },
+      "DashboardCommandNode": {
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "detail",
+          "status",
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "x": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "DashboardCount": {
+        "required": [
+          "key",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DashboardInsights": {
+        "required": [
+          "projectStages",
+          "actionSources",
+          "activity",
+          "commandNodes",
+          "commandLinks",
+          "generatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "projectStages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardCount"
+            }
+          },
+          "actionSources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardCount"
+            }
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardActivityPoint"
+            }
+          },
+          "commandNodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardCommandNode"
+            }
+          },
+          "commandLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardCommandLink"
+            }
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

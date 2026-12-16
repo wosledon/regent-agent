@@ -149,6 +149,7 @@ Capability handler 从当前 `MembershipRecord` 解析租户/用户对应的角�
 - `/v1` 是内部主版本边界。
 - 新增可选字段向后兼容。
 - `DashboardCard` 的可选 `titleKey`、`summaryKey`、`summaryValues`、`metricPresentation` 与 `ActionCenterItem.nextActionKey` 用于稳定本地化；旧文案字段保持必填并继续填充，消费者必须支持缺失或未知 key 的旧文案回退。
+- `GET /v1/dashboard/insights` 要求 `dashboard.read`，返回项目阶段计数、决策来源计数、最近 14 天审计活动，以及员工/项目/决策指挥图节点和关系。所有查询按当前租户过滤；审计活动最多读取最近 1000 条审计记录后在内存中按 UTC 日期聚合，不返回原始审计载荷。节点坐标是确定性布局投影，不代表组织架构权威数据。
 - 删除字段、改语义、收窄类型或改变状态机属于破坏性变更。
 - 破坏性变更升级主版本或提供明确迁移期。
 - 内部 API 不承诺公共 SemVer 和长期弃用周期。

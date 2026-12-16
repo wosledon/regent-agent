@@ -4,11 +4,17 @@ import { renderPage } from '../../test/renderPage';
 import i18n from '../../lib/i18n';
 import { DashboardPage } from './DashboardPage';
 
-const apiMocks = vi.hoisted(() => ({ dashboard: vi.fn(), localization: vi.fn() }));
+const apiMocks = vi.hoisted(() => ({ dashboard: vi.fn(), dashboardInsights: vi.fn(), localization: vi.fn() }));
 vi.mock('../../lib/api-client/api', () => ({ api: apiMocks }));
 
 beforeEach(() => {
   apiMocks.dashboard.mockReset();
+  apiMocks.dashboardInsights.mockReset();
+  apiMocks.dashboardInsights.mockResolvedValue({
+    projectStages: [{ key: 'Active', count: 1 }], actionSources: [], activity: [{ date: '2026-11-25', count: 2 }],
+    commandNodes: [{ id: 'project:1', label: 'Platform', kind: 'Project', detail: 'Controller', status: 'Active', x: 0, y: 0 }],
+    commandLinks: [], generatedAt: '2026-11-25T12:00:00Z'
+  });
   apiMocks.localization.mockReset();
   apiMocks.localization.mockResolvedValue({ locale: 'en-US', timeZone: 'Asia/Shanghai', currency: 'USD', version: 1 });
   apiMocks.dashboard.mockResolvedValue({
@@ -39,9 +45,10 @@ describe('DashboardPage localized presentation', () => {
   it('renders en-US fixed copy, Intl budget values and tenant-time-zone decision timestamps', async () => {
     renderPage(<DashboardPage />);
     expect(await screen.findByRole('heading', { name: 'Acme Robotics' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Company status' })).toBeInTheDocument();
+    expect(screen.getByText('Operational status')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Company command map' })).toBeInTheDocument();
     expect(screen.getByText('USD 1,234.50 of USD 2,000.00 used')).toBeInTheDocument();
-    expect(screen.getByText('61.7%')).toBeInTheDocument();
+    expect(screen.getAllByText('61.7%').length).toBeGreaterThan(0);
     expect(screen.getByText('Decision: approval.decided')).toBeInTheDocument();
     expect((await screen.findAllByText(/11\/25\/2026.*08:00:00 PM/)).length).toBeGreaterThan(0);
   });
@@ -51,7 +58,7 @@ describe('DashboardPage localized presentation', () => {
     await screen.findByRole('heading', { name: 'Acme Robotics' });
     await act(async () => { await i18n.changeLanguage('zh-CN'); });
 
-    expect(screen.getByRole('heading', { name: '公司状态' })).toBeInTheDocument();
+    expect(screen.getByText('运行状态')).toBeInTheDocument();
     expect(screen.getByText('已使用 USD 1,234.50 / USD 2,000.00')).toBeInTheDocument();
     expect(screen.getByText('决策：approval.decided')).toBeInTheDocument();
     expect((await screen.findAllByText(/2026\/11\/25.*20:00:00/)).length).toBeGreaterThan(0);

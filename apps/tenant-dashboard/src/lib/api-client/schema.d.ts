@@ -2795,6 +2795,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dashboard/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardInsights"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects": {
         parameters: {
             query?: never;
@@ -12129,6 +12164,12 @@ export interface components {
             /** Format: double */
             amount: number | string;
         };
+        DashboardActivityPoint: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            count: number | string;
+        };
         DashboardCard: {
             id: string;
             title: string;
@@ -12159,6 +12200,36 @@ export interface components {
             budgetMinor?: null | number | string;
             currency?: null | string;
             eventType?: null | string;
+        };
+        DashboardCommandLink: {
+            source: string;
+            target: string;
+            kind: string;
+        };
+        DashboardCommandNode: {
+            id: string;
+            label: string;
+            kind: string;
+            detail: string;
+            status: string;
+            /** Format: double */
+            x: number | string;
+            /** Format: double */
+            y: number | string;
+        };
+        DashboardCount: {
+            key: string;
+            /** Format: int32 */
+            count: number | string;
+        };
+        DashboardInsights: {
+            projectStages: components["schemas"]["DashboardCount"][];
+            actionSources: components["schemas"]["DashboardCount"][];
+            activity: components["schemas"]["DashboardActivityPoint"][];
+            commandNodes: components["schemas"]["DashboardCommandNode"][];
+            commandLinks: components["schemas"]["DashboardCommandLink"][];
+            /** Format: date-time */
+            generatedAt: string;
         };
         DashboardMetricPresentation: {
             kind: string;

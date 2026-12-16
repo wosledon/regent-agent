@@ -10,6 +10,9 @@ test.beforeEach(async ({ page }) => {
 
 test('command palette, charts and workflow canvas remain usable', async ({ page }, testInfo) => {
   await signInAsDemoOwner(page);
+  await expect(page.getByRole('img', { name: /Company command map|公司指挥图/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Tenant Dashboard MVP, Project/ })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('dashboard-desktop.png'), fullPage: true });
 
   await page.keyboard.press('Control+k');
@@ -21,6 +24,10 @@ test('command palette, charts and workflow canvas remain usable', async ({ page 
   await expect(page.getByRole('img', { name: /budget allocation|预算分配/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Tenant Dashboard MVP: Used/ })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('budget-desktop.png'), fullPage: true });
+
+  await page.goto('/projects?view=roadmap');
+  await expect(page.getByRole('group', { name: 'Project roadmap' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Tenant Dashboard MVP, At risk/ })).toBeVisible();
 
   await page.goto('/workflows');
   await page.getByRole('button', { name: 'Start run' }).first().click();

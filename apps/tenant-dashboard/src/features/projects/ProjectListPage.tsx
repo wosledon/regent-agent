@@ -9,6 +9,8 @@ import {
   FormField,
   Icon,
   PageHeader,
+  ProjectRoadmap,
+  SegmentedControl,
   Select,
   SemanticLink,
   Stack,
@@ -18,6 +20,7 @@ import {
   type ChipTone
 } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
 import { LocalizedLoadingState } from '../common/LocalizedLoadingState';
@@ -53,6 +56,13 @@ export function ProjectListPage() {
   const [currency, setCurrency] = useState('CNY');
   const [search, setSearch] = useState('');
   const [healthFilter, setHealthFilter] = useState('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get('view') === 'roadmap' ? 'roadmap' : 'table';
+  const setView = (next: string) => setSearchParams(current => {
+    const updated = new URLSearchParams(current);
+    if (next === 'roadmap') updated.set('view', 'roadmap'); else updated.delete('view');
+    return updated;
+  }, { replace: true });
   const projects = data ?? [];
   const filteredProjects = projects.filter(project => {
     const matchesHealth = healthFilter === 'all' || project.health === healthFilter;
@@ -154,6 +164,7 @@ export function ProjectListPage() {
             ]} />
           </Stack>
         </FilterBar> : null}
+        {projects.length ? <Stack direction="row" sx={{ justifyContent: 'flex-end' }}><SegmentedControl ariaLabel={t('projectsPage.view')} value={view} onChange={setView} options={[{ value: 'table', label: t('projectsPage.tableView') }, { value: 'roadmap', label: t('projectsPage.roadmapView') }]} /></Stack> : null}
         {!projects.length ? (
           <EmptyState
             title={t('projectsPage.noProjects')}
@@ -161,6 +172,20 @@ export function ProjectListPage() {
           />
         ) : !filteredProjects.length ? (
           <EmptyState title={t('common.noRecords')} description={t('common.notAvailable')} compact />
+        ) : view === 'roadmap' ? (
+          <Card padding="normal">
+            <ProjectRoadmap
+              projects={filteredProjects}
+              ariaLabel={t('projectsPage.projectRoadmap')}
+              formatDate={value => format.date(value)}
+              formatMoney={(value, currency) => format.moneyMinor(value === null ? null : Number(value), currency)}
+              formatPercent={value => format.percent(value)}
+              healthLabel={domainLabel}
+              stageLabel={domainLabel}
+              budgetLabel={t('common.domain.budget')}
+              stageHeaderLabel={t('common.stage')}
+            />
+          </Card>
         ) : (
           <Card padding="none">
             <LocalizedDataTable

@@ -120,15 +120,18 @@ export function WorkspaceShell({
     <Box component="nav" aria-label={navigationLabel} sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: designTokens.color.navBackground, color: designTokens.color.navText }}>
       <Toolbar sx={{ px: 2.5, height: topbarHeight, minHeight: `${topbarHeight}px !important` }}>
         <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
-          <Box sx={{ width: 30, height: 30, borderRadius: designTokens.radius.sm, display: 'grid', placeItems: 'center', bgcolor: designTokens.color.navIndicator, color: designTokens.color.navBackground, flexShrink: 0 }}>
-            <Icon name="agent" sx={{ color: 'inherit', fontSize: 18 }} />
+          <Box sx={{ width: 32, height: 32, borderRadius: designTokens.radius.sm, display: 'grid', placeItems: 'center', bgcolor: designTokens.color.navIndicator, color: designTokens.color.navBackground, flexShrink: 0 }}>
+            <Icon name="agent" sx={{ color: 'inherit', fontSize: 19 }} />
           </Box>
-          <Typography component="div" sx={{ fontFamily: designTokens.font.sans, fontSize: '.9375rem', fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{brand}</Typography>
+          <Box>
+            <Typography component="div" sx={{ fontFamily: designTokens.font.display, fontSize: '1rem', fontWeight: 600, letterSpacing: '-0.025em', lineHeight: 1.15, whiteSpace: 'nowrap' }}>{brand}</Typography>
+            <Typography component="div" sx={{ fontSize: '.625rem', color: designTokens.color.navTextMuted, letterSpacing: '.04em', mt: 0.25 }}>OPERATIONS WORKSPACE</Typography>
+          </Box>
         </Stack>
       </Toolbar>
       <Divider sx={{ borderColor: designTokens.color.navBorder }} />
       <Box sx={{ flex: 1, overflowY: 'auto', px: 1.5, py: 2 }}>
-        <Stack spacing={2.25}>
+        <Stack spacing={1.5}>
           {navigation.map(group => (
             <Stack key={group.key} spacing={0.5}>
               {group.label ? <Text variant="overline" sx={{ px: 1.5, color: designTokens.color.navTextMuted, fontSize: '.6875rem', letterSpacing: '.04em' }}>{group.label}</Text> : null}
@@ -144,14 +147,14 @@ export function WorkspaceShell({
                         aria-current={selected ? 'page' : undefined}
                         onClick={event => { event.preventDefault(); navigate(item.path); }}
                         sx={{
-                          minHeight: 38,
-                          mb: '2px',
-                          px: 1.5,
+                          minHeight: 36,
+                          mb: 2,
+                          px: 1.25,
                           gap: 1.25,
                           color: designTokens.color.navTextMuted,
                           borderRadius: designTokens.radius.sm,
-                          transition: `background-color ${designTokens.motion.fast} ${designTokens.motion.easing}, color ${designTokens.motion.fast} ${designTokens.motion.easing}`,
-                          '&:hover': { bgcolor: designTokens.color.navSurface, color: designTokens.color.navText },
+                          transition: `background-color ${designTokens.motion.fast} ${designTokens.motion.easing}, color ${designTokens.motion.fast} ${designTokens.motion.easing}, transform ${designTokens.motion.fast} ${designTokens.motion.easing}`,
+                          '&:hover': { transform: 'translateX(2px)', bgcolor: designTokens.color.navSurface, color: designTokens.color.navText },
                           '&.Mui-selected': { bgcolor: designTokens.color.navActive, color: designTokens.color.navText, boxShadow: `inset 2px 0 0 ${designTokens.color.navIndicator}`, '&:hover': { bgcolor: designTokens.color.navActive } },
                           '& .MuiListItemIcon-root': { color: 'inherit', minWidth: 20 },
                           '& .MuiListItemText-primary': { color: 'inherit', fontSize: '.8125rem', fontWeight: selected ? 600 : 500, letterSpacing: '-.005em' }
@@ -266,7 +269,7 @@ export function WorkspaceShell({
           ) : null}
           <Box sx={{ flex: '1 1 auto', minWidth: 0, display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1, overflow: 'hidden', whiteSpace: 'nowrap' }}>
             <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
-              <Box aria-hidden="true" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: designTokens.color.primary, flexShrink: 0 }} />
+            <Box aria-hidden="true" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: designTokens.color.primary, flexShrink: 0 }} />
               <Text variant="caption" sx={{ color: designTokens.color.textSecondary, overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600 }}>{breadcrumb}</Text>
               {context ? <Divider orientation="vertical" flexItem sx={{ height: 12, my: 'auto', borderColor: designTokens.color.borderDefault }} /> : null}
               {context ? <Box sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{context}</Box> : null}

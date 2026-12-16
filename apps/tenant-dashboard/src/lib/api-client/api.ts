@@ -18,6 +18,7 @@ import type {
 } from '../domain-types';
 
 type Schema = components['schemas'];
+export type DashboardInsights = Schema['DashboardInsights'];
 
 export const TENANT_UNAUTHORIZED_EVENT = 'regent:tenant:unauthorized';
 
@@ -134,6 +135,7 @@ const apiMethods = {
   displaySuffix: () => request<Schema['DisplaySuffixDto']>('/v1/profile/display-suffix'),
   updateDisplaySuffix: (suffix: string) => put<Schema['DisplaySuffixDto']>('/v1/profile/display-suffix', { suffix }),
   dashboard: () => request<Schema['DashboardSummary']>('/v1/dashboard/summary'),
+  dashboardInsights: () => request<Schema['DashboardInsights']>('/v1/dashboard/insights'),
   butlerAsk: (question: string) => post<Schema['ButlerAnswer']>('/v1/butler/ask', { question }),
   butlerReports: () => request<Schema['ButlerReport'][]>('/v1/butler/reports'),
   generateButlerReport: (kind: string) => post<Schema['ButlerReport']>('/v1/butler/reports', { kind }),

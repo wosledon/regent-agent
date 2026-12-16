@@ -58,8 +58,8 @@ flowchart TB
 | `/login` | 登录 | 匿名 | AuthLayout | 认证方式表单、LocaleSwitch、恢复码/紧急凭据确认 |
 | `/auth/callback` | OIDC 回调 | 匿名 | 最小布局 | 状态提示、错误恢复 |
 | `/account/recovery` | 恢复码找回 | 匿名 | AuthLayout | 恢复码表单 |
-| `/` | Boss 首屏 | `dashboard.read` | AppShell | 七类首屏卡片 |
-| `/projects` | 项目列表 | `project.read` | ListLayout | ProjectListCard、FilterBar、DataTable |
+| `/` | Boss 首屏 | `dashboard.read` | AppShell | 公司状态、决策队列、CommandCanvas 指挥图、ActivityChart、阶段分布与首屏卡片 |
+| `/projects` | 项目列表 | `project.read` | ListLayout | ProjectListCard、FilterBar、DataTable、ProjectRoadmap |
 | `/projects/:projectId` | 项目详情 | `project.read` | DetailLayout | ProjectDetailHeader、ProjectStageStepper |
 | `/projects/:projectId/requirements` | 需求树 | `requirement.read` | DetailLayout | RequirementTree、EvidencePanel |
 | `/projects/:projectId/tasks` | 任务看板 | `task.read` | DetailLayout | TaskBoard、FilterBar |

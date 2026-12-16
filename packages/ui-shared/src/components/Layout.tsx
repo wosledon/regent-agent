@@ -55,8 +55,8 @@ export function ContentContainer({ maxWidth = designTokens.layout.contentMaxWidt
     <ContentContainerContext.Provider value>
       <MuiStack
         component={component}
-        spacing={3}
-        sx={[{ width: '100%', maxWidth, mx: 'auto', minWidth: 0, px: { xs: 2, sm: 3.5, lg: 5 }, py: { xs: 3, sm: 4, lg: 4.5 } }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+        spacing={2.5}
+        sx={[{ width: '100%', maxWidth, mx: 'auto', minWidth: 0, px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 2.5, sm: 3, lg: 3.5 } }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
       >
         {children}
       </MuiStack>
@@ -74,16 +74,16 @@ export interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions, eyebrow, meta }: PageHeaderProps) {
   return (
-    <MuiStack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 2, sm: 3 }} sx={{ alignItems: { sm: 'flex-end' }, justifyContent: 'space-between' }}>
-      <MuiStack spacing={1} sx={{ minWidth: 0, flex: '1 1 420px' }}>
+    <MuiStack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1.5, sm: 2 }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
+      <MuiStack spacing={0.75} sx={{ minWidth: 0, flex: '1 1 420px' }}>
         {eyebrow ? (
           <MuiStack direction="row" spacing={1} alignItems="center">
             <Box aria-hidden="true" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: designTokens.color.primary }} />
             <Text variant="overline" color="text.secondary">{eyebrow}</Text>
           </MuiStack>
         ) : null}
-        <Text variant="h1" component="h1" sx={{ maxWidth: '24ch' }}>{title}</Text>
-        {description ? <Text variant="secondary" sx={{ maxWidth: '72ch' }}>{description}</Text> : null}
+        <Text variant="h1" component="h1" sx={{ maxWidth: '32ch' }}>{title}</Text>
+        {description ? <Text variant="secondary" sx={{ maxWidth: '76ch' }}>{description}</Text> : null}
         {meta ? <MuiStack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', pt: 0.5 }}>{meta}</MuiStack> : null}
       </MuiStack>
       {actions ? <MuiStack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: { xs: '100%', sm: 'auto' }, flexShrink: 0, pb: { sm: 0.5 } }}>{actions}</MuiStack> : null}

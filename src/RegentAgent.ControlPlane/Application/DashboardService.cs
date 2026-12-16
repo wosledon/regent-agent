@@ -126,6 +126,51 @@ public sealed class DashboardService(RegentDbContext db, ITenantContext tenant, 
         return new DashboardSummary(company.CompanyName, company.Status, cards, actions, now);
     }
 
+    public async Task<DashboardInsights> GetInsightsAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = tenant.TenantId.Value;
+        var now = clock.GetUtcNow();
+        var projects = await db.Projects.AsNoTracking().Where(x => x.TenantId == tenantId)
+            .Select(x => new { x.Id, x.Name, x.Owner, x.Stage, x.Health }).ToListAsync(cancellationToken);
+        var employees = await db.Employees.AsNoTracking().Where(x => x.TenantId == tenantId)
+            .Select(x => new { x.Id, x.DisplayName, x.State }).ToListAsync(cancellationToken);
+        var summary = await GetAsync(cancellationToken);
+        var since = now.UtcDateTime.Date.AddDays(-13);
+        var auditDates = (await db.AuditRecords.AsNoTracking().Where(x => x.TenantId == tenantId)
+            .OrderByDescending(x => x.Seq).Take(1000).Select(x => x.CreatedAt).ToListAsync(cancellationToken))
+            .Where(value => value.UtcDateTime >= since).ToList();
+        var activity = Enumerable.Range(0, 14).Select(offset =>
+        {
+            var date = DateOnly.FromDateTime(since.AddDays(offset));
+            return new DashboardActivityPoint(date, auditDates.Count(value => DateOnly.FromDateTime(value.UtcDateTime) == date));
+        }).ToArray();
+        var nodes = new List<DashboardCommandNode>();
+        var links = new List<DashboardCommandLink>();
+        nodes.AddRange(employees.Select((employee, index) => new DashboardCommandNode(
+            $"employee:{employee.Id}", employee.DisplayName, "Employee", employee.State.ToString(), employee.State.ToString(), 0, index * 150)));
+        nodes.AddRange(projects.Select((project, index) =>
+        {
+            var node = new DashboardCommandNode($"project:{project.Id}", project.Name, "Project", project.Owner,
+                project.Health.ToString(), 420, index * 170);
+            var owner = employees.FirstOrDefault(employee => employee.DisplayName == project.Owner);
+            if (owner is not null) links.Add(new DashboardCommandLink($"employee:{owner.Id}", node.Id, "owns"));
+            return node;
+        }));
+        nodes.AddRange(summary.Actions.Select((action, index) =>
+        {
+            var node = new DashboardCommandNode($"action:{action.Id}", action.Title, "Action", action.Owner,
+                action.Severity.ToString(), 840, index * 150);
+            if (action.SourceType == "Project") links.Add(new DashboardCommandLink($"project:{action.Id}", node.Id, "blocks"));
+            return node;
+        }));
+        return new DashboardInsights(
+            projects.GroupBy(x => x.Stage.ToString()).OrderByDescending(group => group.Count())
+                .Select(group => new DashboardCount(group.Key, group.Count())).ToArray(),
+            summary.Actions.GroupBy(x => x.SourceType).OrderByDescending(group => group.Count())
+                .Select(group => new DashboardCount(group.Key, group.Count())).ToArray(),
+            activity, nodes, links, now);
+    }
+
     private static (string Text, string Key) ObservabilityNextAction(AlertRecord alert) => alert.Status switch
     {
         "Acknowledged" => ("Track recovery and record resolution", "dashboardPage.action.observability.trackRecovery"),

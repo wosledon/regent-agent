@@ -50,6 +50,21 @@ public sealed record DashboardSummary(
     IReadOnlyList<ActionCenterItem> Actions,
     DateTimeOffset GeneratedAt);
 
+public sealed record DashboardInsights(
+    IReadOnlyList<DashboardCount> ProjectStages,
+    IReadOnlyList<DashboardCount> ActionSources,
+    IReadOnlyList<DashboardActivityPoint> Activity,
+    IReadOnlyList<DashboardCommandNode> CommandNodes,
+    IReadOnlyList<DashboardCommandLink> CommandLinks,
+    DateTimeOffset GeneratedAt);
+
+public sealed record DashboardCount(string Key, int Count);
+
+public sealed record DashboardActivityPoint(DateOnly Date, int Count);
+
+public sealed record DashboardCommandNode(string Id, string Label, string Kind, string Detail, string Status, double X, double Y);
+public sealed record DashboardCommandLink(string Source, string Target, string Kind);
+
 public sealed record ActionCenterItem(
     Guid Id,
     string SourceType,

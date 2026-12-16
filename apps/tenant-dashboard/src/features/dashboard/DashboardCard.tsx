@@ -57,8 +57,8 @@ export function DashboardCard({ card, presentation: resolved }: DashboardCardPro
           <DonutChart
             ariaLabel={presentation.title} centerLabel={t('common.domain.used')} centerValue={t('dashboardPage.budgetUsed', { value: format.percent(usedPercent) })}
             segments={[
-              { id: 'used', label: t('common.domain.used'), value: usedPercent, color: designTokens.color.primary },
-              ...(usedPercent < 1 ? [{ id: 'available', label: t('common.domain.available'), value: 1 - usedPercent, color: designTokens.color.success }] : [])
+              { id: 'used', label: t('common.domain.used'), value: usedPercent, displayValue: format.percent(usedPercent), color: designTokens.color.primary },
+              ...(usedPercent < 1 ? [{ id: 'available', label: t('common.domain.available'), value: 1 - usedPercent, displayValue: format.percent(1 - usedPercent), color: designTokens.color.success }] : [])
             ]}
             size={132}
           />

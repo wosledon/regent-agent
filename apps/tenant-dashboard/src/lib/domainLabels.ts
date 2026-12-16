@@ -28,7 +28,7 @@ const labelKeys: Record<string, string> = {
   development: 'common.domain.development', oidc: 'common.domain.oidc', github: 'common.domain.github',
   employee: 'common.domain.employee', conversation: 'common.domain.conversation', group: 'common.domain.group', project: 'common.domain.project',
   agent: 'common.domain.agent', system: 'common.domain.system', user: 'common.domain.user', message: 'common.domain.message',
-  audit: 'common.domain.audit', task: 'common.domain.task', approval: 'common.domain.approval', delegation: 'common.domain.delegation',
+  audit: 'common.domain.audit', task: 'common.domain.task', approval: 'common.domain.approval', action: 'common.domain.action', delegation: 'common.domain.delegation',
   handoff: 'common.domain.handoff', help: 'common.domain.help', interrupt: 'common.domain.interrupt',
   daily: 'common.domain.daily', weekly: 'common.domain.weekly', monthly: 'common.domain.monthly', manual: 'common.domain.manual',
   budget: 'common.domain.budget', incident: 'common.domain.incident', custom: 'common.domain.custom',
