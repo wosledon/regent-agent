@@ -11,6 +11,8 @@ import { ContentContainer, FormField, Grid, PageHeader, SectionHeader, Stack } f
 import { MetricCard } from '../components/MetricCard';
 import { FreshnessBadge } from '../components/FreshnessBadge';
 import { GraphCanvas } from '../components/GraphCanvas';
+import { DonutChart } from '../components/DonutChart';
+import { ComparisonBarChart } from '../components/ComparisonBarChart';
 import { Icon } from '../components/Icon';
 import { SemanticLink } from '../components/Link';
 import { SemanticIconButton } from '../components/IconButton';
@@ -32,6 +34,8 @@ export const componentRegistry: ComponentRegistryEntry[] = [
   { id: 'avatar', name: 'Avatar', category: 'data', description: 'Employee initials with semantic state color.', tags: ['avatar', 'employee', 'status'], status: 'stable', demo: () => <Avatar name="Engineering Lead" status="Busy" /> },
   { id: 'segmented-control', name: 'SegmentedControl', category: 'layout', description: 'Accessible switch between equivalent views.', tags: ['view', 'switch', 'navigation'], status: 'stable', demo: () => <SegmentedControl ariaLabel="Demo view" value="office" options={[{ value: 'office', label: 'Office' }, { value: 'org', label: 'Org chart' }]} onChange={() => undefined} /> },
   { id: 'graph-canvas', name: 'GraphCanvas', category: 'data', description: 'Deterministic SVG graph with keyboard selection and zoom.', tags: ['graph', 'organization', 'network'], status: 'stable', demo: () => <GraphCanvas nodes={[{ id: 'employee:1', label: 'Controller', subtitle: 'Company lead', x: 80, y: 80, kind: 'Employee', status: 'Active' }, { id: 'conversation:1', label: 'Delivery Room', subtitle: '3 members', x: 420, y: 80, kind: 'Conversation', status: 'Active' }]} edges={[{ id: 'member:1', source: 'employee:1', target: 'conversation:1', kind: 'member_of', weight: 1, label: 'Member' }]} onSelect={() => undefined} height={280} /> },
+  { id: 'donut-chart', name: 'DonutChart', category: 'data', description: 'Accessible allocation chart with pointer and keyboard value inspection.', tags: ['chart', 'budget', 'allocation'], status: 'stable', demo: () => <DonutChart ariaLabel="Budget allocation" centerLabel="Available" centerValue="40%" segments={[{ id: 'used', label: 'Used', value: 60, color: '#5AB9FC' }, { id: 'available', label: 'Available', value: 40, color: '#74DDB2' }]} /> },
+  { id: 'comparison-bar-chart', name: 'ComparisonBarChart', category: 'data', description: 'Project values against budget limits with accessible text equivalents.', tags: ['chart', 'comparison', 'budget'], status: 'stable', demo: () => <ComparisonBarChart ariaLabel="Project budgets" data={[{ id: 'platform', label: 'Platform', value: 120, displayValue: 'USD 120', limit: 100, displayLimit: 'USD 100' }]} /> },
   { id: 'button', name: 'Button', category: 'mui', description: 'Semantic action button.', tags: ['action', 'button'], status: 'stable', demo: () => <Button>Run task</Button> },
   { id: 'text', name: 'Text', category: 'mui', description: 'Single-line and heading text.', tags: ['text', 'typography'], status: 'stable', demo: () => <Text variant="h3">Company status</Text> },
   { id: 'icon', name: 'Icon', category: 'mui', description: 'Shared icon registry.', tags: ['icon'], status: 'stable', demo: () => <Icon name="dashboard" /> },

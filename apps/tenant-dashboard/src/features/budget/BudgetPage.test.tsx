@@ -29,9 +29,9 @@ describe('BudgetPage currency grouping', () => {
 
     expect(await screen.findByRole('heading', { name: 'USD' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'EUR' })).toBeInTheDocument();
-    expect(screen.getByText('USD 150.00')).toBeInTheDocument();
-    expect(screen.getByText('USD 85.00')).toBeInTheDocument();
-    expect(screen.getByText('USD 65.00')).toBeInTheDocument();
+    expect(screen.getAllByText('USD 150.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('USD 85.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('USD 65.00').length).toBeGreaterThan(0);
     expect(screen.getAllByText('EUR 200.00').length).toBeGreaterThan(0);
     expect(screen.getAllByText('EUR 100.00').length).toBeGreaterThan(0);
     expect(screen.queryByText('USD 350.00')).not.toBeInTheDocument();

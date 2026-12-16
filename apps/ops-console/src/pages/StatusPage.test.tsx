@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { AppThemeProvider } from '@regent/ui-shared';
+import { AppThemeProvider, designTokens } from '@regent/ui-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StatusPage } from './StatusPage';
 import i18n from '../lib/i18n';
@@ -193,7 +193,7 @@ describe('StatusPage', () => {
     renderPage(true, true, '/platform?cursor=later&previous=first&page=2');
 
     const count = await screen.findByText('2 published incidents');
-    expect(count.closest('.MuiCard-root')).toHaveStyle({ borderLeft: '2px solid #8A5A13' });
+    expect(count.closest('.MuiCard-root')).toHaveStyle({ borderLeft: `2px solid ${designTokens.color.warning}` });
     expect(screen.getByText('Page 2')).toBeInTheDocument();
   });
 
@@ -206,8 +206,8 @@ describe('StatusPage', () => {
     renderPublicPage();
     fireEvent(window, new Event('resize'));
     const cards = await screen.findByTestId('status-mobile-incidents');
-    expect(within(cards).getByText('Severity 1').closest('.MuiChip-root')).toHaveStyle({ color: '#A33327' });
-    expect(within(cards).getByText('Severity 2').closest('.MuiChip-root')).toHaveStyle({ color: '#8A5A13' });
+    expect(within(cards).getByText('Severity 1').closest('.MuiChip-root')).toHaveStyle({ color: designTokens.color.error });
+    expect(within(cards).getByText('Severity 2').closest('.MuiChip-root')).toHaveStyle({ color: designTokens.color.warning });
   });
 
   it('hides platform write controls from a read-only operator', async () => {

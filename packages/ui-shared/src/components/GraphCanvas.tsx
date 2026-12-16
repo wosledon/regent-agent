@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Box, IconButton, Tooltip, useTheme } from '@mui/material';
 import { Icon } from './Icon';
 
@@ -27,10 +27,14 @@ export interface GraphCanvasProps {
   selectedId?: string | null;
   onSelect: (node: GraphCanvasNode) => void;
   height?: number;
+  ariaLabel?: string;
 }
 
-export function GraphCanvas({ nodes, edges, selectedId, onSelect, height = 560 }: GraphCanvasProps) {
+export function GraphCanvas({ nodes, edges, selectedId, onSelect, height = 560, ariaLabel = 'Organization collaboration graph' }: GraphCanvasProps) {
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const dragOrigin = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const theme = useTheme();
   const markerId = `arrow-${useId().replace(/:/g, '')}`;
   const bounds = useMemo(() => ({
@@ -40,21 +44,48 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelect, height = 560 }
     maxY: Math.max(520, ...nodes.map(node => node.y + 140))
   }), [nodes]);
   const byId = new Map(nodes.map(node => [node.id, node]));
+  const baseWidth = bounds.maxX - bounds.minX;
+  const baseHeight = bounds.maxY - bounds.minY;
+  const viewWidth = baseWidth / zoom;
+  const viewHeight = baseHeight / zoom;
+  const viewX = bounds.minX + (baseWidth - viewWidth) / 2 + pan.x;
+  const viewY = bounds.minY + (baseHeight - viewHeight) / 2 + pan.y;
+  const updateZoom = (next: number) => {
+    setZoom(Math.max(0.6, Math.min(1.8, next)));
+    setPan({ x: 0, y: 0 });
+  };
+  const startPan = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if ((event.target as Element).closest('[data-graph-node]')) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragOrigin.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+    setDragging(true);
+  };
+  const movePan = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (!dragOrigin.current) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setPan({
+      x: dragOrigin.current.panX - (event.clientX - dragOrigin.current.x) * viewWidth / Math.max(1, rect.width),
+      y: dragOrigin.current.panY - (event.clientY - dragOrigin.current.y) * viewHeight / Math.max(1, rect.height)
+    });
+  };
+  const endPan = () => { dragOrigin.current = null; setDragging(false); };
 
   return (
-    <Box sx={{ position: 'relative', width: '100%', overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.default' }}>
+    <Box sx={{ position: 'relative', width: '100%', overflow: 'hidden', border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.default' }}>
       <Box sx={{ position: 'absolute', right: 12, top: 12, zIndex: 1, display: 'flex', gap: 1, bgcolor: 'background.paper', borderRadius: 1, p: 0.5 }}>
-        <Tooltip title="Zoom out"><IconButton aria-label="Zoom out" onClick={() => setZoom(value => Math.max(0.6, value - 0.15))}><Icon name="search" /></IconButton></Tooltip>
-        <Tooltip title="Zoom in"><IconButton aria-label="Zoom in" onClick={() => setZoom(value => Math.min(1.8, value + 0.15))}><Icon name="organization" /></IconButton></Tooltip>
-        <Tooltip title="Reset zoom"><IconButton aria-label="Reset zoom" onClick={() => setZoom(1)}><Icon name="dashboard" /></IconButton></Tooltip>
+        <Tooltip title="Zoom out"><IconButton aria-label="Zoom out" onClick={() => updateZoom(zoom - 0.15)}><Icon name="search" /></IconButton></Tooltip>
+        <Tooltip title="Zoom in"><IconButton aria-label="Zoom in" onClick={() => updateZoom(zoom + 0.15)}><Icon name="plus" /></IconButton></Tooltip>
+        <Tooltip title="Reset zoom"><IconButton aria-label="Reset zoom" onClick={() => updateZoom(1)}><Icon name="overview" /></IconButton></Tooltip>
       </Box>
       <svg
-        viewBox={`${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`}
+        viewBox={`${viewX} ${viewY} ${viewWidth} ${viewHeight}`}
         width="100%"
         height={height}
         role="img"
-        aria-label="Organization collaboration graph"
-        style={{ minWidth: 760, transform: `scale(${zoom})`, transformOrigin: 'top left' }}
+        aria-label={ariaLabel}
+        onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}
+        onWheel={event => { event.preventDefault(); updateZoom(zoom + (event.deltaY < 0 ? 0.1 : -0.1)); }}
+        style={{ display: 'block', touchAction: 'none', cursor: dragging ? 'grabbing' : 'grab' }}
       >
         <defs>
           <marker id={markerId} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill={theme.palette.text.disabled} /></marker>
@@ -78,9 +109,11 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelect, height = 560 }
           return (
             <g
               key={node.id}
+              data-graph-node
               role="button"
               tabIndex={0}
               aria-label={`${node.label}, ${node.subtitle}`}
+              aria-pressed={selected}
               onClick={() => onSelect(node)}
               onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(node); } }}
               style={{ cursor: 'pointer' }}

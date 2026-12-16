@@ -11,7 +11,7 @@ describe('Text', () => {
     const css = Array.from(document.styleSheets).flatMap(sheet => {
       try { return Array.from(sheet.cssRules).map(rule => rule.cssText); } catch { return []; }
     }).join('\n');
-    expect(css).toMatch(/font-family:\s*"Iowan Old Style"/);
-    expect(css).toMatch(/line-height:\s*1\.04/);
+    expect(css).toMatch(/font-family:\s*"Funnel Display"/);
+    expect(css).toMatch(/line-height:\s*1\.02/);
   });
 });

@@ -1,4 +1,5 @@
-import { Card, SemanticLink, Stack, StatusChip, Text, type ChipTone } from '@regent/ui-shared';
+import { Box } from '@mui/material';
+import { Card, DonutChart, SemanticLink, Stack, StatusChip, Text, type ChipTone, designTokens } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import type { components } from '../../lib/api-client/schema';
 import { LocalizedFreshnessBadge } from '../common/LocalizedFreshnessBadge';
@@ -26,6 +27,15 @@ export function DashboardCard({ card, presentation: resolved }: DashboardCardPro
   const presentation = resolved ?? resolveDashboardCardPresentation(card, { t, format, domainLabel });
   const metric = presentation.metric || presentation.summary || t('common.notAvailable');
   const summary = presentation.summary || t('common.notAvailable');
+  const budgetMetric = card.id === 'budget' ? card.metricPresentation : undefined;
+  const usedPercent = budgetMetric?.kind === 'percent' && typeof budgetMetric.value === 'number' && Number.isFinite(budgetMetric.value)
+    ? Math.max(0, Math.min(1, budgetMetric.value)) : null;
+  const ratioValues = card.summaryValues;
+  const numerator = card.id === 'organization' ? Number(ratioValues?.activeCount) : card.id === 'projects' ? Number(ratioValues?.secondaryCount) : null;
+  const denominator = card.id === 'organization' ? Number(ratioValues?.totalCount) : card.id === 'projects' ? Number(ratioValues?.count) : null;
+  const ratio = numerator !== null && denominator !== null && Number.isFinite(numerator) && Number.isFinite(denominator) && denominator > 0
+    ? Math.max(0, Math.min(1, numerator / denominator)) : null;
+  const ratioLabel = card.id === 'organization' ? t('dashboardPage.capacityUsed') : t('dashboardPage.projectsAtRisk');
 
   return (
     <Card
@@ -43,6 +53,24 @@ export function DashboardCard({ card, presentation: resolved }: DashboardCardPro
           <StatusChip tone={severityTone[card.severity] ?? 'neutral'} label={domainLabel(card.severity)} />
         </Stack>
         {summary !== metric ? <Text variant="secondary">{summary}</Text> : null}
+        {usedPercent !== null ? (
+          <DonutChart
+            ariaLabel={presentation.title} centerLabel={t('common.domain.used')} centerValue={t('dashboardPage.budgetUsed', { value: format.percent(usedPercent) })}
+            segments={[
+              { id: 'used', label: t('common.domain.used'), value: usedPercent, color: designTokens.color.primary },
+              ...(usedPercent < 1 ? [{ id: 'available', label: t('common.domain.available'), value: 1 - usedPercent, color: designTokens.color.success }] : [])
+            ]}
+            size={132}
+          />
+        ) : null}
+        {ratio !== null ? (
+          <Stack spacing={0.75} sx={{ pt: 1 }}>
+            <Stack direction="row" sx={{ justifyContent: 'space-between' }}><Text variant="caption" color="text.secondary">{ratioLabel}</Text><Text variant="caption">{format.percent(ratio)}</Text></Stack>
+            <Box role="progressbar" aria-label={ratioLabel} aria-valuenow={Math.round(ratio * 100)} aria-valuemin={0} aria-valuemax={100} sx={{ height: 8, borderRadius: 1, bgcolor: 'action.hover', overflow: 'hidden' }}>
+              <Box sx={{ width: `${ratio * 100}%`, height: '100%', bgcolor: card.id === 'projects' && ratio > 0 ? 'warning.main' : 'primary.main', borderRadius: 1 }} />
+            </Box>
+          </Stack>
+        ) : null}
       </Stack>
     </Card>
   );

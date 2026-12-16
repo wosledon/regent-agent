@@ -38,6 +38,7 @@ export function AppShell() {
       closeNavigationLabel={t('shell.closeNavigation')}
       skipNavigationLabel={t('shell.skipNavigation')}
       connection={{ label: t(`shell.connection.${connectionKey}`), tone: connectionTone }}
+      commandPaletteLabels={{ search: t('shell.search'), placeholder: t('shell.searchPlaceholder'), empty: t('shell.searchEmpty'), close: t('shell.closeNavigation') }}
       headerActions={<LocaleSwitch value={resolveLocale(i18n.resolvedLanguage ?? i18n.language)} onChange={language => void i18n.changeLanguage(language)} label={t('auth.localeLabel')} />}
       user={{ name: session?.displayName ?? '', secondary: session?.role }}
       userActions={<Button tone="neutral" startIcon={<Icon name="logout" />} aria-label={t('shell.logout')} onClick={() => void logout()} sx={{ minWidth: { xs: 36, sm: 96 }, px: { xs: 1, sm: 1.75 } }}><Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{t('shell.logout')}</Box></Button>}

@@ -52,6 +52,9 @@ describe('WorkflowsPage write permissions', () => {
     expect(advance).toBeEnabled();
     fireEvent.click(advance);
     await waitFor(() => expect(apiMocks.advanceWorkflow).toHaveBeenCalledWith('run-1'));
+    expect(screen.getByRole('group', { name: 'Workflow canvas' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '1. Run. Completed' }));
+    expect(screen.getAllByText('1. Run').length).toBeGreaterThan(0);
     expect(apiMocks.createWorkflow).not.toHaveBeenCalled();
     expect(apiMocks.nominateWorkflow).not.toHaveBeenCalled();
     expect(apiMocks.reviewWorkflow).not.toHaveBeenCalled();

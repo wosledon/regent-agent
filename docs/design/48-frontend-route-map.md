@@ -13,7 +13,7 @@
 - 两个应用等待服务端 Cookie 会话引导完成后放行；未认证深链接仅保留经校验的同源相对 path/query/hash 返回目标，401 和退出失败清除本地认证外壳与查询缓存。403 保留 PermissionDenied，网络/5xx 保留可重试错误；Ops `/status` 的公开访问不受匿名引导或全局 401 导航影响。
 - 运营后台不进入租户导航。
 - 开发期组件页 `/dev/components` 不进入生产导航；生产深链接显示仅开发可用提示。组件目录仅展示摘要，选中 Demo 单独挂载。
-- 两个应用共享路由无关的 `WorkspaceShell`：桌面为 248px 深墨蓝持久导航，移动端为 280px 临时抽屉；导航数据、权限过滤和用户操作仍由各应用提供。
+- 两个应用共享路由无关的 `WorkspaceShell`：桌面为 236px 深色持久导航，移动端为 288px 临时抽屉；导航数据、权限过滤和用户操作仍由各应用提供。顶栏命令面板支持 `Ctrl/Cmd + K`，只检索当前会话已授权的导航项。
 
 ## 2. Tenant Dashboard 站点地图
 
@@ -70,8 +70,9 @@ flowchart TB
 | `/organization/positions` | 岗位管理 | `position.read` | DetailLayout | 岗位树、能力矩阵 |
 | `/messages` | Agent 消息只读列表 | `effective_access.can_read_chat` | SplitLayout | ConversationList、NotificationMenu、AgentActorBadge |
 | `/messages?conversation=:conversationId` | 会话详情 | `effective_access.can_read_chat` | SplitLayout | 消息流、委派/交接面板 |
+| `/workflows` | 工作流 | `workflows.read` | DetailLayout | WorkflowList、WorkflowRunPanel、WorkflowCanvas |
 | `/models` | 模型池 | `models.read` | DetailLayout | ModelBindingCard、ProviderRegionSelect |
-| `/budget` | 预算与成本 | `budget.read` | DetailLayout | BudgetCostCard、CostBreakdownChart |
+| `/budget` | 预算与成本 | `budget.read` | DetailLayout | BudgetCostCard、DonutChart、ComparisonBarChart |
 | `/billing` | 套餐与计费 | Owner | DetailLayout | PlanQuotaTable、InvoiceTable、BillingLedgerTable |
 | `/knowledge` | 知识与记忆 | `memory.read` | DetailLayout | 搜索结果、来源和权限 |
 | `/journal` | 公司志 | `journal.read` | DetailLayout | AuditTimeline、RecentDecisionList |

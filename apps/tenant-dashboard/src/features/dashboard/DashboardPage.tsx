@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Box } from '@mui/material';
 import { Card, ContentContainer, EmptyState, PageHeader, SemanticLink, Stack, StatusChip, Text, type ChipTone } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
@@ -41,6 +42,7 @@ export function DashboardPage() {
       <Stack spacing={3}>
         <PageHeader
           title={data.companyName}
+          eyebrow={t('dashboardPage.commandCenter')}
           description={t('dashboardPage.generatedAt', { value0: format.dateTime(data.generatedAt) })}
           actions={
             <StatusChip
@@ -49,14 +51,14 @@ export function DashboardPage() {
             />
           }
         />
-        <Stack direction="row" spacing={2} wrap sx={{ alignItems: 'stretch' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: actions.length ? { xs: '1fr', lg: 'minmax(280px, 4fr) minmax(0, 8fr)' } : { xs: '1fr' }, gap: 2, alignItems: 'stretch' }}>
           {companyCard ? (
-            <Stack sx={{ flex: actions.length ? '1 1 320px' : '1 1 100%' }}>
+            <Box sx={{ minWidth: 0 }}>
               <DashboardCard card={companyCard} presentation={resolveDashboardCardPresentation(companyCard, { t, format, domainLabel })} />
-            </Stack>
+            </Box>
           ) : null}
           {actions.length ? (
-            <Stack sx={{ flex: '2 1 520px' }}>
+            <Box sx={{ minWidth: 0 }}>
               <Card title={t('dashboardPage.card.decisions.title')} sx={{ height: '100%' }}>
                 <Stack spacing={2}>
                   {actions.map((action) => (
@@ -78,16 +80,16 @@ export function DashboardPage() {
                   ))}
                 </Stack>
               </Card>
-            </Stack>
+            </Box>
           ) : null}
-        </Stack>
-        <Stack direction="row" spacing={2} wrap sx={{ alignItems: 'stretch' }}>
-          {metricCards.map((card, index) => (
-            <Stack key={card.id} sx={{ flex: index === 0 ? '2 1 420px' : '1 1 240px' }}>
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(4, minmax(0, 1fr))' }, gap: 2, alignItems: 'stretch' }}>
+          {metricCards.map(card => (
+            <Box key={card.id} sx={{ minWidth: 0, gridColumn: card.id === 'budget' ? { sm: 'span 2', xl: 'span 2' } : undefined }}>
               <DashboardCard card={card} presentation={resolveDashboardCardPresentation(card, { t, format, domainLabel })} />
-            </Stack>
+            </Box>
           ))}
-        </Stack>
+        </Box>
       </Stack>
     </ContentContainer>
   );

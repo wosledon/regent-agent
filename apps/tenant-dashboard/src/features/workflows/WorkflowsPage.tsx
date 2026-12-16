@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button, Card, ConfirmDialog, ContentContainer, DetailList, FormField, FreshnessBadge, Grid,
-  Icon, MetricCard, PageHeader, SectionHeader, Select, Stack, StatusChip, Text, TextInput
+  MetricCard, PageHeader, SectionHeader, Select, Stack, StatusChip, Text, TextInput
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,7 @@ import { useAuth } from '../../app/useAuth';
 import type { WorkflowDefinition, WorkflowRun } from '../../lib/domain-types';
 import { toFiniteNumber } from '../../lib/formatting';
 import { localizedGenericReasonDefaults, localizedRequiredTextError, localizedSpecificTextError } from '../../lib/localizedValidation';
+import { WorkflowCanvas } from './WorkflowCanvas';
 
 interface ReviewDraft {
   workflow: WorkflowDefinition;
@@ -154,16 +155,7 @@ export function WorkflowsPage() {
                   { label: t('common.name'), value: runWorkflow?.name ?? t('common.notAvailable') },
                   { label: t('common.version'), value: runWorkflow ? format.number(toFiniteNumber(runWorkflow.version)) : t('common.notAvailable') }
                 ]} />
-                {runWorkflow ? <Stack spacing={1.25}>
-                  {runWorkflow.steps.map((step, index) => {
-                    const stepStatus = index < run.currentStep ? 'Completed' : index === run.currentStep ? 'Running' : 'Pending';
-                    return <Stack key={`${step}-${index}`} direction="row" spacing={1.5} alignItems="flex-start">
-                      <Icon name={stepStatus === 'Completed' ? 'check' : stepStatus === 'Running' ? 'clock' : 'workflow'} sx={{ mt: 0.25 }} />
-                      <Stack sx={{ flex: 1, minWidth: 0 }}><Text variant="caption">{format.number(index + 1)}</Text><Text variant="bodyStrong">{step}</Text></Stack>
-                      <StatusChip label={domainLabel(stepStatus)} tone={stepStatus === 'Completed' ? 'success' : stepStatus === 'Running' ? 'info' : 'neutral'} />
-                    </Stack>;
-                  })}
-                </Stack> : null}
+                {runWorkflow ? <WorkflowCanvas steps={runWorkflow.steps} currentStep={run.currentStep} /> : null}
                 <Stack direction="row" spacing={1.5} wrap alignItems="center">
                   <Button size="small" disabled={!canRunWorkflows || advance.isPending} onClick={() => {
                     if (canRunWorkflows) advance.mutate(run.id);

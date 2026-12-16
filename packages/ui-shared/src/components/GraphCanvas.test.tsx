@@ -22,6 +22,12 @@ describe('GraphCanvas', () => {
     render(<GraphCanvas nodes={[]} edges={[]} onSelect={() => undefined} />);
     await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
     await userEvent.click(screen.getByRole('button', { name: 'Reset zoom' }));
-    expect(screen.getByRole('img', { name: 'Organization collaboration graph' })).toBeInTheDocument();
+    const graph = screen.getByRole('img', { name: 'Organization collaboration graph' });
+    const initialViewBox = graph.getAttribute('viewBox');
+    expect(graph).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(graph.getAttribute('viewBox')).not.toBe(initialViewBox);
+    await userEvent.click(screen.getByRole('button', { name: 'Reset zoom' }));
+    expect(graph.getAttribute('viewBox')).toBe(initialViewBox);
   });
 });

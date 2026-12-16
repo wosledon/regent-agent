@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  Card, ContentContainer, EmptyState, FreshnessBadge, Grid, MetricCard, PageHeader,
+  Card, ComparisonBarChart, ContentContainer, DonutChart, EmptyState, FreshnessBadge, Grid, MetricCard, PageHeader,
   SectionHeader, SemanticLink, Stack, StatusChip, Text, type ChipTone
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
@@ -14,6 +14,7 @@ import { canAccessTenantSection, getTenantAccess } from '../../app/accessPolicy'
 import { api } from '../../lib/api-client/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { toFiniteNumber } from '../../lib/formatting';
+import { designTokens } from '@regent/ui-shared';
 
 const healthTone: Record<string, ChipTone> = {
   healthy: 'success',
@@ -107,6 +108,38 @@ export function BudgetPage() {
                   icon="wallet"
                 />
               </Grid>
+              {usedPercent !== null && spent !== null && budget !== null ? (
+                <Grid columns={2}>
+                  <Card title={t('budgetPage.allocation')} headingLevel="h3" padding="small">
+                    <DonutChart
+                      ariaLabel={t('budgetPage.allocationChart', { currency })}
+                      centerLabel={t('common.domain.available')}
+                      centerValue={format.percent(Math.max(0, 1 - usedPercent))}
+                      segments={[
+                        { id: 'used', label: t('common.domain.used'), value: Math.max(0, spent), displayValue: format.moneyMinor(Math.max(0, spent), currency), color: designTokens.color.primary },
+                        ...(remaining !== null && remaining > 0 ? [{ id: 'available', label: t('common.domain.available'), value: remaining, displayValue: format.moneyMinor(remaining, currency), color: designTokens.color.success }] : [])
+                      ]}
+                    />
+                  </Card>
+                  <Card title={t('budgetPage.projectComparison')} headingLevel="h3" padding="small">
+                    <ComparisonBarChart
+                      ariaLabel={t('budgetPage.projectComparisonChart', { currency })}
+                      data={currencyProjects.map(project => {
+                        const projectSpent = toFiniteNumber(project.spentMinor);
+                        const projectBudget = toFiniteNumber(project.budgetMinor);
+                        return {
+                          id: project.id,
+                          label: project.name,
+                          value: projectSpent ?? 0,
+                          displayValue: format.moneyMinor(projectSpent, currency),
+                          limit: projectBudget ?? undefined,
+                          displayLimit: projectBudget === null ? undefined : format.moneyMinor(projectBudget, currency)
+                        };
+                      })}
+                    />
+                  </Card>
+                </Grid>
+              ) : null}
               <Card padding="small">
                 <LocalizedDataTable
                   rows={currencyProjects}

@@ -1,4 +1,4 @@
-import { useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { useMediaQuery, useTheme } from '@mui/material';
 import {
   AppBar,
@@ -20,6 +20,7 @@ import { SemanticIconButton } from './IconButton';
 import { StatusChip, type ChipTone } from './StatusChip';
 import { Text } from './Text';
 import { ContentContainer } from './Layout';
+import { CommandPalette, type CommandPaletteLabels } from './CommandPalette';
 
 export interface WorkspaceNavItem {
   key: string;
@@ -56,6 +57,7 @@ export interface WorkspaceShellProps extends PropsWithChildren {
   closeNavigationLabel: string;
   skipNavigationLabel: string;
   contentMaxWidth?: number | string;
+  commandPaletteLabels?: CommandPaletteLabels;
 }
 
 function isActivePath(itemPath: string, currentPath: string) {
@@ -79,6 +81,7 @@ export function WorkspaceShell({
   closeNavigationLabel,
   skipNavigationLabel,
   contentMaxWidth,
+  commandPaletteLabels,
   children
 }: WorkspaceShellProps) {
   const theme = useTheme();
@@ -86,6 +89,18 @@ export function WorkspaceShell({
   const topbarHeight = designTokens.layout.topbarHeight;
   const mainRef = useRef<HTMLElement>(null);
   const [mobileNavigation, setMobileNavigation] = useState({ open: false, path: currentPath });
+  const [commandOpen, setCommandOpen] = useState(false);
+  useEffect(() => {
+    if (!commandPaletteLabels) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [commandPaletteLabels]);
   const mobileOpen = mobileNavigation.open && mobileNavigation.path === currentPath;
   const setMobileOpen = (open: boolean) => setMobileNavigation({ open, path: currentPath });
   const allItems = navigation.flatMap(group => group.items);
@@ -183,7 +198,7 @@ export function WorkspaceShell({
           event.preventDefault();
           mainRef.current?.focus();
         }}
-        sx={{ position: 'fixed', left: 16, top: -80, zIndex: theme.zIndex.modal + 1, bgcolor: 'primary.main', color: 'primary.contrastText', px: 2, py: 1, borderRadius: 1, '&:focus': { top: 12 } }}
+        sx={{ position: 'fixed', left: 16, top: -80, zIndex: theme.zIndex.modal + 1, bgcolor: 'primary.main', color: 'primary.contrastText', px: 2, py: 1, borderRadius: 1, '&:focus-visible': { top: 12 } }}
       >
         {skipNavigationLabel}
       </Box>
@@ -257,6 +272,12 @@ export function WorkspaceShell({
               {context ? <Box sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{context}</Box> : null}
             </Stack>
           </Box>
+          {commandPaletteLabels ? (
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+              <SemanticIconButton label={commandPaletteLabels.search} onClick={() => setCommandOpen(true)} sx={{ display: { xs: 'none', sm: 'inline-flex' } }}><Icon name="search" /></SemanticIconButton>
+              <Box component="button" type="button" onClick={() => setCommandOpen(true)} aria-label={commandPaletteLabels.search} sx={{ display: { xs: 'flex', sm: 'none' }, width: 40, height: 40, alignItems: 'center', justifyContent: 'center', border: 0, bgcolor: 'transparent', color: 'text.secondary', borderRadius: 1 }}><Icon name="search" /></Box>
+            </Stack>
+          ) : null}
           {connection ? <StatusChip tone={connection.tone} label={connection.label} sx={{ mr: 0.5, flexShrink: 0, display: { xs: 'none', sm: 'inline-flex' } }} /> : null}
           <Stack
             direction="row"
@@ -284,6 +305,7 @@ export function WorkspaceShell({
       <Box ref={mainRef} component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, mt: `${topbarHeight}px`, bgcolor: designTokens.color.background }}>
         <ContentContainer maxWidth={contentMaxWidth}>{children}</ContentContainer>
       </Box>
+      {commandPaletteLabels && commandOpen ? <CommandPalette open items={allItems} labels={commandPaletteLabels} onClose={() => setCommandOpen(false)} onNavigate={navigate} /> : null}
     </Box>
   );
 }

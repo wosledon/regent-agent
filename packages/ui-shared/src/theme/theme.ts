@@ -2,48 +2,48 @@ import { createTheme, type ThemeOptions } from '@mui/material/styles';
 
 export const designTokens = {
   color: {
-    primary: '#B84327',
-    primaryHover: '#8F3220',
-    primarySoft: '#F7E9E3',
-    accent: '#2E6B55',
-    accentText: '#1F4B3C',
-    accentSoft: '#E8F1EC',
-    success: '#2E6B55',
-    successSoft: '#E8F1EC',
-    warning: '#8A5A13',
-    warningSoft: '#FBF1DC',
-    error: '#A33327',
-    errorSoft: '#FBEAE7',
-    info: '#2F5F8A',
-    infoSoft: '#EAF1F7',
-    background: '#F2EFE8',
-    canvas: '#F8F5EF',
-    surface: '#FFFDF9',
-    surfaceHover: '#F2EDE4',
-    surfaceSelected: '#F7E9E3',
-    textPrimary: '#1A1714',
-    textSecondary: '#575048',
-    textTertiary: '#766D61',
-    textDisabled: '#A79D8F',
-    borderSubtle: '#E5DED2',
-    borderDefault: '#D8CFC0',
-    borderStrong: '#C0B5A4',
-    borderControl: '#8A8072',
-    borderControlHover: '#6B6155',
-    focusLight: '#B84327',
-    focusDark: '#F2B59F',
-    navBackground: '#151310',
-    navSurface: '#211E19',
-    navText: '#F7F2E9',
-    navTextMuted: '#A69B8C',
-    navBorder: '#2D2821',
-    navActive: '#2A251E',
-    navIndicator: '#E06B45'
+    primary: '#5AB9FC',
+    primaryHover: '#8ACEFF',
+    primarySoft: '#172B3D',
+    accent: '#74DDB2',
+    accentText: '#A5EBCB',
+    accentSoft: '#142B24',
+    success: '#74DDB2',
+    successSoft: '#142B24',
+    warning: '#F2C66D',
+    warningSoft: '#2C2516',
+    error: '#FF8E82',
+    errorSoft: '#321C1D',
+    info: '#7DBDFF',
+    infoSoft: '#16283C',
+    background: '#0A0D14',
+    canvas: '#0D121B',
+    surface: '#131824',
+    surfaceHover: '#1B2331',
+    surfaceSelected: '#172B3D',
+    textPrimary: '#E9EDF3',
+    textSecondary: '#AFB8C6',
+    textTertiary: '#8891A1',
+    textDisabled: '#606A7A',
+    borderSubtle: '#252D3B',
+    borderDefault: '#354052',
+    borderStrong: '#4A576B',
+    borderControl: '#647186',
+    borderControlHover: '#8B99AD',
+    focusLight: '#8ACEFF',
+    focusDark: '#8ACEFF',
+    navBackground: '#0D121B',
+    navSurface: '#171E2A',
+    navText: '#E9EDF3',
+    navTextMuted: '#8891A1',
+    navBorder: '#252D3B',
+    navActive: '#172B3D',
+    navIndicator: '#5AB9FC'
   },
   font: {
-    sans: '"Avenir Next", "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Arial, "Noto Sans", "PingFang SC", "Microsoft YaHei", sans-serif',
-    display: '"Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", serif',
-    mono: '"SFMono-Regular", Consolas, "Liberation Mono", monospace'
+    sans: '"Funnel Sans", "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Arial, "Noto Sans", "PingFang SC", "Microsoft YaHei", sans-serif',
+    display: '"Funnel Display", "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, "Noto Sans", "PingFang SC", "Microsoft YaHei", sans-serif',
+    mono: '"DM Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace'
   },
   radius: { xs: '3px', sm: '6px', md: '10px', lg: '16px', pill: '999px' },
   spacing: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 },
@@ -111,13 +111,13 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
   const controlHeight = appKind === 'ops' ? 38 : 40;
   const options: ThemeOptions = {
     palette: {
-      mode: 'light',
+      mode: 'dark',
       primary: { main: designTokens.color.primary, dark: designTokens.color.primaryHover, light: designTokens.color.primarySoft, contrastText: designTokens.color.surface },
       secondary: { main: designTokens.color.accent, dark: designTokens.color.accentText, light: designTokens.color.accentSoft, contrastText: designTokens.color.surface },
-      success: { main: designTokens.color.success, light: designTokens.color.successSoft, contrastText: designTokens.color.surface },
-      warning: { main: designTokens.color.warning, light: designTokens.color.warningSoft, contrastText: designTokens.color.surface },
-      error: { main: designTokens.color.error, light: designTokens.color.errorSoft, contrastText: designTokens.color.surface },
-      info: { main: designTokens.color.info, light: designTokens.color.infoSoft, contrastText: designTokens.color.surface },
+      success: { main: designTokens.color.success, light: designTokens.color.successSoft, contrastText: designTokens.color.background },
+      warning: { main: designTokens.color.warning, light: designTokens.color.warningSoft, contrastText: designTokens.color.background },
+      error: { main: designTokens.color.error, light: designTokens.color.errorSoft, contrastText: designTokens.color.background },
+      info: { main: designTokens.color.info, light: designTokens.color.infoSoft, contrastText: designTokens.color.background },
       background: { default: designTokens.color.background, paper: designTokens.color.surface },
       text: { primary: designTokens.color.textPrimary, secondary: designTokens.color.textSecondary, disabled: designTokens.color.textDisabled },
       divider: designTokens.color.borderSubtle,
@@ -125,8 +125,8 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
         hover: designTokens.color.surfaceHover,
         selected: designTokens.color.surfaceSelected,
         disabled: designTokens.color.textDisabled,
-        disabledBackground: '#EFEAE1',
-        focus: 'rgba(184,67,39,.16)'
+        disabledBackground: '#1B2331',
+        focus: 'rgba(90,185,252,.20)'
       }
     },
     shape: { borderRadius: 10 },
@@ -138,8 +138,8 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
       fontWeightRegular: 400,
       fontWeightMedium: 600,
       fontWeightBold: 700,
-      h1: { fontFamily: designTokens.font.display, fontSize: 'clamp(2.25rem, 1.8rem + 1.4vw, 3rem)', lineHeight: 1.04, fontWeight: 600, letterSpacing: '-0.035em', overflowWrap: 'anywhere' },
-      h2: { fontFamily: designTokens.font.display, fontSize: '1.625rem', lineHeight: 1.15, fontWeight: 600, letterSpacing: '-0.025em', overflowWrap: 'anywhere' },
+      h1: { fontFamily: designTokens.font.display, fontSize: 'clamp(2.5rem, 2rem + 1.8vw, 3.75rem)', lineHeight: 1.02, fontWeight: 400, letterSpacing: '-0.04em', overflowWrap: 'anywhere' },
+      h2: { fontFamily: designTokens.font.display, fontSize: '1.875rem', lineHeight: 1.12, fontWeight: 400, letterSpacing: '-0.03em', overflowWrap: 'anywhere' },
       h3: { fontSize: '1rem', lineHeight: '1.4rem', fontWeight: 600, letterSpacing: '-0.012em', overflowWrap: 'anywhere' },
       h4: { fontSize: '.9375rem', lineHeight: '1.375rem', fontWeight: 600, overflowWrap: 'anywhere' },
       h5: { fontSize: '.875rem', lineHeight: '1.25rem', fontWeight: 600, overflowWrap: 'anywhere' },
@@ -188,13 +188,13 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
         defaultProps: { disableElevation: true },
         styleOverrides: {
           root: { ...focusVisibleRing, minHeight: controlHeight, padding: '7px 16px', borderRadius: designTokens.radius.sm, fontSize: '.8125rem', fontWeight: 600, boxShadow: 'none', transition: `background-color ${designTokens.motion.fast} ${designTokens.motion.easing}, border-color ${designTokens.motion.fast} ${designTokens.motion.easing}, color ${designTokens.motion.fast} ${designTokens.motion.easing}, transform ${designTokens.motion.fast} ${designTokens.motion.easing}`, '&:hover': { transform: 'translateY(-1px)' }, '&:active': { transform: 'translateY(0)' }, '&.Mui-disabled': { transform: 'none' }, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } },
-          contained: { boxShadow: 'none', '&:hover': { boxShadow: 'none', backgroundColor: designTokens.color.primaryHover } },
+          contained: { boxShadow: 'none', color: designTokens.color.background, '&:hover': { boxShadow: 'none', backgroundColor: designTokens.color.primaryHover, color: designTokens.color.background } },
           outlined: { borderColor: designTokens.color.borderControl, backgroundColor: designTokens.color.surface, '&:hover': { borderColor: designTokens.color.borderControlHover, backgroundColor: designTokens.color.surfaceHover } },
           text: { padding: '7px 10px', color: designTokens.color.textSecondary, '&:hover': { backgroundColor: designTokens.color.surfaceHover, color: designTokens.color.textPrimary } }
         }
       },
       MuiIconButton: {
-        styleOverrides: { root: { ...focusVisibleRing, borderRadius: designTokens.radius.sm, width: 36, height: 36, color: designTokens.color.textSecondary, '&:hover': { backgroundColor: designTokens.color.surfaceHover, color: designTokens.color.textPrimary }, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } } }
+        styleOverrides: { root: { ...focusVisibleRing, borderRadius: designTokens.radius.sm, width: 40, height: 40, color: designTokens.color.textSecondary, '&:hover': { backgroundColor: designTokens.color.surfaceHover, color: designTokens.color.textPrimary }, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } } }
       },
       MuiCard: {
         defaultProps: { variant: 'outlined' },
@@ -264,7 +264,7 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
       MuiDivider: { styleOverrides: { root: { borderColor: designTokens.color.borderSubtle } } },
       MuiLink: { styleOverrides: { root: { color: designTokens.color.primary, textDecoration: 'underline', textUnderlineOffset: '3px', textDecorationThickness: '1px', '&:hover': { color: designTokens.color.primaryHover, textDecoration: 'underline' } } } },
       MuiTooltip: { defaultProps: { arrow: true, enterDelay: 250 }, styleOverrides: { tooltip: { backgroundColor: designTokens.color.navBackground, fontSize: '.75rem', borderRadius: designTokens.radius.sm, padding: '7px 10px' }, arrow: { color: designTokens.color.navBackground } } },
-      MuiSkeleton: { defaultProps: { animation: 'pulse' }, styleOverrides: { root: { backgroundColor: '#E8E2D7', borderRadius: designTokens.radius.sm } } }
+      MuiSkeleton: { defaultProps: { animation: 'pulse' }, styleOverrides: { root: { backgroundColor: designTokens.color.surfaceHover, borderRadius: designTokens.radius.sm } } }
     },
     breakpoints: { values: { xs: 0, sm: 600, md: 900, lg: 1200, xl: 1536 } }
   };
