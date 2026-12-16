@@ -155,7 +155,7 @@ describe('OverviewPage', () => {
     client.setQueryData(['ops', 'operator-1', 'status'], operationalStatus);
     apiMocks.operationalStatus.mockRejectedValue({ status: 503 });
     renderPage(client);
-    expect(await screen.findByText('Stale / unknown')).toBeInTheDocument();
+    expect((await screen.findAllByText('Stale / unknown')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('The service is temporarily unavailable. Please try again later.')).toHaveLength(2);
     expect(card('overview-platform')).not.toHaveStyle({ borderLeft: `2px solid ${designTokens.color.success}` });
   });
@@ -163,7 +163,7 @@ describe('OverviewPage', () => {
   it('suppresses healthy tone for an old snapshot', async () => {
     apiMocks.operationalStatus.mockResolvedValue({ ...operationalStatus, snapshot_at: '2026-01-01T00:00:00Z' });
     renderPage();
-    expect(await screen.findByText('Stale / unknown')).toBeInTheDocument();
+    expect((await screen.findAllByText('Stale / unknown')).length).toBeGreaterThan(0);
     expect(card('overview-platform')).not.toHaveStyle({ borderLeft: `2px solid ${designTokens.color.success}` });
   });
 
@@ -279,7 +279,7 @@ describe('OverviewPage', () => {
     renderPage();
     await screen.findByText('deployment-server');
     expect(screen.getAllByRole('heading', { level: 2 }).filter(node => node.classList.contains('MuiTypography-h3')).map(node => node.textContent)).toEqual([
-      'Deployment profile', 'Overall status', 'Active alerts', 'Pending approvals', 'Backup coverage', 'Tenants'
+      'Deployment profile', 'Platform health topology', 'Overall status', 'Active alerts', 'Pending approvals', 'Backup coverage', 'Tenants'
     ]);
     expect(screen.getByRole('link', { name: /Platform/ })).toHaveAttribute('href', '/platform#incidents');
     expect(screen.getByRole('link', { name: /Observability/ })).toHaveAttribute('href', '/observability#alerts');

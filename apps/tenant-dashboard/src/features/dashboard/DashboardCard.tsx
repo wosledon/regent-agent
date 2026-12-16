@@ -1,5 +1,5 @@
 import { Box } from '@mui/material';
-import { Card, DonutChart, SemanticLink, Stack, StatusChip, Text, type ChipTone, designTokens } from '@regent/ui-shared';
+import { DonutChart, SemanticLink, Stack, StatusChip, Text, type ChipTone, designTokens } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import type { components } from '../../lib/api-client/schema';
 import { LocalizedFreshnessBadge } from '../common/LocalizedFreshnessBadge';
@@ -13,12 +13,7 @@ interface DashboardCardProps {
   presentation?: ResolvedDashboardCard;
 }
 
-const severityTone: Record<string, ChipTone> = {
-  low: 'neutral',
-  medium: 'info',
-  high: 'warning',
-  critical: 'error'
-};
+const severityTone: Record<string, ChipTone> = { low: 'neutral', medium: 'info', high: 'warning', critical: 'error' };
 
 export function DashboardCard({ card, presentation: resolved }: DashboardCardProps) {
   const { t } = useTranslation();
@@ -38,40 +33,23 @@ export function DashboardCard({ card, presentation: resolved }: DashboardCardPro
   const ratioLabel = card.id === 'organization' ? t('dashboardPage.capacityUsed') : t('dashboardPage.projectsAtRisk');
 
   return (
-    <Card
-      title={presentation.title}
-      headingLevel="h2"
-      action={<LocalizedFreshnessBadge freshness={card.freshness} />}
-      footer={<SemanticLink href={card.href}>{t('dashboardPage.openDetails')}</SemanticLink>}
-      sx={{ height: '100%' }}
-    >
+    <Box component="section" sx={{ minWidth: 0, p: { xs: 2, md: 2.5 }, borderBottom: 1, borderRight: { sm: 1 }, borderColor: 'divider', transition: 'background-color 150ms ease', '&:hover': { bgcolor: 'action.hover' } }}>
       <Stack spacing={1.5}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text variant="cardTitle" component="h2">{presentation.title}</Text><LocalizedFreshnessBadge freshness={card.freshness} />
+        </Stack>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text variant="metric" component="span" sx={{ overflowWrap: 'anywhere' }}>
-            {metric}
-          </Text>
-          <StatusChip tone={severityTone[card.severity] ?? 'neutral'} label={domainLabel(card.severity)} />
+          <Text variant="metric" component="span" sx={{ overflowWrap: 'anywhere' }}>{metric}</Text><StatusChip tone={severityTone[card.severity] ?? 'neutral'} label={domainLabel(card.severity)} />
         </Stack>
         {summary !== metric ? <Text variant="secondary">{summary}</Text> : null}
-        {usedPercent !== null ? (
-          <DonutChart
-            ariaLabel={presentation.title} centerLabel={t('common.domain.used')} centerValue={t('dashboardPage.budgetUsed', { value: format.percent(usedPercent) })}
-            segments={[
-              { id: 'used', label: t('common.domain.used'), value: usedPercent, displayValue: format.percent(usedPercent), color: designTokens.color.primary },
-              ...(usedPercent < 1 ? [{ id: 'available', label: t('common.domain.available'), value: 1 - usedPercent, displayValue: format.percent(1 - usedPercent), color: designTokens.color.success }] : [])
-            ]}
-            size={132}
-          />
-        ) : null}
-        {ratio !== null ? (
-          <Stack spacing={0.75} sx={{ pt: 1 }}>
-            <Stack direction="row" sx={{ justifyContent: 'space-between' }}><Text variant="caption" color="text.secondary">{ratioLabel}</Text><Text variant="caption">{format.percent(ratio)}</Text></Stack>
-            <Box role="progressbar" aria-label={ratioLabel} aria-valuenow={Math.round(ratio * 100)} aria-valuemin={0} aria-valuemax={100} sx={{ height: 8, borderRadius: 1, bgcolor: 'action.hover', overflow: 'hidden' }}>
-              <Box sx={{ width: `${ratio * 100}%`, height: '100%', bgcolor: card.id === 'projects' && ratio > 0 ? 'warning.main' : 'primary.main', borderRadius: 1 }} />
-            </Box>
-          </Stack>
-        ) : null}
+        {usedPercent !== null ? <DonutChart ariaLabel={presentation.title} centerLabel={t('common.domain.used')} centerValue={t('dashboardPage.budgetUsed', { value: format.percent(usedPercent) })}
+          segments={[{ id: 'used', label: t('common.domain.used'), value: usedPercent, displayValue: format.percent(usedPercent), color: designTokens.color.primary }, ...(usedPercent < 1 ? [{ id: 'available', label: t('common.domain.available'), value: 1 - usedPercent, displayValue: format.percent(1 - usedPercent), color: designTokens.color.borderDefault }] : [])]} size={112} /> : null}
+        {ratio !== null ? <Stack spacing={0.75}>
+          <Stack direction="row" sx={{ justifyContent: 'space-between' }}><Text variant="caption" color="text.secondary">{ratioLabel}</Text><Text variant="caption">{format.percent(ratio)}</Text></Stack>
+          <Box role="progressbar" aria-label={ratioLabel} aria-valuenow={Math.round(ratio * 100)} aria-valuemin={0} aria-valuemax={100} sx={{ height: 4, bgcolor: 'action.hover', overflow: 'hidden' }}><Box sx={{ width: `${ratio * 100}%`, height: '100%', bgcolor: card.id === 'projects' && ratio > 0 ? 'warning.main' : 'primary.main' }} /></Box>
+        </Stack> : null}
+        <Box><SemanticLink href={card.href}>{t('dashboardPage.openDetails')}</SemanticLink></Box>
       </Stack>
-    </Card>
+    </Box>
   );
 }

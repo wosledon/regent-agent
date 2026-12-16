@@ -24,7 +24,7 @@ const toneColor: Record<CardTone, string> = {
 
 export function MetricCard({ label, value, hint, icon, tone = 'default', action }: MetricCardProps) {
   return (
-    <Card tone={tone} padding="small" sx={{ height: '100%' }}>
+    <Card tone={tone} padding="small" sx={{ height: '100%', borderRadius: 0, borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } }}>
       <Stack spacing={1.25} sx={{ minWidth: 0 }}>
         <Stack direction="row" spacing={1} alignItems="center" sx={{ justifyContent: 'space-between' }}>
           <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>

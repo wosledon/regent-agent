@@ -155,6 +155,9 @@ await i18n.use(initReactI18next).init({
       overviewPage: {
         title: '运营总览',
         description: '由服务端快照提供的租户、支持授权、备份与部署运营状态。',
+        topologyTitle: '平台健康拓扑',
+        topologyDescription: '组件围绕整体健康状态排列；选择组件查看检查时间和延迟。',
+        selectComponent: '选择组件查看实时检查详情。',
         tenantsTitle: '租户',
         activeGrantsTitle: '活跃支持授权',
         pendingApprovalsTitle: '待审批',
@@ -1033,6 +1036,9 @@ await i18n.use(initReactI18next).init({
       overviewPage: {
         title: 'Operations Overview',
         description: 'Tenant, support, backup and deployment operations from server-reported snapshots.',
+        topologyTitle: 'Platform health topology',
+        topologyDescription: 'Components orbit the overall health state. Select a component for its check time and latency.',
+        selectComponent: 'Select a component to inspect its latest health check.',
         tenantsTitle: 'Tenants',
         activeGrantsTitle: 'Active support grants',
         pendingApprovalsTitle: 'Pending approvals',

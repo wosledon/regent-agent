@@ -80,12 +80,13 @@ export function LocalizedGraphCanvas({ nodes, edges, selectedId, onSelect, heigh
           <Tooltip title={t('collaborationPage.resetZoom')}><SemanticIconButton label={t('collaborationPage.resetZoom')} onClick={() => setZoom(1)}><Icon name="refresh" /></SemanticIconButton></Tooltip>
         </Stack>
         <svg
-          viewBox={`${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`}
+          viewBox={`${bounds.minX + (bounds.maxX - bounds.minX) * (1 - 1 / zoom) / 2} ${bounds.minY + (bounds.maxY - bounds.minY) * (1 - 1 / zoom) / 2} ${(bounds.maxX - bounds.minX) / zoom} ${(bounds.maxY - bounds.minY) / zoom}`}
           width="100%"
           height={height}
           role="group"
           aria-label={t('collaborationPage.graphLabel')}
-          style={{ minWidth: 760, display: 'block', transform: `scale(${zoom})`, transformOrigin: 'top left' }}
+          onWheel={event => { event.preventDefault(); setZoom(value => Math.max(0.6, Math.min(1.8, value + (event.deltaY < 0 ? 0.1 : -0.1)))); }}
+          style={{ display: 'block', touchAction: 'none' }}
         >
           <defs>
             <marker id={markerId} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill={theme.palette.text.disabled} /></marker>
@@ -143,7 +144,7 @@ export function LocalizedGraphCanvas({ nodes, edges, selectedId, onSelect, heigh
                 <rect x={node.x} y={node.y} width="180" height="84" rx="8" fill={selected ? theme.palette.primary.light : theme.palette.background.paper} stroke={selected ? theme.palette.primary.main : focused ? theme.palette.info.main : theme.palette.divider} strokeWidth={selected || focused ? 2 : 1} />
                 <rect x={node.x} y={node.y + 8} width="4" height="68" rx="2" fill={kindColor} />
                 <circle cx={node.x + 22} cy={node.y + 22} r="7" fill={statusColor} />
-                <text x={node.x + 38} y={node.y + 27} fontSize="13" fontWeight="700" fill={theme.palette.text.primary}>{node.label.slice(0, 22)}</text>
+                <text x={node.x + 38} y={node.y + 27} fontSize="13" fontWeight="500" fill={theme.palette.text.primary}>{node.label.slice(0, 22)}</text>
                 <text x={node.x + 16} y={node.y + 52} fontSize="11" fill={theme.palette.text.secondary}>{display.subtitle.slice(0, 30)}</text>
                 <text x={node.x + 16} y={node.y + 70} fontSize="10" fill={theme.palette.text.secondary}>{t('collaborationPage.nodeStatus', { type: domainLabel(node.kind), status: domainLabel(node.status) })}</text>
               </g>

@@ -19,10 +19,10 @@ describe('interactive operations visuals', () => {
     />);
     await userEvent.click(screen.getByRole('button', { name: 'Project' }));
     expect(screen.queryByRole('button', { name: /Release approval/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Platform, Project, Active' }));
+    await userEvent.click(screen.getByRole('button', { name: /Platform, Controller, Active/ }));
     expect(screen.getByText('Controller')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(screen.getByText('97%')).toBeInTheDocument();
+    expect(screen.getByText('135%')).toBeInTheDocument();
   });
 
   it('exposes activity values and roadmap rows to keyboard users', async () => {

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Grid, PageHeader, Stack, Text } from '@regent/ui-shared';
+import { Card, Grid, PageHeader, Stack, Text } from '@regent/ui-shared';
 import { DeploymentProfileCard } from '../components/overview/DeploymentProfileCard';
+import { OperationsTopology } from '../components/overview/OperationsTopology';
 import { OverviewCard } from '../components/overview/OverviewCard';
 import { api } from '../lib/api';
 import { useDomainLabels } from '../lib/domainLabels';
@@ -90,6 +91,14 @@ export function OverviewPage({ operatorId }: { operatorId: string }) {
     <PageHeader title={t('overviewPage.title')} description={t('overviewPage.description')} />
     <DeploymentProfileCard profile={statusData?.deployment_profile} loading={status.isLoading}
       error={status.error} freshness={deploymentFreshness} onRetry={() => void status.refetch()} />
+    {statusData ? <Card title={t('overviewPage.topologyTitle')} description={t('overviewPage.topologyDescription')} padding="small">
+      <OperationsTopology components={statusData.components} overallStatus={statusData.overall_status}
+        overallLabel={healthStale ? t('statusPage.staleUnknown') : domainLabel(statusData.overall_status)}
+        ariaLabel={t('overviewPage.topologyTitle')} statusLabel={domainLabel}
+        formatLatency={latency => latency === null ? t('common.unknown') : `${format.number(latency)} ms`}
+        formatCheckedAt={checkedAt => checkedAt ? format.dateTime(checkedAt) : t('common.unknown')}
+        selectComponentLabel={t('overviewPage.selectComponent')} />
+    </Card> : null}
     <Grid columns={3} spacing={1.5}>
       <OverviewCard testId="overview-platform" title={t('statusPage.overallStatus')} icon="platform"
         tone={healthTone === 'neutral' ? 'default' : healthTone}

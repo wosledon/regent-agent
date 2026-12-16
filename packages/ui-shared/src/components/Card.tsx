@@ -26,7 +26,7 @@ const railColor: Record<CardTone, string> = {
 
 export function Card({ title, description, action, footer, tone = 'default', padding = 'normal', headingLevel = 'h2', sx, children }: CardProps) {
   return (
-    <MuiCard sx={[{ borderLeft: tone === 'default' ? undefined : `3px solid ${railColor[tone]}`, transition: `border-color ${designTokens.motion.fast} ${designTokens.motion.easing}, box-shadow ${designTokens.motion.fast} ${designTokens.motion.easing}`, '&:hover': { borderColor: designTokens.color.borderDefault } }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
+    <MuiCard style={{ borderLeft: tone === 'default' ? undefined : `2px solid ${railColor[tone]}` }} sx={[{ transition: `border-color ${designTokens.motion.fast} ${designTokens.motion.easing}, box-shadow ${designTokens.motion.fast} ${designTokens.motion.easing}`, '&:hover': { borderColor: designTokens.color.borderDefault } }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
       {title || description || action ? (
         <Stack direction="row" spacing={2} sx={{ px: padding === 'none' ? 0 : { xs: 2, sm: 2.5 }, pt: padding === 'none' ? 0 : { xs: 2, sm: 2.25 }, pb: title || description ? 1.25 : padding === 'none' ? 0 : 2.25, alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <Stack spacing={0.25} sx={{ minWidth: 0 }}>

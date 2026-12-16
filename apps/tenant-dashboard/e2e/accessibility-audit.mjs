@@ -2,6 +2,8 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +11,7 @@ const tenantBase = process.env.TENANT_URL ?? 'http://localhost:5173';
 const opsBase = process.env.OPS_URL ?? 'http://localhost:4173';
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const appDirectory = path.resolve(scriptDirectory, '..');
+const repositoryRoot = path.resolve(appDirectory, '../..');
 const reportPath = path.join(appDirectory, 'test-results/accessibility/report.json');
 
 const tenantRoutes = [
@@ -43,7 +46,7 @@ async function auditPage(page, base, route, results, app) {
   await page.waitForFunction(() => {
     const root = document.querySelector('#root');
     const text = (document.querySelector('main') ?? root)?.textContent?.trim() ?? '';
-    return text.length > 0 && !document.querySelector('[role="progressbar"]');
+    return text.length > 0 && !document.querySelector('[role="progressbar"]:not([aria-valuenow])');
   }, null, { timeout: 20000 });
   await page.waitForTimeout(500);
   const analysis = await new AxeBuilder({ page }).withTags(tags).analyze();
@@ -58,6 +61,22 @@ async function auditPage(page, base, route, results, app) {
 async function login(context, base, email) {
   const response = await context.request.post(`${base}/auth/dev-login`, { data: { email } });
   if (!response.ok()) throw new Error(`Dev login failed for ${base}: HTTP ${response.status()}`);
+}
+
+let tenantId;
+async function loginTenant(context) {
+  const response = await context.request.post(`${tenantBase}/auth/dev-login`, { data: { email: 'owner@example.test' } });
+  if (response.ok()) return;
+  if (response.status() !== 404) throw new Error(`Dev login failed for ${tenantBase}: HTTP ${response.status()}`);
+  const suffix = randomUUID();
+  const registered = await context.request.post(`${tenantBase}/auth/register`, { data: {
+    email: `a11y-${suffix}@example.test`, password: `Aa1!${suffix}${randomUUID()}`,
+    displayName: 'Accessibility Audit', companyName: `Accessibility Audit ${suffix.slice(0, 8)}`
+  } });
+  if (!registered.ok()) throw new Error(`Tenant registration failed: HTTP ${registered.status()}`);
+  tenantId = (await registered.json()).tenant_id;
+  const started = await context.request.post(`${tenantBase}/v1/company/start`, { headers: { 'Idempotency-Key': randomUUID() } });
+  if (!started.ok()) throw new Error(`Company start failed: HTTP ${started.status()} ${await started.text()}`);
 }
 
 await mkdir(path.dirname(reportPath), { recursive: true });
@@ -77,7 +96,7 @@ try {
 
   const tenantContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 1000 } });
   await tenantContext.addInitScript(() => localStorage.setItem('regent.ui.locale', 'en-US'));
-  await login(tenantContext, tenantBase, 'owner@example.test');
+  await loginTenant(tenantContext);
   const tenantPage = await tenantContext.newPage();
   for (const route of tenantRoutes) await auditPage(tenantPage, tenantBase, route, report.pages, 'Tenant');
 
@@ -102,6 +121,11 @@ try {
   report.error = error instanceof Error ? error.message : String(error);
 } finally {
   await browser?.close();
+  if (tenantId) {
+    const purge = spawnSync('docker', ['compose', 'exec', '-T', 'controlplane', 'dotnet', 'RegentAgent.ControlPlane.dll', '--purge-tenants', 'PURGE', tenantId], { cwd: repositoryRoot, encoding: 'utf8' });
+    report.cleanup = purge.status === 0 ? 'success' : `failed: ${purge.stderr}`;
+    if (purge.status !== 0) report.success = false;
+  }
   await writeFile(reportPath, JSON.stringify(report, null, 2));
   console.log(JSON.stringify({
     success: report.success,

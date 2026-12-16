@@ -124,8 +124,8 @@ export function WorkspaceShell({
             <Icon name="agent" sx={{ color: 'inherit', fontSize: 19 }} />
           </Box>
           <Box>
-            <Typography component="div" sx={{ fontFamily: designTokens.font.display, fontSize: '1rem', fontWeight: 600, letterSpacing: '-0.025em', lineHeight: 1.15, whiteSpace: 'nowrap' }}>{brand}</Typography>
-            <Typography component="div" sx={{ fontSize: '.625rem', color: designTokens.color.navTextMuted, letterSpacing: '.04em', mt: 0.25 }}>OPERATIONS WORKSPACE</Typography>
+            <Typography component="div" sx={{ fontFamily: designTokens.font.display, fontSize: '1rem', fontWeight: 500, letterSpacing: '-0.025em', lineHeight: 1.15, whiteSpace: 'nowrap' }}>{brand}</Typography>
+            <Typography component="div" sx={{ fontSize: '.625rem', color: designTokens.color.navTextMuted, letterSpacing: '.04em', mt: 0.25 }}>REGENT OS</Typography>
           </Box>
         </Stack>
       </Toolbar>
@@ -148,13 +148,13 @@ export function WorkspaceShell({
                         onClick={event => { event.preventDefault(); navigate(item.path); }}
                         sx={{
                           minHeight: 36,
-                          mb: 2,
+                          mb: 0.25,
                           px: 1.25,
                           gap: 1.25,
                           color: designTokens.color.navTextMuted,
                           borderRadius: designTokens.radius.sm,
                           transition: `background-color ${designTokens.motion.fast} ${designTokens.motion.easing}, color ${designTokens.motion.fast} ${designTokens.motion.easing}, transform ${designTokens.motion.fast} ${designTokens.motion.easing}`,
-                          '&:hover': { transform: 'translateX(2px)', bgcolor: designTokens.color.navSurface, color: designTokens.color.navText },
+                          '&:hover': { transform: 'translateY(-1px)', bgcolor: designTokens.color.navSurface, color: designTokens.color.navText },
                           '&.Mui-selected': { bgcolor: designTokens.color.navActive, color: designTokens.color.navText, boxShadow: `inset 2px 0 0 ${designTokens.color.navIndicator}`, '&:hover': { bgcolor: designTokens.color.navActive } },
                           '& .MuiListItemIcon-root': { color: 'inherit', minWidth: 20 },
                           '& .MuiListItemText-primary': { color: 'inherit', fontSize: '.8125rem', fontWeight: selected ? 600 : 500, letterSpacing: '-.005em' }

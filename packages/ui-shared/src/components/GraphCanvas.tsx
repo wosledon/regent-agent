@@ -32,6 +32,7 @@ export interface GraphCanvasProps {
 
 export function GraphCanvas({ nodes, edges, selectedId, onSelect, height = 560, ariaLabel = 'Organization collaboration graph' }: GraphCanvasProps) {
   const [zoom, setZoom] = useState(1);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const dragOrigin = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
@@ -73,7 +74,7 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelect, height = 560, 
   return (
     <Box sx={{ position: 'relative', width: '100%', overflow: 'hidden', border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.default' }}>
       <Box sx={{ position: 'absolute', right: 12, top: 12, zIndex: 1, display: 'flex', gap: 1, bgcolor: 'background.paper', borderRadius: 1, p: 0.5 }}>
-        <Tooltip title="Zoom out"><IconButton aria-label="Zoom out" onClick={() => updateZoom(zoom - 0.15)}><Icon name="search" /></IconButton></Tooltip>
+        <Tooltip title="Zoom out"><IconButton aria-label="Zoom out" onClick={() => updateZoom(zoom - 0.15)}><Box component="span" aria-hidden="true" sx={{ fontSize: 20, lineHeight: 1 }}>−</Box></IconButton></Tooltip>
         <Tooltip title="Zoom in"><IconButton aria-label="Zoom in" onClick={() => updateZoom(zoom + 0.15)}><Icon name="plus" /></IconButton></Tooltip>
         <Tooltip title="Reset zoom"><IconButton aria-label="Reset zoom" onClick={() => updateZoom(1)}><Icon name="overview" /></IconButton></Tooltip>
       </Box>
@@ -81,7 +82,7 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelect, height = 560, 
         viewBox={`${viewX} ${viewY} ${viewWidth} ${viewHeight}`}
         width="100%"
         height={height}
-        role="img"
+        role="group"
         aria-label={ariaLabel}
         onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}
         onWheel={event => { event.preventDefault(); updateZoom(zoom + (event.deltaY < 0 ? 0.1 : -0.1)); }}
@@ -103,7 +104,7 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelect, height = 560, 
           );
         })}
         {nodes.map(node => {
-          const selected = selectedId === node.id;
+          const selected = selectedId === node.id || focusedId === node.id;
           const fill = node.kind === 'Employee' ? theme.palette.primary.light : node.kind === 'Conversation' ? theme.palette.warning.light : theme.palette.success.light;
           const stroke = selected ? theme.palette.primary.main : theme.palette.text.disabled;
           return (
@@ -115,12 +116,13 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelect, height = 560, 
               aria-label={`${node.label}, ${node.subtitle}`}
               aria-pressed={selected}
               onClick={() => onSelect(node)}
+              onFocus={() => setFocusedId(node.id)} onBlur={() => setFocusedId(null)}
               onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(node); } }}
               style={{ cursor: 'pointer' }}
             >
               <rect x={node.x} y={node.y} width="180" height="84" rx="14" fill={fill} stroke={stroke} strokeWidth={selected ? 3 : 1.5} />
               <circle cx={node.x + 22} cy={node.y + 22} r="8" fill={node.status === 'Busy' ? theme.palette.warning.main : node.status === 'Blocked' ? theme.palette.error.main : theme.palette.success.main} />
-              <text x={node.x + 38} y={node.y + 27} fontSize="14" fontWeight="700" fill={theme.palette.text.primary}>{node.label.slice(0, 22)}</text>
+              <text x={node.x + 38} y={node.y + 27} fontSize="14" fontWeight="500" fill={theme.palette.text.primary}>{node.label.slice(0, 22)}</text>
               <text x={node.x + 16} y={node.y + 52} fontSize="11" fill={theme.palette.text.secondary}>{node.subtitle.slice(0, 30)}</text>
               <text x={node.x + 16} y={node.y + 70} fontSize="10" fill={theme.palette.text.secondary}>{node.kind} · {node.status}</text>
             </g>

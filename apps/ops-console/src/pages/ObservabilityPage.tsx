@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Box } from '@mui/material';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -391,16 +392,16 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
       {alerts.isLoading && !alerts.data ? <LocalizedLoadingState /> : null}
       {alerts.data && !activeAlerts.length ? <EmptyState title={t(alertsHaveNext ? 'observabilityPage.noActiveAlertsLoadedTitle' : 'observabilityPage.noActiveAlertsTitle')}
         description={t(alertsHaveNext ? 'observabilityPage.noActiveAlertsLoadedDescription' : 'observabilityPage.noActiveAlertsDescription')} /> : null}
-      {activeAlerts.length ? <AlertList alerts={activeAlerts} canWrite={canWrite} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
+      {activeAlerts.length ? <Box sx={{ maxHeight: 720, overflowY: 'auto', overscrollBehavior: 'contain' }}><AlertList alerts={activeAlerts} canWrite={canWrite} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
         acknowledgePendingId={acknowledge.isPending ? acknowledge.variables?.alert.id : undefined}
         resolvePendingId={resolve.isPending ? resolve.variables?.alert.id : undefined}
-        onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /> : null}
+        onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /></Box> : null}
     </Card>
     </div>
 
     <Card title={t('observabilityPage.resolvedAlertsTitle')} description={t('observabilityPage.resolvedAlertsDescription')}>
-      {resolvedAlerts.length ? <AlertList alerts={resolvedAlerts} canWrite={false} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
-        onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /> :
+      {resolvedAlerts.length ? <Box sx={{ maxHeight: 560, overflowY: 'auto', overscrollBehavior: 'contain' }}><AlertList alerts={resolvedAlerts} canWrite={false} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
+        onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /></Box> :
         <EmptyState title={t(alertsHaveNext ? 'observabilityPage.noResolvedAlertsLoadedTitle' : 'observabilityPage.noResolvedAlertsTitle')}
           description={t(alertsHaveNext ? 'observabilityPage.noResolvedAlertsLoadedDescription' : 'observabilityPage.noResolvedAlertsDescription')} />}
     </Card>
@@ -412,9 +413,9 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
         hasNext={slosHaveNext} isFetching={slos.isFetching} isMobile={isMobile} onLoadMore={() => void slos.fetchNextPage()} /> : undefined}>
       {slos.error ? <LocalizedErrorState inline stale={Boolean(slos.data)} message={localizedOpsErrorMessage(slos.error, t)} onRetry={() => void slos.refetch()} /> : null}
       {slos.isLoading && !slos.data ? <LocalizedLoadingState /> : null}
-      {slos.data || (!slos.isLoading && !slos.error) ? <SloDefinitionList definitions={definitions} canWrite={canWrite} isMobile={isMobile}
+      {slos.data || (!slos.isLoading && !slos.error) ? <Box sx={{ maxHeight: 640, overflowY: 'auto', overscrollBehavior: 'contain' }}><SloDefinitionList definitions={definitions} canWrite={canWrite} isMobile={isMobile}
         pendingName={saveSlo.isPending || deleteSlo.isPending ? sloEditor?.definition?.name ?? deleteTarget?.name : undefined}
-        onEdit={openSloEditor} onDelete={openDelete} /> : null}
+        onEdit={openSloEditor} onDelete={openDelete} /></Box> : null}
     </Card>
     </div>
 
@@ -429,7 +430,7 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
           hasNext={evaluationsHaveNext} isFetching={evaluations.isFetching} isMobile={isMobile} onLoadMore={() => void evaluations.fetchNextPage()} />
       </Stack> : undefined}>
       {evaluations.error && evaluations.data ? <LocalizedErrorState inline stale message={localizedOpsErrorMessage(evaluations.error, t)} onRetry={() => void evaluations.refetch()} /> : null}
-      {evaluationsContent()}
+      <Box sx={{ maxHeight: 640, overflowY: 'auto', overscrollBehavior: 'contain' }}>{evaluationsContent()}</Box>
     </Card>
 
     <Grid columns={2}>
@@ -482,8 +483,8 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
     </Stack> : undefined}>
       {silences.error ? <LocalizedErrorState inline stale={Boolean(silences.data)} message={localizedOpsErrorMessage(silences.error, t)} onRetry={() => void silences.refetch()} /> : null}
       {silences.isLoading && !silences.data ? <LocalizedLoadingState /> : null}
-      {silences.data || (!silences.isLoading && !silences.error) ? <SilenceList silences={silenceRows} canWrite={canWrite} isMobile={isMobile} hasNext={silencesHaveNext}
-        pendingId={revokeSilence.isPending ? revokeSilence.variables?.silence.id : undefined} onRevoke={openRevoke} /> : null}
+      {silences.data || (!silences.isLoading && !silences.error) ? <Box sx={{ maxHeight: 560, overflowY: 'auto', overscrollBehavior: 'contain' }}><SilenceList silences={silenceRows} canWrite={canWrite} isMobile={isMobile} hasNext={silencesHaveNext}
+        pendingId={revokeSilence.isPending ? revokeSilence.variables?.silence.id : undefined} onRevoke={openRevoke} /></Box> : null}
     </Card>
 
     <ConfirmDialog open={evaluateOpen} title={t('observabilityPage.evaluateTitle')} description={t('observabilityPage.evaluateConfirmation')}

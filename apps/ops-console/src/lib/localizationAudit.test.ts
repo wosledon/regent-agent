@@ -26,6 +26,7 @@ const expectedScopedFiles = [
   '../components/backups/RestoreRequestCard.tsx',
   '../components/incidents/IncidentDialogs.tsx',
   '../components/overview/OverviewCard.tsx', '../components/overview/OverviewFreshness.tsx', '../components/overview/DeploymentProfileCard.tsx',
+  '../components/overview/OperationsTopology.tsx',
   '../components/observability/AlertDialogs.tsx', '../components/observability/ObservabilityLists.tsx',
   '../components/observability/ObservabilityLoadMore.tsx',
   '../components/observability/SloEditorDialog.tsx',

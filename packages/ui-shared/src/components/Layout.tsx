@@ -22,19 +22,22 @@ export interface GridProps extends PropsWithChildren {
   spacing?: number;
 }
 
-function visibleChildren(children: ReactNode): ReactNode[] {
-  return Children.toArray(children).flatMap(child =>
-    isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
-      ? visibleChildren(child.props.children)
-      : [child]);
+function visibleChildren(children: ReactNode, parentKey = 'grid'): Array<{ node: ReactNode; key: string }> {
+  return Children.toArray(children).flatMap((child, index) => {
+    const childKey = isValidElement(child) && child.key !== null ? String(child.key) : String(index);
+    const key = `${parentKey}-${childKey}`;
+    return isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
+      ? visibleChildren(child.props.children, key)
+      : [{ node: child, key }];
+  });
 }
 
 export function Grid({ columns = 2, spacing = 2, children }: GridProps) {
   const items = visibleChildren(children);
   return (
     <MuiGrid container spacing={spacing}>
-      {items.map((child, index) => (
-        <MuiGrid key={(isValidElement<unknown>(child) && child.key) || index} size={{ xs: columns === 4 ? 6 : 12, md: 12 / columns }}>{child}</MuiGrid>
+      {items.map(item => (
+        <MuiGrid key={item.key} size={{ xs: columns === 4 ? 6 : 12, md: 12 / columns }}>{item.node}</MuiGrid>
       ))}
     </MuiGrid>
   );
@@ -75,7 +78,7 @@ export interface PageHeaderProps {
 export function PageHeader({ title, description, actions, eyebrow, meta }: PageHeaderProps) {
   return (
     <MuiStack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1.5, sm: 2 }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
-      <MuiStack spacing={0.75} sx={{ minWidth: 0, flex: '1 1 420px' }}>
+      <MuiStack spacing={0.75} sx={{ minWidth: 0, flex: { xs: '0 0 auto', sm: '1 1 420px' } }}>
         {eyebrow ? (
           <MuiStack direction="row" spacing={1} alignItems="center">
             <Box aria-hidden="true" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: designTokens.color.primary }} />

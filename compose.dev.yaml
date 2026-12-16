@@ -3,6 +3,8 @@
 # Later runs: docker compose ... restart (same containers, new artifacts).
 services:
   controlplane:
+    environment:
+      Frontend__Origins__1: "${CONTROLPLANE_FRONTEND_LOCAL_ORIGIN:-http://localhost:5173}"
     volumes:
       - ./artifacts/controlplane:/app:ro
   gateway:
@@ -13,6 +15,8 @@ services:
       - ./artifacts/runner:/app:ro
       - runner-data:/app/data
   operations:
+    environment:
+      Operations__AllowedOrigins__1: "${OPERATIONS_FRONTEND_LOCAL_ORIGIN:-http://localhost:4173}"
     volumes:
       - ./artifacts/operations:/app:ro
   tenant-dashboard:

@@ -28,7 +28,7 @@
 - systemd。
 - Git。
 - 足够的 CPU、内存、磁盘和数据卷空间。
-- 出站 HTTPS 访问 GitHub、依赖源和模型 Provider。
+- 安装与依赖构建阶段可出站 HTTPS 访问 GitHub、依赖源和模型 Provider；应用运行期的界面字体已自托管，不需要访问 Google Fonts。
 
 安装脚本必须检查：
 

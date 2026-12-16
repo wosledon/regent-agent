@@ -1,7 +1,9 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material';
+import { Dialog, DialogActions, DialogContent, DialogTitle, Stack } from '@mui/material';
 import { Button as RegentButton } from './Button';
+import { FormField } from './Layout';
 import { Text } from './Text';
+import { TextInput } from './TextInput';
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -52,15 +54,16 @@ function ConfirmDialogBody({
           {description ? <Text id={descriptionId} variant="secondary">{description}</Text> : null}
           {children}
           {requireText ? (
-            <TextField
-              autoFocus
-              fullWidth
-              size="small"
-              label={requireTextLabel ?? requireText}
-              value={confirmation}
-              onChange={event => setConfirmation(event.target.value)}
-              disabled={loading}
-            />
+            <FormField label={requireTextLabel ?? requireText} required>
+              <TextInput
+                autoFocus
+                fullWidth
+                size="small"
+                value={confirmation}
+                onChange={setConfirmation}
+                disabled={loading}
+              />
+            </FormField>
           ) : null}
         </Stack>
       </DialogContent>

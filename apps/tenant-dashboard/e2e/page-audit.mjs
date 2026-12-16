@@ -139,12 +139,12 @@ async function waitForReady(page, capture) {
     const root = document.querySelector('#root');
     const scope = document.querySelector('main') ?? root;
     const text = scope?.textContent?.trim() ?? '';
-    const progress = document.querySelector('[role="progressbar"]');
+    const progress = document.querySelector('[role="progressbar"]:not([aria-valuenow])');
     const loading = [...document.querySelectorAll('[aria-label]')].some(node => /loading|checking/i.test(node.getAttribute('aria-label') ?? ''));
     return text.length > 0 && !progress && !loading;
   }, null, { timeout: 20000 });
   await waitForRequestsToSettle(capture);
-  await page.waitForFunction(() => !document.querySelector('[role="progressbar"]'), null, { timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector('[role="progressbar"]:not([aria-valuenow])'), null, { timeout: 5000 });
 }
 
 async function captureSnapshot(page) {
@@ -172,7 +172,7 @@ async function captureSnapshot(page) {
       blank: text.length === 0 || (!meaningfulNode && text.length < 80),
       mainVisible: Boolean(document.querySelector('main')),
       headingCount: scope?.querySelectorAll('h1,h2,h3,h4,h5,h6').length ?? 0,
-      loadingVisible: Boolean(document.querySelector('[role="progressbar"]')),
+      loadingVisible: Boolean(document.querySelector('[role="progressbar"]:not([aria-valuenow])')),
       errorAlertCount: scope?.querySelectorAll('[role="alert"]').length ?? 0,
       viewportWidth,
       documentWidth,

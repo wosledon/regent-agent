@@ -46,7 +46,7 @@ describe('DashboardPage localized presentation', () => {
     renderPage(<DashboardPage />);
     expect(await screen.findByRole('heading', { name: 'Acme Robotics' })).toBeInTheDocument();
     expect(screen.getByText('Operational status')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Company command map' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Company command map' })).toBeInTheDocument();
     expect(screen.getByText('USD 1,234.50 of USD 2,000.00 used')).toBeInTheDocument();
     expect(screen.getAllByText('61.7%').length).toBeGreaterThan(0);
     expect(screen.getByText('Decision: approval.decided')).toBeInTheDocument();

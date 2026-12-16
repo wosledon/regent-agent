@@ -12,10 +12,10 @@ export interface StatusChipProps extends Omit<ChipProps, 'color'> {
 
 const toneStyles: Record<ChipTone, { color: string; background: string; border: string }> = {
   neutral: { color: designTokens.color.textSecondary, background: designTokens.color.surfaceHover, border: designTokens.color.borderSubtle },
-  success: { color: designTokens.color.success, background: designTokens.color.successSoft, border: '#C4D9CE' },
-  warning: { color: designTokens.color.warning, background: designTokens.color.warningSoft, border: '#E3CE9E' },
-  error: { color: designTokens.color.error, background: designTokens.color.errorSoft, border: '#E7C1BA' },
-  info: { color: designTokens.color.info, background: designTokens.color.infoSoft, border: '#C3D4E2' }
+  success: { color: designTokens.color.success, background: designTokens.color.successSoft, border: designTokens.color.borderDefault },
+  warning: { color: designTokens.color.warning, background: designTokens.color.warningSoft, border: designTokens.color.borderDefault },
+  error: { color: designTokens.color.error, background: designTokens.color.errorSoft, border: designTokens.color.borderDefault },
+  info: { color: designTokens.color.info, background: designTokens.color.infoSoft, border: designTokens.color.borderDefault }
 };
 
 export function StatusChip({ tone = 'neutral', soft = true, icon, sx, ...props }: StatusChipProps) {

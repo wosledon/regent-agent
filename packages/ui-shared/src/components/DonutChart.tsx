@@ -48,7 +48,7 @@ export function DonutChart({ segments, centerLabel, centerValue, ariaLabel, size
           ))}
         </svg>
         <Stack aria-hidden="true" spacing={0} sx={{ position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center', pointerEvents: 'none' }}>
-          <Text sx={{ fontSize: '1.35rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{active ? `${Math.round(active.value / total * 100)}%` : centerValue}</Text>
+          <Text sx={{ fontSize: '1.35rem', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{active ? `${Math.round(active.value / total * 100)}%` : centerValue}</Text>
           <Text variant="caption" color="text.secondary" sx={{ textAlign: 'center', maxWidth: '10ch' }}>{active?.label ?? centerLabel}</Text>
         </Stack>
       </Box>

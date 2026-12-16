@@ -99,6 +99,7 @@ export const businessCopy = {
   'agentsPage.toolLevelName': { zh: '{{level}}：{{name}}', en: '{{level}}: {{name}}' },
   'evaluationsPage.selectLoadedEmployee': { zh: '请从已加载的员工列表中选择员工。', en: 'Select an employee from the loaded employee list.' },
   'evaluationsPage.selectLoadedSuite': { zh: '请从已加载的评测集列表中选择评测集。', en: 'Select a suite from the loaded suite list.' },
+  'common.close': { zh: '关闭', en: 'Close' },
   'common.zoomIn': { zh: '放大', en: 'Zoom in' },
   'common.zoomOut': { zh: '缩小', en: 'Zoom out' },
   'common.fit': { zh: '适配画布', en: 'Fit canvas' },

@@ -193,7 +193,7 @@ describe('StatusPage', () => {
     renderPage(true, true, '/platform?cursor=later&previous=first&page=2');
 
     const count = await screen.findByText('2 published incidents');
-    expect(count.closest('.MuiCard-root')).toHaveStyle({ borderLeft: `2px solid ${designTokens.color.warning}` });
+    await waitFor(() => expect(count.closest('.MuiCard-root')).toHaveStyle({ borderLeft: `2px solid ${designTokens.color.warning}` }));
     expect(screen.getByText('Page 2')).toBeInTheDocument();
   });
 

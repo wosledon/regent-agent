@@ -108,7 +108,7 @@ flowchart TB
 |---|---|---|---|---|
 | `/login` | Operator 登录 | 匿名 | AuthLayout | 本地/demo Operator 入口、LocaleSwitch、安全错误反馈 |
 | `/status` | 公开平台状态 | 匿名 | PublicStatusLayout | 公开健康快照、LocaleSwitch、返回控制台链接 |
-| `/` | 运营总览 | 全部当前读领域角色（Ops Viewer、SRE、OperationsAdmin、有效 BreakGlassOperator） | AppShell | `DeploymentProfileCard` 与 5 张 `OverviewCard`：部署配置、整体状态、活跃告警、待审批、备份覆盖、租户（共六张卡片） |
+| `/` | 运营总览 | 全部当前读领域角色（Ops Viewer、SRE、OperationsAdmin、有效 BreakGlassOperator） | AppShell | 部署配置、真实组件健康拓扑与 5 个运营摘要区：整体状态、活跃告警、待审批、备份覆盖、租户 |
 | `/platform` | 运营平台状态 | `platform.read` | AppShell | 健康刷新、组件状态与已发布事件管理 |
 | `/platform#incidents` | 已发布事件锚点 | `platform.read` | AppShell | 定位到 `/platform` 的已发布事件卡片 |
 | `/tenants` | 租户列表 | `tenants.read` | ListLayout | TenantAccountTable |
@@ -122,7 +122,7 @@ flowchart TB
 | `/observability#alerts` | 活跃告警锚点 | `observability.read` | AppShell | 定位到 `/observability` 的活跃告警卡片 |
 | `/observability#slos` | SLO 定义锚点 | `observability.read` | AppShell | 定位到 `/observability` 的 SLO 定义卡片 |
 
-运营总览当前固定为六张卡片：部署配置、整体状态、活跃告警、待审批、备份覆盖和租户。整体状态只将已确认的 `Degraded`/`Down` 组件计入异常数量，`Unknown` 组件以中性“状态未知”单独展示，不计入异常。待审批摘要缺失或无效时使用未知/default tone；只有校验后的正数显示警告、校验后的零显示成功。
+运营总览包含部署配置、组件健康拓扑和五个运营摘要区。拓扑使用完整状态快照中的组件、延迟与检查时间，支持键盘选择和详情查看；整体状态只将已确认的 `Degraded`/`Down` 组件计入异常数量，`Unknown` 组件以中性“状态未知”单独展示，不计入异常。待审批摘要缺失或无效时使用未知/default tone；只有校验后的正数显示警告、校验后的零显示成功。
 
 备份页与总览共享同一 Profile 解析策略：`/backups?profileId=:profileId` 必须是非空且匹配可用 Profile 的 ID；存在多个 Profile 且 URL 未指定时要求显式选择，绝不静默使用第一个。已认证部署 ID 已知时，Profile 的 `deploymentId` 必须匹配，否则拒绝加载工作区并显示部署不匹配；总览仅在唯一 Profile 且部署匹配时保留其 `profileId` 下钻链接。
 

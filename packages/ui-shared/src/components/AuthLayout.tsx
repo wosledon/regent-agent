@@ -96,7 +96,7 @@ export function AuthLayout({ audience, headline, description, highlights, footer
           <Stack direction="row" alignItems="center" spacing={2} sx={{ justifyContent: 'space-between', flexWrap: 'wrap', minHeight: 40 }}>
             <Box data-testid="auth-mobile-brand" sx={{ display: { md: 'none' } }}>
               <Stack direction="row" spacing={1} alignItems="center">
-                <Box sx={{ width: 30, height: 30, borderRadius: designTokens.radius.sm, display: 'grid', placeItems: 'center', bgcolor: designTokens.color.navBackground, color: designTokens.color.navIndicator }}>
+                <Box sx={{ width: 30, height: 30, borderRadius: designTokens.radius.sm, display: 'grid', placeItems: 'center', bgcolor: designTokens.color.primarySoft, color: designTokens.color.primary }}>
                   <Icon name="agent" sx={{ color: 'inherit', fontSize: 18 }} />
                 </Box>
                 <Text component="span" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>Regent Agent</Text>
@@ -113,7 +113,7 @@ export function AuthLayout({ audience, headline, description, highlights, footer
             borderRadius: designTokens.radius.sm,
             bgcolor: 'background.paper',
             borderColor: designTokens.color.borderSubtle,
-            boxShadow: '0 18px 45px rgba(26,23,20,.05)'
+            boxShadow: '0 24px 70px rgba(0,0,0,.28)'
           }}>
             {children}
           </Paper>

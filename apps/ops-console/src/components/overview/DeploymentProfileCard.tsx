@@ -22,7 +22,7 @@ export function DeploymentProfileCard({ profile, loading, error, freshness, onRe
     {loading ? <LocalizedLoadingState /> : null}
     {error ? <LocalizedErrorState message={localizedOpsErrorMessage(error, t)} onRetry={onRetry} /> : null}
     {!loading ? <Stack spacing={1.5}>
-      <DetailList dense columns={2} items={[
+      <DetailList dense columns={4} items={[
         { label: t('overviewPage.deploymentId'), value: value(profile?.deployment_id) },
         { label: t('overviewPage.environment'), value: value(profile?.environment) },
         { label: t('overviewPage.buildVersion'), value: value(profile?.build_version) },
