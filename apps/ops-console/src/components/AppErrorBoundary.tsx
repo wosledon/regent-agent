@@ -10,7 +10,7 @@ function AppErrorFallback({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
     <ContentContainer>
-      <Stack spacing={2} sx={{ py: 6 }}>
+      <Stack spacing={2} paddingY={6}>
         <ErrorState
           title={t('appError.title')}
           message={t('appError.description')}

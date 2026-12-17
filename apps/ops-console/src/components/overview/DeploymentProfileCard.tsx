@@ -18,7 +18,7 @@ export function DeploymentProfileCard({ profile, loading, error, freshness, onRe
   const format = useOpsFormatter();
   const value = (field: unknown) => overviewDeploymentValue(field) ?? t('common.unknown');
   return <Card title={t('overviewPage.deploymentProfileTitle')} tone={error || freshness.freshness !== 'fresh' ? 'warning' : 'info'}
-    sx={{ borderColor: 'divider' }}>
+    quiet>
     {loading ? <LocalizedLoadingState /> : null}
     {error ? <LocalizedErrorState message={localizedOpsErrorMessage(error, t)} onRetry={onRetry} /> : null}
     {!loading ? <Stack spacing={1.5}>

@@ -125,7 +125,6 @@ export function BackupProfileForm({ operatorId, profile, canWrite, isMobile, onS
   const toggleValidationReady = !toggleValidation.isFetching && !toggleValidation.error && toggleValidation.data?.valid === true;
   const canSave = canWrite && !profileStale && dirty && Boolean(reason.trim()) && validationReady && !save.isPending;
   const canToggle = canWrite && !profileStale && toggleValidationReady && !save.isPending;
-  const actionStyle = isMobile ? { width: '100%', minHeight: 44 } : undefined;
   const booleanOptions = [
     { value: 'true', label: t('backupsPage.enabledValue') },
     { value: 'false', label: t('backupsPage.disabledValue') }
@@ -209,10 +208,10 @@ export function BackupProfileForm({ operatorId, profile, canWrite, isMobile, onS
     {canWrite ? <Stack spacing={1}>
       {toggleValidation.error ? <Text color="error" variant="caption">{localizedOpsErrorMessage(toggleValidation.error, t)}</Text> : null}
       {toggleValidation.data?.valid === false ? <BackupProfileValidationIssues issues={toggleValidation.data.issues} /> : null}
-      <Stack direction={isMobile ? 'column' : 'row'} spacing={1} wrap={!isMobile} sx={{ alignItems: isMobile ? 'stretch' : 'center' }}>
-        <Button onClick={submitSave} disabled={!canSave} loading={save.isPending} sx={actionStyle}>{t('backupsPage.saveProfile')}</Button>
-        <Button tone="neutral" onClick={reloadProfile} disabled={(!dirty && !profileStale) || save.isPending} sx={actionStyle}>{t(profileStale ? 'backupsPage.reloadProfile' : 'backupsPage.resetProfile')}</Button>
-        <Button tone={loadedProfile.enabled ? 'danger' : 'secondary'} onClick={openToggle} disabled={!canToggle} sx={actionStyle}>{loadedProfile.enabled ? t('backupsPage.disable') : t('backupsPage.enable')}</Button>
+      <Stack direction={isMobile ? 'column' : 'row'} spacing={1} wrap={!isMobile} alignItems={isMobile ? 'stretch' : 'center'}>
+        <Button onClick={submitSave} disabled={!canSave} loading={save.isPending} fullWidth={isMobile}>{t('backupsPage.saveProfile')}</Button>
+        <Button tone="neutral" onClick={reloadProfile} disabled={(!dirty && !profileStale) || save.isPending} fullWidth={isMobile}>{t(profileStale ? 'backupsPage.reloadProfile' : 'backupsPage.resetProfile')}</Button>
+        <Button tone={loadedProfile.enabled ? 'danger' : 'secondary'} onClick={openToggle} disabled={!canToggle} fullWidth={isMobile}>{loadedProfile.enabled ? t('backupsPage.disable') : t('backupsPage.enable')}</Button>
       </Stack>
     </Stack> : null}
     <ConfirmDialog open={Boolean(activeToggle)} title={activeToggle?.candidate.enabled ? t('backupsPage.enable') : t('backupsPage.disable')}

@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { Box } from '@mui/material';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button, Icon, LocaleSwitch, Text, WorkspaceShell, resolveLocale, trackBrowserPageView } from '@regent/ui-shared';
@@ -25,10 +24,10 @@ export function AppShell() {
       openNavigationLabel={t('shellLogin.openNavigation')}
       closeNavigationLabel={t('shellLogin.closeNavigation')}
       skipNavigationLabel={t('shellLogin.skipNavigation')}
-      context={<Text variant="caption" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.display_name}</Text>}
+      context={<Text variant="caption" color="text.secondary" truncate>{user?.display_name}</Text>}
       headerActions={<LocaleSwitch value={resolveLocale(i18n.resolvedLanguage ?? i18n.language)} onChange={language => void i18n.changeLanguage(language)} label={t('auth.localeLabel')} />}
       user={{ name: user?.display_name ?? '', secondary: user?.roles.join(', ') }}
-      userActions={<Button tone="neutral" startIcon={<Icon name="logout" />} aria-label={t('shellLogin.logout')} onClick={() => void logout()} sx={{ minWidth: { xs: 36, sm: 96 }, px: { xs: 1, sm: 1.75 } }}><Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{t('shellLogin.logout')}</Box></Button>}
+      userActions={<Button tone="neutral" startIcon={<Icon name="logout" />} aria-label={t('shellLogin.logout')} onClick={() => void logout()} iconOnlyOnMobile>{t('shellLogin.logout')}</Button>}
     >
       <Outlet />
     </WorkspaceShell>

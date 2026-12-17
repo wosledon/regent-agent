@@ -15,7 +15,8 @@ describe('Grid', () => {
       </Grid>
     );
 
-    expect(container.querySelectorAll('.MuiGrid-container > .MuiGrid-root')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-testid^="metric-"]')).toHaveLength(4);
+    expect(container.querySelector('[data-testid="metric-a"]')?.parentElement).toHaveStyle({ display: 'grid' });
   });
 
   it('applies page gutters once when a page nests a container inside the shell', () => {

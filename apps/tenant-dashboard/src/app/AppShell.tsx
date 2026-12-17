@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { Box } from '@mui/material';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button, Icon, LocaleSwitch, WorkspaceShell, resolveLocale, trackBrowserPageView } from '@regent/ui-shared';
@@ -41,7 +40,7 @@ export function AppShell() {
       commandPaletteLabels={{ search: t('shell.search'), placeholder: t('shell.searchPlaceholder'), empty: t('shell.searchEmpty'), close: t('shell.closeNavigation') }}
       headerActions={<LocaleSwitch value={resolveLocale(i18n.resolvedLanguage ?? i18n.language)} onChange={language => void i18n.changeLanguage(language)} label={t('auth.localeLabel')} />}
       user={{ name: session?.displayName ?? '', secondary: session?.role }}
-      userActions={<Button tone="neutral" startIcon={<Icon name="logout" />} aria-label={t('shell.logout')} onClick={() => void logout()} sx={{ minWidth: { xs: 36, sm: 96 }, px: { xs: 1, sm: 1.75 } }}><Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{t('shell.logout')}</Box></Button>}
+      userActions={<Button tone="neutral" startIcon={<Icon name="logout" />} aria-label={t('shell.logout')} onClick={() => void logout()} iconOnlyOnMobile>{t('shell.logout')}</Button>}
     >
       <Outlet />
     </WorkspaceShell>

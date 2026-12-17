@@ -173,7 +173,7 @@ export function AuthenticationPolicyPanel({
         })}</Text> : null}
       </Card>
 
-      {canConfigureEmergency ? <Card title={t('identityPage.emergencyAccess')} headingLevel="h2" tone="warning" padding="small" action={<Icon name="security" sx={{ color: 'warning.main' }} />}>
+      {canConfigureEmergency ? <Card title={t('identityPage.emergencyAccess')} headingLevel="h2" tone="warning" padding="small" action={<Icon name="security" tone="warning" />}>
         <Text>{t('identityPage.configuringANewCredentialSupersedesThePreviousOneUseItOnlyWhenTheIdentit')}</Text>
         <Stack direction="row" wrap spacing={1.5} alignItems="center">
           <Button tone="danger" onClick={() => setEmergencyConfirmOpen(true)} loading={emergency.isPending}>{t('identityPage.configureEmergencyCredential')}</Button>
@@ -181,7 +181,7 @@ export function AuthenticationPolicyPanel({
         </Stack>
         {emergencyCredential ? <Card title={t('identityPage.storeThisCredentialNow')} tone="warning" padding="small">
           <Text>{t('identityPage.itIsShownOnceAndExpiresIn90Days')}</Text>
-          <Text component="pre" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{emergencyCredential}</Text>
+          <Text component="pre" preserveLines wrapAnywhere>{emergencyCredential}</Text>
           <Button tone="secondary" onClick={() => setEmergencyCredential('')}>{t('identityPage.iStoredIt')}</Button>
         </Card> : null}
       </Card> : null}
@@ -189,7 +189,7 @@ export function AuthenticationPolicyPanel({
       <ConfirmDialog
         open={activationConfirmOpen}
         title={t('identityPage.activateProvider')}
-        description={<Text component="span" sx={{ whiteSpace: 'pre-line' }}>{savedProvider ? t('identityPage.confirmActivate', {
+        description={<Text component="span" preserveLines>{savedProvider ? t('identityPage.confirmActivate', {
           provider: savedProvider.provider,
           version: format.number(toFiniteNumber(savedProvider.version))
         }) : ''}</Text>}

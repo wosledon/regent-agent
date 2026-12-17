@@ -83,7 +83,7 @@ function AuditTimestampFilters({ drafts: urlDrafts, onChange }: Pick<AuditFilter
         : field === 'to' && validation.rangeInvalid ? t('auditPage.invalidTimestampRange') : null;
       const describedBy = [invalid ? `${errorId}-${field}` : null, validation.rangeInvalid ? `${errorId}-range` : null]
         .filter(Boolean).join(' ') || undefined;
-      return <Stack key={field} spacing={0.5} sx={{ width: { xs: '100%', sm: 230 } }}>
+      return <Stack key={field} spacing={0.5} width={{ xs: '100%', sm: 230 }}>
         <TextInput value={drafts[field]} onChange={value => change(field, value)} onBlur={commit}
           onKeyDown={event => {
             if (event.key !== 'Enter') return;
@@ -148,7 +148,7 @@ function AuditTextFilters({ drafts: urlDrafts, onChange }: Pick<AuditFiltersProp
       const fieldError = error === 'tooLong'
         ? t('auditPage.textFilterTooLong', { max: maximumLength })
         : error === 'unsafe' ? t('auditPage.unsafeTextFilter') : null;
-      return <Stack key={field} spacing={0.5} sx={{ width: { xs: '100%', sm: 180 } }}>
+      return <Stack key={field} spacing={0.5} width={{ xs: '100%', sm: 180 }}>
         <TextInput value={drafts[field]} error={invalid}
           onChange={value => setDrafts(current => ({ ...current, [field]: value }))}
           placeholder={t(labelKey)} inputProps={{

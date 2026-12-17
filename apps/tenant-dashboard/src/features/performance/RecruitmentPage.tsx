@@ -244,9 +244,9 @@ export function RecruitmentPage() {
             ariaLabel={t('recruitmentPage.candidateAppeal')}
             columns={[
               { id: 'candidate', header: t('common.candidate'), render: row => <Text variant="bodyStrong">{row.candidateId ?? ''}</Text> },
-              { id: 'reason', header: t('common.reason'), render: row => <Text sx={{ minWidth: 240, whiteSpace: 'pre-wrap' }}>{row.reason}</Text> },
+              { id: 'reason', header: t('common.reason'), render: row => <Text minWidth={240} preserveLines>{row.reason}</Text> },
               { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status ?? '')} tone={appealTone(row.status ?? '')} /> },
-              { id: 'resolution', header: t('recruitmentPage.appealResolution'), render: row => <Text sx={{ minWidth: 240, whiteSpace: 'pre-wrap' }}>{row.resolution || t('common.notAvailable')}</Text> },
+              { id: 'resolution', header: t('recruitmentPage.appealResolution'), render: row => <Text minWidth={240} preserveLines>{row.resolution || t('common.notAvailable')}</Text> },
               { id: 'actions', header: t('common.actions'), render: row => <Button size="small" tone="neutral" disabled={writeDisabled || row.status !== 'Open' || resolve.isPending} onClick={() => {
                 if (canWriteTenant) setResolutionAppealId(row.id ?? '');
               }}>{t('recruitmentPage.prepareResolution')}</Button> }
@@ -278,7 +278,7 @@ export function RecruitmentPage() {
             ariaLabel={t('recruitmentPage.candidates')}
             columns={[
               { id: 'name', header: t('common.candidate'), render: row => <Text variant="bodyStrong">{row.displayName}</Text> },
-              { id: 'jd', header: t('recruitmentPage.jobDescription'), render: row => <Text sx={{ minWidth: 280, whiteSpace: 'pre-wrap' }}>{row.jobDescription}</Text> },
+              { id: 'jd', header: t('recruitmentPage.jobDescription'), render: row => <Text minWidth={280} preserveLines>{row.jobDescription}</Text> },
               { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone={candidateTone(row.status)} /> },
               { id: 'actions', header: t('common.actions'), render: row => <Stack direction="row" spacing={1} wrap>
                 <Button size="small" tone="danger" disabled={writeDisabled || row.status === 'Hired' || row.status === 'Rejected' || rejectCandidate.isPending} onClick={() => {
@@ -340,7 +340,7 @@ export function RecruitmentPage() {
                 { id: 'samples', header: t('recruitmentPage.samples'), numeric: true, render: row => format.number(toFiniteNumber(row.sampleSize)) },
                 { id: 'ratio', header: t('recruitmentPage.ratio'), numeric: true, render: row => format.number(toFiniteNumber(row.selectionRateRatio)) },
                 { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status ?? '')} tone={auditTone(row.status ?? '')} /> },
-                { id: 'evidence', header: t('common.evidence'), render: row => <Text variant="mono" sx={{ minWidth: 180, whiteSpace: 'pre-wrap' }}>{row.detailsJson || t('common.notAvailable')}</Text> }
+                { id: 'evidence', header: t('common.evidence'), render: row => <Text variant="mono" minWidth={180} preserveLines>{row.detailsJson || t('common.notAvailable')}</Text> }
               ]}
             />
           </Card>
@@ -349,7 +349,7 @@ export function RecruitmentPage() {
         <ConfirmDialog
           open={rejectionConfirmOpen}
           title={t('recruitmentPage.rejectCandidate')}
-          description={<Text component="span" sx={{ whiteSpace: 'pre-line' }}>{t('recruitmentPage.confirmReject', {
+          description={<Text component="span" preserveLines>{t('recruitmentPage.confirmReject', {
             candidate: rejectionCandidate?.displayName ?? rejectionCandidateId,
             reason: rejectionReason.trim(),
             evidence: rejectionEvidence.trim()

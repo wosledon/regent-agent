@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box } from '@mui/material';
 import {
-  Button, Card, ContentContainer, FormField, Grid, MetricCard,
+  Button, Card, ContentContainer, FormField, FormGroup, Grid, MetricCard,
   PageHeader, Select, Stack, StatusChip, Text, TextInput
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
@@ -122,7 +121,7 @@ export function EvaluationPage() {
             />
           </Card>
           <Card padding="small" title={t('evaluationsPage.qAGate')}>
-            <Box component="fieldset" disabled={employeeLookupBlocked} sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}>
+            <FormGroup disabled={employeeLookupBlocked}>
               <Grid columns={2}>
                 <FormField label={t('evaluationsPage.repeats')}><TextInput value={repeats} onChange={setRepeats} inputProps={{ inputMode: 'numeric' }} /></FormField>
                 <FormField label={t('evaluationsPage.sampleCount')}><TextInput value={sampleCount} onChange={setSampleCount} inputProps={{ inputMode: 'numeric' }} /></FormField>
@@ -138,7 +137,7 @@ export function EvaluationPage() {
               ]} />
               <Button onClick={() => gate.mutate()} disabled={employeeLookupBlocked || !!gateError || gate.isPending} loading={gate.isPending}>{t('evaluationsPage.evaluateQAGate')}</Button>
               {gateError ? <Text color="error">{gateError}</Text> : null}
-            </Box>
+            </FormGroup>
             <LocalizedMutationFeedback mutation={gate} successMessage={t('evaluationsPage.qAGateEvaluated')} />
           </Card>
         </Grid>

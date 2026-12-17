@@ -64,7 +64,7 @@ export function LoginPage() {
     const message = status === 'permission-denied'
       ? t('common.errors.permissionDenied')
       : t('common.errors.sessionVerification');
-    return <AuthLayout {...layout}><Stack spacing={2} sx={{ width: '100%', maxWidth: 360, mx: 'auto' }}>
+    return <AuthLayout {...layout}><Stack spacing={2} width="100%" maxWidth={360} marginX="auto">
       <ErrorState message={message} title={t('auth.title')} />
       <Button tone="neutral" onClick={() => void retry().catch(() => undefined)}>{t('common.retry')}</Button>
     </Stack></AuthLayout>;
@@ -74,18 +74,18 @@ export function LoginPage() {
 
   return <AuthLayout {...layout}>
     <form onSubmit={submit}>
-      <Stack spacing={2} sx={{ width: '100%', maxWidth: 360, mx: 'auto' }}>
+      <Stack spacing={2} width="100%" maxWidth={360} marginX="auto">
         <Stack spacing={0.75}>
           <Text variant="overline" color="text.secondary">{t('auth.audience')}</Text>
           <Text variant="h2">{t('auth.title')}</Text>
           <Text variant="secondary">{t('auth.intro')}</Text>
         </Stack>
-        <Stack spacing={0.5} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default' }}>
+        <Stack spacing={0.5} padding={1.5} border="all" radius="small" background="canvas">
           <Text variant="bodyStrong">{t('auth.noticeTitle')}</Text>
           <Text variant="secondary">{t('auth.notice')}</Text>
         </Stack>
         {errorKey ? <ErrorState message={t(errorKey)} title={t('auth.title')} /> : null}
-        <Button type="submit" loading={submitting} aria-label={t('auth.action')} sx={{ width: '100%', minHeight: 40 }}>
+        <Button type="submit" loading={submitting} aria-label={t('auth.action')} fullWidth>
           {t('auth.action')}
         </Button>
         {submitting ? <Text role="status" variant="caption" color="text.secondary" align="center">{t('auth.loading.submitting')}</Text> : null}

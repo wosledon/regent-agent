@@ -41,10 +41,10 @@ function employeeStateTone(state: string): ChipTone {
 
 function EmployeeIdentity({ employee }: { employee: EmployeeSummary }) {
   return (
-    <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+    <Stack direction="row" spacing={1.5} alignItems="center">
       <Avatar name={employee.displayName} status={employee.state} size="small" />
-      <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-        <Text variant="bodyStrong" sx={{ overflowWrap: 'anywhere' }}>{employee.displayName}</Text>
+      <Stack spacing={0.25}>
+        <Text variant="bodyStrong" wrapAnywhere>{employee.displayName}</Text>
         <Text variant="caption">{employee.employeeNo} · {employee.position}</Text>
       </Stack>
     </Stack>
@@ -112,7 +112,7 @@ export function EmployeeListPage() {
           <>
             <Card padding="small">
               <FilterBar action={<StatusChip label={localizedCount(t, format, 'collaborationPage.employeeCount', filteredEmployees.length)} tone="info" />}>
-                <Stack sx={{ flex: '1 1 260px' }}>
+                <Stack flex="1 1 260px">
                   <TextInput
                     value={query}
                     onChange={setQuery}
@@ -121,7 +121,7 @@ export function EmployeeListPage() {
                     inputProps={{ 'aria-label': t('collaborationPage.searchCollaboration') }}
                   />
                 </Stack>
-                <Stack sx={{ width: { xs: '100%', sm: 220 } }}>
+                <Stack width={{ xs: '100%', sm: 220 }}>
                   <Select
                     label={t('common.status')}
                     value={state}
@@ -134,7 +134,7 @@ export function EmployeeListPage() {
                 </Stack>
               </FilterBar>
             </Card>
-            <Stack sx={{ display: { xs: 'none', md: 'block' } }}>
+            <Stack display={{ xs: 'none', md: 'block' }}>
               <Card padding="none">
                 <LocalizedDataTable
                   rows={filteredEmployees}
@@ -152,7 +152,7 @@ export function EmployeeListPage() {
                 />
               </Card>
             </Stack>
-            <Stack spacing={2} sx={{ display: { xs: 'flex', md: 'none' } }}>
+            <Stack spacing={2} display={{ xs: 'flex', md: 'none' }}>
               {filteredEmployees.map(employee => (
                 <Card key={employee.id} action={<StatusChip label={domainLabel(employee.state)} tone={employeeStateTone(employee.state)} />}>
                   <EmployeeIdentity employee={employee} />

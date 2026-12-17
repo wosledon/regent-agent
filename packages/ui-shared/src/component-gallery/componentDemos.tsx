@@ -6,6 +6,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Text } from '../components/Text';
 import { Stack } from '../components/Layout';
 import { WorkspaceShell } from '../components/WorkspaceShell';
+import { AppDialog } from '../components/Dialog';
+import { DetailDrawer } from '../components/DetailDrawer';
 
 export function ConfirmDialogDemo() {
   const [open, setOpen] = useState(false);
@@ -48,4 +50,15 @@ export function WorkspaceShellDemo() {
       </WorkspaceShell>
     </Box>
   );
+}
+
+
+export function AppDialogDemo() {
+  const [open, setOpen] = useState(false);
+  return <><Button onClick={() => setOpen(true)}>Open editor</Button><AppDialog open={open} title="Edit profile" description="Review the shared dialog layout." onClose={() => setOpen(false)} actions={<><Button tone="neutral" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={() => setOpen(false)}>Save profile</Button></>}><Text>Profile settings</Text></AppDialog></>;
+}
+
+export function DetailDrawerDemo() {
+  const [open, setOpen] = useState(false);
+  return <><Button tone="secondary" onClick={() => setOpen(true)}>Open evidence</Button><DetailDrawer open={open} onClose={() => setOpen(false)} label="Evidence details"><Stack padding={3}><Text variant="h2">Evidence details</Text><Text>Request and audit evidence</Text><Button tone="neutral" onClick={() => setOpen(false)}>Close evidence</Button></Stack></DetailDrawer></>;
 }

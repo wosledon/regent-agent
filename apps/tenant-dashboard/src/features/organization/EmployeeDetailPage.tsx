@@ -63,7 +63,7 @@ export function EmployeeDetailPage() {
         <Card padding="small">
           <Stack direction="row" spacing={2} wrap alignItems="center">
             <Avatar name={employee.displayName} status={employee.state} size="large" />
-            <Stack spacing={0.5} sx={{ flex: '1 1 280px', minWidth: 0 }}>
+            <Stack spacing={0.5} flex="1 1 280px">
               <Text variant="h2">{employee.employeeNo}</Text>
               <Text variant="secondary">{employee.position}</Text>
               {employee.stateReason ? <Text variant="caption">{employee.stateReason}</Text> : null}
@@ -86,7 +86,7 @@ export function EmployeeDetailPage() {
           <MetricCard label={t('common.nextAction')} value={format.number(nextActionEntries.length)} hint={t('organizationPage.workTimeline')} icon="approval" />
         </Grid>
         <Stack direction="row" wrap spacing={3} alignItems="flex-start">
-          <Stack sx={{ flex: '2 1 620px', minWidth: 0 }}>
+          <Stack flex="2 1 620px">
             <Card title={t('organizationPage.workTimeline')} headingLevel="h2" action={<StatusChip label={format.number(entries.length)} tone="info" />}>
               {!entries.length ? (
                 <EmptyState title={t('collaborationPage.noTraceableActivity')} description={t('collaborationPage.newWorkMessagesAndAuditsWillAppearHere')} />
@@ -115,14 +115,14 @@ export function EmployeeDetailPage() {
               )}
             </Card>
           </Stack>
-          <Stack spacing={2} sx={{ flex: '1 1 300px', minWidth: 0 }}>
+          <Stack spacing={2} flex="1 1 300px">
             <Card title={t('common.evidence')} headingLevel="h2" action={<StatusChip label={format.number(evidenceCount)} tone="success" />}>
               {!evidenceEntries.length ? (
                 <EmptyState title={t('common.evidence')} description={t('common.notAvailable')} compact />
               ) : evidenceEntries.map(entry => (
-                <Stack key={entry.id} spacing={0.5} sx={{ pb: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                <Stack key={entry.id} spacing={0.5} paddingBottom={1.5} border="bottom">
                   <Text variant="bodyStrong">{entry.title}</Text>
-                  <Text variant="mono" sx={{ overflowWrap: 'anywhere' }}>{entry.evidenceRefs.join(' · ')}</Text>
+                  <Text variant="mono" wrapAnywhere>{entry.evidenceRefs.join(' · ')}</Text>
                   <Text variant="caption">{format.dateTime(entry.occurredAt)}</Text>
                 </Stack>
               ))}
@@ -131,7 +131,7 @@ export function EmployeeDetailPage() {
               {!nextActionEntries.length ? (
                 <EmptyState title={t('common.nextAction')} description={t('common.notAvailable')} compact />
               ) : nextActionEntries.map(entry => (
-                <Stack key={entry.id} spacing={0.5} sx={{ pb: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                <Stack key={entry.id} spacing={0.5} paddingBottom={1.5} border="bottom">
                   <Text variant="bodyStrong">{entry.nextAction}</Text>
                   <Text variant="caption">{entry.title} · {format.dateTime(entry.occurredAt)}</Text>
                 </Stack>

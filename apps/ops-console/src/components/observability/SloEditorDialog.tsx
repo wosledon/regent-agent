@@ -38,13 +38,13 @@ export function SloEditorDialog({ definition, pending, error, versionConflict = 
     : definition ? t('observabilityPage.editSloTitle', { name: definition.name }) : t('observabilityPage.createSloTitle');
 
   return <OperationsDialog open wide title={title} loading={pending} onClose={onClose} actions={reviewOpen ? <>
-    <Button tone="neutral" onClick={() => setReviewOpen(false)} disabled={pending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.backToEdit')}</Button>
+    <Button tone="neutral" onClick={() => setReviewOpen(false)} disabled={pending} fullWidthOnMobile>{t('observabilityPage.backToEdit')}</Button>
     <Button tone="primary" onClick={() => { setReviewOpen(false); onSave(draft); }} loading={pending}
-      sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.confirmSaveSlo')}</Button>
+      fullWidthOnMobile>{t('observabilityPage.confirmSaveSlo')}</Button>
   </> : <>
-    <Button tone="neutral" onClick={onClose} disabled={pending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('common.cancel')}</Button>
+    <Button tone="neutral" onClick={onClose} disabled={pending} fullWidthOnMobile>{t('common.cancel')}</Button>
     <Button tone="primary" onClick={() => { if (valid && !pending && !versionConflict) setReviewOpen(true); }}
-      disabled={!valid || versionConflict} loading={pending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.saveSlo')}</Button>
+      disabled={!valid || versionConflict} loading={pending} fullWidthOnMobile>{t('observabilityPage.saveSlo')}</Button>
   </>}>
     {reviewOpen ? <Stack spacing={2}>
       <Text variant="secondary">{t('observabilityPage.confirmSaveSloDescription', {
@@ -100,7 +100,7 @@ export function SloEditorDialog({ definition, pending, error, versionConflict = 
       {versionConflict ? <Stack spacing={1}>
         <LocalizedErrorState inline message={t('common.errors.versionConflict')} />
         {onReload ? <Button tone="secondary" onClick={onReload} loading={reloadPending} disabled={pending}
-          sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.reloadLatest')}</Button> : null}
+          fullWidthOnMobile>{t('observabilityPage.reloadLatest')}</Button> : null}
       </Stack> : error ? <LocalizedErrorState inline message={localizedOpsErrorMessage(error, t)} /> : null}
     </>}
   </OperationsDialog>;

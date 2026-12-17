@@ -106,20 +106,20 @@ export function MemoryPage() {
         />
         {view === 'recall' ? (
         <Stack direction="row" wrap spacing={2} alignItems="flex-start">
-          <Stack sx={{ flex: '1 1 320px', minWidth: 0 }}>
+          <Stack flex="1 1 320px">
             <MemoryCaptureForm onCaptured={invalidate} />
           </Stack>
-          <Stack spacing={2} sx={{ flex: '2 1 620px', minWidth: 0 }}>
+          <Stack spacing={2} flex="2 1 620px">
             <SectionHeader title={t('memoryPage.hybridRecall')} />
             <Card padding="small">
               <Stack spacing={2}>
                 <FilterBar>
-                  <Stack sx={{ flex: '1 1 240px' }}>
+                  <Stack flex="1 1 240px">
                     <FormField label={t('memoryPage.searchQuery')}>
                       <TextInput value={query} onChange={setQuery} placeholder={t('memoryPage.searchMemory')} startAdornment={<Icon name="search" />} />
                     </FormField>
                   </Stack>
-                  <Stack sx={{ flex: '0 1 190px' }}>
+                  <Stack flex="0 1 190px">
                     <Select label={t('common.scope')} value={scope} onChange={setScope} options={[
                       { value: '', label: t('memoryPage.allScopes') },
                       { value: 'personal', label: domainLabel('personal') },
@@ -141,7 +141,7 @@ export function MemoryPage() {
                       headingLevel="h3"
                       padding="small"
                       title={t('memoryPage.claimVersion', { scope: domainLabel(hit.scope), version: format.number(toFiniteNumber(hit.version)) })}
-                      action={<Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      action={<Stack direction="row" spacing={0.5} wrap justifyContent="flex-end">
                         <StatusChip label={domainLabel(hit.taint)} tone={hit.taint === 'trusted' ? 'success' : hit.taint === 'untrusted' ? 'warning' : 'error'} />
                         <StatusChip label={domainLabel(hit.reviewRequired ? 'ReadyForReview' : 'Validated')} tone={hit.reviewRequired ? 'warning' : 'success'} />
                         <FreshnessBadge freshness="unknown" label={t('common.freshness.unknown')} />

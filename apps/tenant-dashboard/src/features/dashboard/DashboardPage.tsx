@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Box } from '@mui/material';
-import { ActivityChart, Card, CommandCanvas, ContentContainer, EmptyState, PageHeader, SemanticLink, Stack, StatusChip, Text, designTokens } from '@regent/ui-shared';
+import { ActivityChart, Card, CommandCanvas, ContentContainer, EmptyState, Grid, PageHeader, ProgressBar, SemanticLink, Stack, StatusChip, StatusDot, Surface, Text, designTokens } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import { useTenantFormatting } from '../../hooks/useTenantFormatting';
 import { LocalizedErrorState } from '../common/LocalizedErrorState';
@@ -43,20 +42,22 @@ export function DashboardPage() {
           actions={<StatusChip tone={data.companyStatus.toLowerCase() === 'active' ? 'success' : 'neutral'} label={domainLabel(data.companyStatus)} />}
         />
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'minmax(240px, 1.6fr) repeat(3, minmax(120px, 1fr))' }, borderBlock: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
-          <Stack spacing={0.5} sx={{ gridColumn: { xs: '1 / -1', md: 'auto' }, p: { xs: 2, md: 2.5 }, borderBottom: { xs: 1, md: 0 }, borderRight: { md: 1 }, borderColor: 'divider', justifyContent: 'center' }}>
-            <Stack direction="row" spacing={1} alignItems="center"><Box aria-hidden="true" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'primary.main', boxShadow: `0 0 16px ${designTokens.color.primary}` }} /><Text variant="overline" color="primary">{t('dashboardPage.companyPulse')}</Text></Stack>
-            <Text component="h2" sx={{ fontFamily: designTokens.font.display, fontSize: { xs: '1.6rem', md: '2rem' }, lineHeight: 1.1, letterSpacing: '-.035em', fontWeight: 500 }}>{domainLabel(data.companyStatus)}</Text>
-            <Text variant="caption" color="text.secondary">{t('dashboardPage.operationalStatus')}</Text>
-          </Stack>
-          {pulseItems.map(item => <Stack key={item.label} spacing={0.75} sx={{ p: { xs: 2, md: 2.5 }, borderRight: { md: 1 }, borderColor: 'divider', justifyContent: 'center', '&:last-child': { borderRight: 0 } }}>
-            <Text variant="caption" color="text.secondary">{item.label}</Text>
-            <Text component="p" sx={{ fontSize: { xs: '1.5rem', md: '1.8rem' }, fontWeight: 500, letterSpacing: '-.04em', fontVariantNumeric: 'tabular-nums' }}>{item.value}</Text>
-          </Stack>)}
-        </Box>
+        <Surface background="surface" border="top-bottom">
+          <Grid spacing={0} template={{ xs: 'repeat(3, minmax(0, 1fr))', md: 'minmax(240px, 1.6fr) repeat(3, minmax(120px, 1fr))' }}>
+            <Stack spacing={0.5} padding={{ xs: 2, md: 2.5 }} justifyContent="center" gridColumn={{ xs: '1 / -1', md: 'auto' }}>
+              <Stack direction="row" spacing={1} alignItems="center"><StatusDot glow /><Text variant="overline" color="primary">{t('dashboardPage.companyPulse')}</Text></Stack>
+              <Text variant="h2" component="h2">{domainLabel(data.companyStatus)}</Text>
+              <Text variant="caption" color="text.secondary">{t('dashboardPage.operationalStatus')}</Text>
+            </Stack>
+            {pulseItems.map(item => <Stack key={item.label} spacing={0.75} padding={{ xs: 2, md: 2.5 }} justifyContent="center">
+              <Text variant="caption" color="text.secondary">{item.label}</Text>
+              <Text variant="metric" component="p">{item.value}</Text>
+            </Stack>)}
+          </Grid>
+        </Surface>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.7fr) minmax(340px, .8fr)' }, gap: 2, alignItems: 'stretch' }}>
-          <Card title={t('dashboardPage.commandMap')} headingLevel="h2" description={t('dashboardPage.commandMapHint')} padding="small" action={<StatusChip label={t('dashboardPage.liveMap')} tone={insights.error ? 'warning' : 'success'} />} sx={{ minWidth: 0 }}>
+        <Grid template={{ xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.7fr) minmax(340px, .8fr)' }}>
+          <Card title={t('dashboardPage.commandMap')} headingLevel="h2" description={t('dashboardPage.commandMapHint')} padding="small" action={<StatusChip label={t('dashboardPage.liveMap')} tone={insights.error ? 'warning' : 'success'} />}>
             {insights.isLoading ? <LocalizedLoadingState /> : insights.error ? <LocalizedErrorState error={insights.error} /> : insights.data?.commandNodes.length ? (
               <CommandCanvas
                 nodes={insights.data.commandNodes.map(node => ({ ...node, x: Number(node.x), y: Number(node.y) }))} links={insights.data.commandLinks}
@@ -68,45 +69,41 @@ export function DashboardPage() {
             ) : <EmptyState title={t('dashboardPage.noNodes')} description={t('dashboardPage.commandMapHint')} />}
           </Card>
 
-          <Card title={t('dashboardPage.decisionQueue')} headingLevel="h2" padding="none" sx={{ height: '100%', overflow: 'hidden' }}>
-            <Box sx={{ px: 2.5, py: 2, borderBottom: 1, borderColor: 'divider', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-              <Text variant="metric">{format.number(actions.length)}</Text><Text variant="caption" color="text.secondary">{t('dashboardPage.openDecisions')}</Text>
-            </Box>
+          <Card title={t('dashboardPage.decisionQueue')} headingLevel="h2" padding="none" fill clipped>
+            <Surface paddingX={2.5} paddingY={2} border="bottom" align="between"><Text variant="metric">{format.number(actions.length)}</Text><Text variant="caption" color="text.secondary">{t('dashboardPage.openDecisions')}</Text></Surface>
             {actions.length ? <Stack spacing={0}>
               {actions.slice(0, 5).map((action, index) => (
-                <Box key={action.id} sx={{ position: 'relative', px: 2.5, py: 2, borderBottom: 1, borderColor: 'divider', transition: 'background-color 150ms ease', '&:hover': { bgcolor: 'action.hover' }, '&:last-of-type': { borderBottom: 0 } }}>
+                <Surface key={action.id} paddingX={2.5} paddingY={2} border="bottom" interactive>
                   <Stack direction="row" spacing={1.5} alignItems="flex-start">
-                    <Text variant="mono" sx={{ color: action.severity === 'critical' ? 'error.main' : action.severity === 'high' ? 'warning.main' : 'info.main', pt: 0.25 }}>{String(index + 1).padStart(2, '0')}</Text>
-                    <Stack spacing={0.75} sx={{ flex: 1, minWidth: 0 }}>
+                    <Text variant="mono" color={action.severity === 'critical' ? 'error.main' : action.severity === 'high' ? 'warning.main' : 'info.main'}>{String(index + 1).padStart(2, '0')}</Text>
+                    <Stack spacing={0.75} flex="1">
                       <Text variant="bodyStrong">{action.title}</Text>
                       <Text variant="secondary">{resolveActionCenterNextAction(action, t)}</Text>
                       <Stack direction="row" spacing={1.5} wrap><Text variant="caption" color="text.secondary">{action.owner}</Text><Text variant="caption" color="text.secondary">{domainLabel(action.sourceType)}</Text></Stack>
-                      <Box sx={{ alignSelf: 'flex-start' }}><SemanticLink href={action.href}>{t('dashboardPage.openDetails')}</SemanticLink></Box>
+                      <SemanticLink href={action.href}>{t('dashboardPage.openDetails')}</SemanticLink>
                     </Stack>
                   </Stack>
-                </Box>
+                </Surface>
               ))}
-            </Stack> : <Box sx={{ p: 4, minHeight: 280, display: 'grid', placeItems: 'center', textAlign: 'center' }}><Text color="text.secondary">{t('dashboardPage.noPendingActions')}</Text></Box>}
+            </Stack> : <Surface padding={4} minHeight={280} centeredContent><Text color="text.secondary">{t('dashboardPage.noPendingActions')}</Text></Surface>}
           </Card>
-        </Box>
+        </Grid>
 
-        {insights.data ? <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.45fr) minmax(320px, 1fr)' }, gap: 2 }}>
-          <Card padding="normal"><ActivityChart data={insights.data.activity.map(point => ({ date: point.date, count: Number(point.count) }))} ariaLabel={t('dashboardPage.activityTitle')} formatDate={value => format.date(value)} formatCount={value => format.number(value)} /></Card>
-          <Card title={t('dashboardPage.stageDistribution')} headingLevel="h2">
-            <Stack spacing={1.5} sx={{ pt: 1 }}>
-              {insights.data.projectStages.map((stage, index) => <Box key={stage.key}>
-                <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 0.75 }}><Stack direction="row" spacing={1} alignItems="center"><Text variant="mono" color="text.secondary">{String(index + 1).padStart(2, '0')}</Text><Text variant="secondary">{domainLabel(stage.key)}</Text></Stack><Text variant="bodyStrong">{format.number(Number(stage.count))}</Text></Stack>
-                <Box role="progressbar" aria-label={domainLabel(stage.key)} aria-valuenow={Number(stage.count)} aria-valuemin={0} aria-valuemax={Math.max(1, stageTotal)} sx={{ height: 4, bgcolor: 'action.hover', overflow: 'hidden' }}>
-                  <Box sx={{ width: `${stageTotal ? Number(stage.count) / stageTotal * 100 : 0}%`, height: '100%', bgcolor: stage.key === 'Live' || stage.key === 'Completed' ? 'success.main' : stage.key === 'Paused' ? 'warning.main' : 'primary.main' }} />
-                </Box>
-              </Box>)}
+        {insights.data ? <Grid template={{ xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.45fr) minmax(320px, 1fr)' }}>
+          <Card padding="normal" fill><ActivityChart data={insights.data.activity.map(point => ({ date: point.date, count: Number(point.count) }))} ariaLabel={t('dashboardPage.activityTitle')} formatDate={value => format.date(value)} formatCount={value => format.number(value)} /></Card>
+          <Card title={t('dashboardPage.stageDistribution')} headingLevel="h2" fill>
+            <Stack spacing={1.5} paddingTop={1}>
+              {insights.data.projectStages.map((stage, index) => <Stack key={stage.key} spacing={0.75}>
+                <Stack direction="row" justifyContent="space-between"><Stack direction="row" spacing={1} alignItems="center"><Text variant="mono" color="text.secondary">{String(index + 1).padStart(2, '0')}</Text><Text variant="secondary">{domainLabel(stage.key)}</Text></Stack><Text variant="bodyStrong">{format.number(Number(stage.count))}</Text></Stack>
+                <ProgressBar label={domainLabel(stage.key)} value={Number(stage.count)} maximum={Math.max(1, stageTotal)} tone={stage.key === 'Live' || stage.key === 'Completed' ? 'success' : stage.key === 'Paused' ? 'warning' : 'primary'} />
+              </Stack>)}
             </Stack>
           </Card>
-        </Box> : null}
+        </Grid> : null}
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }, borderTop: 1, borderColor: 'divider' }}>
+        <Grid spacing={0} template={{ xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }}>
           {metricCards.map(card => <DashboardCard key={card.id} card={card} presentation={resolveDashboardCardPresentation(card, { t, format, domainLabel })} />)}
-        </Box>
+        </Grid>
       </Stack>
     </ContentContainer>
   );

@@ -79,8 +79,8 @@ function ApprovalDecision({ approvalId, data }: ApprovalDecisionProps) {
           actions={<StatusChip label={domainLabel(data.state)} tone={governanceStatusTone(data.state)} />}
           meta={<Text variant="caption">{t('governancePage.requesterExpires', { value0: data.requester, value1: format.dateTime(data.expiresAt) })}</Text>}
         />
-        <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <Stack spacing={2} sx={{ flex: '1 1 620px', minWidth: 0 }}>
+        <Stack direction="row" spacing={2} wrap alignItems="flex-start">
+          <Stack spacing={2} flex="1 1 620px">
             <SectionHeader title={t('common.summary')} />
             <Card padding="small"><Text>{data.impact}</Text></Card>
             <SectionHeader title={t('common.evidence')} />
@@ -90,13 +90,13 @@ function ApprovalDecision({ approvalId, data }: ApprovalDecisionProps) {
               </Stack> : <Text variant="secondary">{t('common.notAvailable')}</Text>}
             </Card>
           </Stack>
-          <Stack sx={{ flex: '0 1 380px', minWidth: 320 }}>
+          <Stack flex="0 1 380px" minWidth={320}>
             <Card
               title={t('common.decision')}
               headingLevel="h3"
               padding="small"
-              sx={{ position: { lg: 'sticky' }, top: 80 }}
-              footer={canDecide ? <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+              sticky
+              footer={canDecide ? <Stack direction="row" spacing={1} justifyContent="flex-end">
                 <Button tone="secondary" disabled={decisionDisabled} loading={mutation.isPending && mutation.variables?.decision === 'approve'} onClick={() => requestDecision('approve')}>{t('common.approve')}</Button>
                 <Button tone="danger" disabled={decisionDisabled} loading={mutation.isPending && mutation.variables?.decision === 'reject'} onClick={() => requestDecision('reject')}>{t('common.reject')}</Button>
               </Stack> : undefined}

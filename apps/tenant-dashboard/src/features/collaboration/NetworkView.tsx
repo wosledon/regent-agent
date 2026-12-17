@@ -40,7 +40,7 @@ export function NetworkView({ nodes, edges, selectedId, onSelect }: NetworkViewP
       padding="small"
     >
       <FilterBar action={<StatusChip label={focusLabel} tone="neutral" />}>
-        <Stack sx={{ width: { xs: '100%', sm: 280 } }}>
+        <Stack width={{ xs: '100%', sm: 280 }}>
           <Select
             label={t('collaborationPage.relationshipFocus')}
             value={focus}

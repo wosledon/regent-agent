@@ -130,10 +130,10 @@ export function CollaborationPage() {
                 { value: 'timeline', label: t('collaborationPage.timeline') }
               ]}
             />
-            <Stack sx={{ flex: '1 1 240px' }}>
+            <Stack flex="1 1 240px">
               <CollaborationSearch value={query} onChange={setQuery} />
             </Stack>
-            <Stack sx={{ width: { xs: '100%', sm: 210 } }}>
+            <Stack width={{ xs: '100%', sm: 210 }}>
               <Select label={t('collaborationPage.nodeType')} value={nodeType} onChange={setNodeType} options={[
                 { value: 'all', label: t('collaborationPage.allNodes') },
                 { value: 'employee', label: t('collaborationPage.employees') },
@@ -156,7 +156,7 @@ export function CollaborationPage() {
         }} />
         <Card tone="info" padding="small">
           <Stack direction="row" spacing={1.5} alignItems="flex-start">
-            <Icon name="info" sx={{ mt: 0.25, color: 'info.main' }} />
+            <Icon name="info" tone="info" offsetTop />
             <Stack spacing={0.25}>
               <Text variant="bodyStrong">{t('collaborationPage.agentOperatedCollaboration')}</Text>
               <Text variant="secondary">{t('collaborationPage.groupsMembershipAndMessagesAreCreatedByEmployeeAgentsThroughTheAgentData')}</Text>

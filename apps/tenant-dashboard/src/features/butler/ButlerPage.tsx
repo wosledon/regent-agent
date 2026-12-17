@@ -72,7 +72,7 @@ export function ButlerPage() {
           <MetricCard label={t('butlerPage.reportSchedule')} value={format.number(enabledSchedules)} tone={enabledSchedules > 0 ? 'info' : 'default'} icon="schedule" />
         </Grid>
         <Stack direction="row" spacing={3} wrap alignItems="flex-start">
-          <Stack sx={{ flex: '2 1 560px', minWidth: 0 }}>
+          <Stack flex="2 1 560px">
           <Card title={t('butlerPage.askTheButler')} headingLevel="h2" padding="small">
             <Stack spacing={2}>
               <FormField label={t('butlerPage.question')}>
@@ -98,7 +98,7 @@ export function ButlerPage() {
             </Stack>
           </Card>
           </Stack>
-          <Stack sx={{ flex: '1 1 340px', minWidth: 0 }}>
+          <Stack flex="1 1 340px">
           <Card title={t('butlerPage.reportSchedule')} headingLevel="h2" padding="small">
             <Stack spacing={2}>
               {!canWriteTenant ? <LocalizedReadOnlyNotice /> : null}

@@ -297,7 +297,7 @@ export function SettingsPage() {
             {!canManageIdentity ? <LocalizedPermissionDenied compact description={t('settingsPage.permissionDeniedOwnerAccessIsRequired')} /> : delegations.isLoading ? <LocalizedLoadingState /> : delegations.error ? <LocalizedErrorState error={delegations.error} onRetry={() => void delegations.refetch()} /> : <Stack spacing={2}>
               <Grid columns={2}>
                 <FormField label={t('settingsPage.delegateUserID')}><TextInput value={delegateUserId} onChange={setDelegateUserId} /></FormField>
-                <Stack sx={{ justifyContent: 'flex-end' }}><Button onClick={() => delegate.mutate()} disabled={!tenantId || !delegateUserId.trim() || delegate.isPending} loading={delegate.isPending}>{t('settingsPage.delegateFor24Hours')}</Button></Stack>
+                <Stack justifyContent="flex-end"><Button onClick={() => delegate.mutate()} disabled={!tenantId || !delegateUserId.trim() || delegate.isPending} loading={delegate.isPending}>{t('settingsPage.delegateFor24Hours')}</Button></Stack>
               </Grid>
               <LocalizedDataTable rows={delegations.data ?? []} getRowId={row => row.id} density="compact" minWidth={620} columns={[
                 { id: 'delegate', header: t('settingsPage.delegate'), render: row => <Text variant="mono">{row.delegateUserId}</Text> },
@@ -314,7 +314,7 @@ export function SettingsPage() {
         <ConfirmDialog
           open={sessionToRevoke !== null}
           title={t('settingsPage.revoke')}
-          description={pendingRevocation ? <Text component="span" sx={{ whiteSpace: 'pre-line' }}>{`${t('common.tenant')}: ${pendingRevocation.tenantId}\n${t('common.expires')}: ${format.dateTime(pendingRevocation.expiresAt)}`}</Text> : undefined}
+          description={pendingRevocation ? <Text component="span" preserveLines>{`${t('common.tenant')}: ${pendingRevocation.tenantId}\n${t('common.expires')}: ${format.dateTime(pendingRevocation.expiresAt)}`}</Text> : undefined}
           confirmLabel={t('settingsPage.revoke')}
           cancelLabel={t('common.cancel')}
           tone="danger"

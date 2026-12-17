@@ -138,9 +138,12 @@ export type IconName = keyof typeof icons;
 
 export interface IconProps extends Omit<SvgIconProps, 'component'> {
   name: IconName;
+  tone?: 'primary' | 'success' | 'warning' | 'error' | 'info' | 'secondary';
+  size?: number;
+  offsetTop?: boolean;
 }
 
-export function Icon({ name, ...props }: IconProps) {
+export function Icon({ name, tone, size, offsetTop = false, sx, ...props }: IconProps) {
   const Component = icons[name];
-  return <Component aria-hidden="true" fontSize="small" {...props} />;
+  return <Component aria-hidden="true" fontSize="small" sx={[{ color: tone ? `${tone}.main` : undefined, fontSize: size, mt: offsetTop ? 0.25 : undefined }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]} {...props} />;
 }

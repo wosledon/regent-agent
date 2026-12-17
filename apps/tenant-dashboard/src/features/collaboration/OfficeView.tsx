@@ -30,18 +30,11 @@ function RoomButton({ node, selected, onSelect }: RoomButtonProps) {
       onClick={() => onSelect(node)}
       aria-pressed={selected}
       startIcon={<Icon name={node.type === 'Conversation' ? 'messages' : 'projects'} />}
-      sx={{
-        justifyContent: 'flex-start',
-        textAlign: 'left',
-        height: 'auto',
-        minHeight: 64,
-        p: 1.5,
-        width: '100%',
-        maxWidth: '100%',
-        borderColor: selected ? 'primary.main' : 'divider'
-      }}
+      align="start"
+      multiline
+      fullWidth
     >
-      <Stack spacing={0.25} alignItems="flex-start" sx={{ minWidth: 0 }}>
+      <Stack spacing={0.25} alignItems="flex-start">
         <Text variant="h3">{node.label}</Text>
         <Text variant="caption">{node.subtitle}</Text>
         <Text variant="caption">{localizedCount(t, format, 'collaborationPage.traceableEvents2', node.activityCount, { status: domainLabel(node.status) })}</Text>
@@ -65,13 +58,13 @@ export function OfficeView({ nodes, selectedId, onSelect }: OfficeViewProps) {
 
   return (
     <Stack direction="row" wrap spacing={2} alignItems="flex-start">
-      <Stack sx={{ flex: '2 1 620px', minWidth: 0 }}>
+      <Stack flex="2 1 620px">
         <Card title={t('collaborationPage.officeFloor')} headingLevel="h2" action={<StatusChip label={localizedCount(t, format, 'collaborationPage.employeeCount', employees.length)} tone="info" />}>
           <Stack spacing={2}>
             {[...rooms.entries()].map(([room, members]) => (
-              <Stack key={room} spacing={1.5} sx={{ minWidth: 0, p: 2, border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.default' }}>
+              <Stack key={room} spacing={1.5} padding={2} border="all" radius="medium" background="canvas">
                 <Stack direction="row" spacing={1} alignItems="center" wrap>
-                  <Icon name="organization" sx={{ color: 'text.secondary' }} />
+                  <Icon name="organization" tone="secondary" />
                   <Text variant="h3">{room}</Text>
                   <StatusChip label={localizedCount(t, format, 'collaborationPage.seatCount', members.length)} tone="neutral" />
                 </Stack>
@@ -82,10 +75,12 @@ export function OfficeView({ nodes, selectedId, onSelect }: OfficeViewProps) {
                       tone={selectedId === employee.id ? 'primary' : 'neutral'}
                       onClick={() => onSelect(employee)}
                       startIcon={<Avatar name={employee.label} status={employee.status} size="small" />}
-                      sx={{ justifyContent: 'flex-start', textAlign: 'left', height: 'auto', minHeight: 64, p: 1.25, width: '100%', maxWidth: '100%' }}
+                      align="start"
+                      multiline
+                      fullWidth
                       aria-pressed={selectedId === employee.id}
                     >
-                      <Stack spacing={0.25} alignItems="flex-start" sx={{ minWidth: 0 }}>
+                      <Stack spacing={0.25} alignItems="flex-start">
                         <Stack direction="row" spacing={1} wrap alignItems="center">
                           <Text variant="h3">{employee.label}</Text>
                           <StatusChip label={domainLabel(employee.status)} tone={employee.status === 'Busy' ? 'warning' : employee.status === 'Blocked' ? 'error' : 'success'} />
@@ -101,7 +96,7 @@ export function OfficeView({ nodes, selectedId, onSelect }: OfficeViewProps) {
           </Stack>
         </Card>
       </Stack>
-      <Stack spacing={2} sx={{ flex: '1 1 300px', minWidth: 0 }}>
+      <Stack spacing={2} flex="1 1 300px">
         <Card title={t('collaborationPage.meetingRooms')} headingLevel="h2" action={<StatusChip label={localizedCount(t, format, 'collaborationPage.groupCount', conversations.length)} tone="warning" />}>
           {conversations.length ? conversations.map(conversation => (
             <RoomButton

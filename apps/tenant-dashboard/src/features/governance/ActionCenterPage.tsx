@@ -36,7 +36,7 @@ export function ActionCenterPage() {
               header: t('common.action'),
               render: action => <Stack spacing={0.5}>
                 <Text variant="bodyStrong">{action.title}</Text>
-                {action.requiresBossDecision ? <StatusChip label={t('common.decision')} tone="info" sx={{ alignSelf: 'flex-start' }} /> : null}
+                {action.requiresBossDecision ? <StatusChip label={t('common.decision')} tone="info" alignStart /> : null}
               </Stack>
             },
             { id: 'severity', header: t('common.severity'), render: action => <StatusChip label={domainLabel(action.severity)} tone={governanceRiskTone(action.severity)} /> },

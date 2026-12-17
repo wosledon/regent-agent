@@ -8,9 +8,10 @@ export interface TextInputProps extends Omit<OutlinedInputProps, 'value' | 'onCh
   startAdornment?: ReactNode;
   endAdornment?: ReactNode;
   inputProps?: InputHTMLAttributes<HTMLInputElement>;
+  width?: number | string | { xs?: number | string; sm?: number | string; md?: number | string };
 }
 
-export function TextInput({ value, onChange, error, startAdornment, endAdornment, inputProps, id, required, disabled, fullWidth = true, ...props }: TextInputProps) {
+export function TextInput({ value, onChange, error, startAdornment, endAdornment, inputProps, id, required, disabled, fullWidth = true, width, sx, ...props }: TextInputProps) {
   const field = useFormFieldContext();
   const controlId = id ?? field?.controlId;
   const describedBy = field?.descriptionId ?? inputProps?.['aria-describedby'];
@@ -28,6 +29,7 @@ export function TextInput({ value, onChange, error, startAdornment, endAdornment
       disabled={isDisabled}
       error={invalid}
       fullWidth={fullWidth}
+      sx={[{ width }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
       startAdornment={startAdornment ? <InputAdornment position="start">{startAdornment}</InputAdornment> : undefined}
       endAdornment={endAdornment ? <InputAdornment position="end">{endAdornment}</InputAdornment> : undefined}
       inputProps={{

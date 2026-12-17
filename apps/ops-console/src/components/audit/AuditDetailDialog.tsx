@@ -113,7 +113,6 @@ export function AuditDetailDialog({ auditId, detail, loading, error, onClose, on
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const format = useOpsFormatter();
-  const actionStyle = { width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } };
   return <OperationsDialog
     open
     wide
@@ -121,8 +120,8 @@ export function AuditDetailDialog({ auditId, detail, loading, error, onClose, on
     description={t('auditPage.limitations')}
     onClose={onClose}
     actions={<>
-      <Button tone="neutral" onClick={onClose} sx={actionStyle}>{t('auditPage.close')}</Button>
-      {error ? <Button tone="primary" onClick={onRetry} sx={actionStyle}>{t('common.retry')}</Button> : null}
+      <Button tone="neutral" onClick={onClose} fullWidthOnMobile>{t('auditPage.close')}</Button>
+      {error ? <Button tone="primary" onClick={onRetry} fullWidthOnMobile>{t('common.retry')}</Button> : null}
     </>}
   >
     {error ? <LocalizedErrorState

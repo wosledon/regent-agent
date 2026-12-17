@@ -165,7 +165,7 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
             approve.reset();
             setConfirmation({ type: 'approve', grant, intent: createWriteIntent() });
           }}
-          sx={mobile ? { width: '100%', minHeight: 44 } : undefined}
+          fullWidth={mobile}
         >
           {t('supportPage.approve')}
         </Button>
@@ -184,7 +184,7 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
         revoke.reset();
         setConfirmation({ type: 'revoke', grant, intent: createWriteIntent() });
       }}
-      sx={mobile ? { width: '100%', minHeight: 44 } : undefined}
+      fullWidth={mobile}
     >
       {t('supportPage.revoke')}
     </Button>
@@ -274,7 +274,7 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
       {canWrite || otherGrants.length ? (
         <Grid columns={canWrite && otherGrants.length ? 2 : 1} spacing={1.5}>
           {canWrite ? (
-            <Card title={t('supportPage.requestTitle')} padding="small" sx={{ height: '100%' }}>
+            <Card title={t('supportPage.requestTitle')} padding="small" fill>
               {tenants.error ? <LocalizedErrorState inline stale={Boolean(tenants.data)} message={localizedOpsErrorMessage(tenants.error, t)} onRetry={() => void tenants.refetch()} /> : null}
               {tenants.isLoading ? <LocalizedLoadingState inline /> : null}
               {!tenants.isLoading && !tenants.error && !tenantRows.length && !tenantSearch && !selectedTenant ? (
@@ -303,7 +303,7 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
                   { label: t('supportPage.scope'), value: domainLabel('ReadOnly') },
                   { label: t('supportPage.expires'), value: format.duration(30, 'minute') }
                 ]} />
-                <Button startIcon={<Icon name="plus" />} onClick={requestGrant} disabled={!tenantId || !approvalRef.trim() || create.isPending} loading={create.isPending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>
+                <Button startIcon={<Icon name="plus" />} onClick={requestGrant} disabled={!tenantId || !approvalRef.trim() || create.isPending} loading={create.isPending} fullWidthOnMobile>
                   {t('supportPage.requestButton')}
                 </Button>
                 {create.error ? <LocalizedErrorState inline message={localizedOpsErrorMessage(create.error, t)} /> : null}
@@ -312,7 +312,7 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
           ) : null}
 
           {otherGrants.length ? (
-            <Card title={t('supportPage.accessRequests')} padding="small" sx={{ height: '100%' }}>
+            <Card title={t('supportPage.accessRequests')} padding="small" fill>
               {isMobile ? (
                 <Stack spacing={1.5} data-testid="support-mobile-other">
                   {otherGrants.map(grant => (
@@ -369,7 +369,7 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
         </Grid>
       ) : null}
 
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ justifyContent: 'space-between' }}>
+      <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
         <Button tone="neutral" disabled={!pagination.hasPrevious || grants.isFetching} onClick={pagination.previousPage}>{t('supportPage.previous')}</Button>
         <Text variant="caption">{t('supportPage.page', { page: pagination.page })}</Text>
         <Button tone="neutral" disabled={!grants.data?.next_cursor || grants.isFetching} onClick={() => pagination.nextPage(grants.data?.next_cursor ?? null)}>{t('supportPage.next')}</Button>
@@ -378,7 +378,7 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
       <ConfirmDialog
         open={Boolean(confirmation)}
         title={confirmTitle}
-        description={<Text component="span" sx={{ whiteSpace: 'pre-line' }}>{confirmDescription}</Text>}
+        description={<Text component="span" preserveLines>{confirmDescription}</Text>}
         confirmLabel={confirmTitle}
         cancelLabel={t('common.cancel')}
         tone={confirmation?.type === 'revoke' ? 'danger' : 'primary'}

@@ -153,7 +153,7 @@ export function LoginPage() {
     return <AuthLayout {...layout}>
       <Stack spacing={2.5}>
         <Stack direction="row" spacing={1.5} alignItems="center">
-          <Icon name="success" sx={{ color: 'success.main' }} />
+          <Icon name="success" tone="success" />
           <Text variant="h2">{t('auth.signedIn.title', { name: session.displayName })}</Text>
         </Stack>
         <Text color="text.secondary">{t('auth.signedIn.description')}</Text>
@@ -172,7 +172,7 @@ export function LoginPage() {
       <Stack spacing={2.5}>
         <Stack spacing={0.75}>
           <Stack direction="row" spacing={1} alignItems="center">
-            <Icon name="security" sx={{ color: 'primary.main' }} />
+            <Icon name="security" tone="primary" />
             <Text variant="h2">{t('auth.title')}</Text>
           </Stack>
           <Text color="text.secondary">{t('auth.intro')}</Text>
@@ -276,7 +276,7 @@ export function LoginPage() {
           size="large"
           loading={loading}
           aria-label={submitLabel}
-          sx={{ width: '100%' }}
+          fullWidth
           disabled={
             (mode === 'register' && (!displayName || !companyName || password.length < 10))
             || (mode === 'emergency' && (!tenantId || !credential || !purpose))

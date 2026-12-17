@@ -438,8 +438,8 @@ export function DeliveryPage() {
         {view === 'research' ? (
         <>
         <SectionHeader title={t('deliveryPage.researchFinding')} />
-        <Stack direction="row" spacing={2} wrap sx={{ alignItems: 'stretch' }}>
-          <Stack sx={{ flex: '1 1 420px' }}>
+        <Stack direction="row" spacing={2} wrap alignItems="stretch">
+          <Stack flex="1 1 420px">
             <Card>
               <FormField label={t('deliveryPage.claim')}>
                 <TextInput value={claim} onChange={setClaim} placeholder={t('deliveryPage.usersNeedDeterministicApproval')} disabled={writeDisabled} />
@@ -473,7 +473,7 @@ export function DeliveryPage() {
               <LocalizedMutationFeedback mutation={addFinding} successMessage={t('deliveryPage.researchFindingAdded')} />
             </Card>
           </Stack>
-          <Stack sx={{ flex: '1 1 420px' }}>
+          <Stack flex="1 1 420px">
             <Card title={t('deliveryPage.requirement')} headingLevel="h3">
               <FormField label={t('common.title')}>
                 <TextInput value={title} onChange={setTitle} placeholder={t('deliveryPage.approvalDecisionFlow')} disabled={writeDisabled} />
@@ -516,8 +516,8 @@ export function DeliveryPage() {
           </Stack>
         </Stack>
         <SectionHeader title={t('deliveryPage.productBrief')} />
-        <Stack direction="row" spacing={2} wrap sx={{ alignItems: 'stretch' }}>
-          <Stack sx={{ flex: '1 1 420px' }}>
+        <Stack direction="row" spacing={2} wrap alignItems="stretch">
+          <Stack flex="1 1 420px">
             <Card>
               <FormField label={t('deliveryPage.briefTitle')}>
                 <TextInput value={briefTitle} onChange={setBriefTitle} disabled={writeDisabled} />
@@ -544,7 +544,7 @@ export function DeliveryPage() {
               <LocalizedMutationFeedback mutation={createBrief} successMessage={t('deliveryPage.productBriefCreated')} />
             </Card>
           </Stack>
-          <Stack sx={{ flex: '1 1 420px' }}>
+          <Stack flex="1 1 420px">
             <Card title={t('deliveryPage.goNoGoDecision')} headingLevel="h3">
               <Select
                 label={t('deliveryPage.brief')}
@@ -800,22 +800,22 @@ export function DeliveryPage() {
           />
 
           <Stack direction="row" spacing={2} wrap>
-            <Stack sx={{ flex: '1 1 180px' }}>
+            <Stack flex="1 1 180px">
               <FormField label={t('deliveryPage.functionalScore')}>
                 <TextInput value={functionalScore} onChange={setFunctionalScore} disabled={writeDisabled} />
               </FormField>
             </Stack>
-            <Stack sx={{ flex: '1 1 180px' }}>
+            <Stack flex="1 1 180px">
               <FormField label={t('deliveryPage.usabilityScore')}>
                 <TextInput value={usabilityScore} onChange={setUsabilityScore} disabled={writeDisabled} />
               </FormField>
             </Stack>
-            <Stack sx={{ flex: '1 1 180px' }}>
+            <Stack flex="1 1 180px">
               <FormField label={t('deliveryPage.designScore')}>
                 <TextInput value={designScore} onChange={setDesignScore} disabled={writeDisabled} />
               </FormField>
             </Stack>
-            <Stack sx={{ flex: '1 1 180px' }}>
+            <Stack flex="1 1 180px">
               <FormField label={t('deliveryPage.accessibilityScore')}>
                 <TextInput value={accessibilityScore} onChange={setAccessibilityScore} disabled={writeDisabled} />
               </FormField>
@@ -833,8 +833,8 @@ export function DeliveryPage() {
           <LocalizedMutationFeedback mutation={acceptance} successMessage={t('deliveryPage.acceptanceReportSubmitted')} />
         </Card>
         <SectionHeader title={t('common.release')} />
-        <Stack direction="row" spacing={2} wrap sx={{ alignItems: 'stretch' }}>
-          <Stack sx={{ flex: '1 1 420px' }}>
+        <Stack direction="row" spacing={2} wrap alignItems="stretch">
+          <Stack flex="1 1 420px">
             <Card>
               <FormField label={t('common.version')}>
                 <TextInput value={version} onChange={setVersion} disabled={writeDisabled} />
@@ -884,7 +884,7 @@ export function DeliveryPage() {
               <LocalizedMutationFeedback mutation={observe} successMessage={t('deliveryPage.releaseObservationRecorded')} />
             </Card>
           </Stack>
-          <Stack sx={{ flex: '1 1 420px' }}>
+          <Stack flex="1 1 420px">
             <Card title={t('deliveryPage.evidenceSummary')} headingLevel="h3">
               <LocalizedDataTable
                 rows={state.releases ?? []}

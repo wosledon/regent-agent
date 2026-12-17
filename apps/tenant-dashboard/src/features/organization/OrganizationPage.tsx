@@ -199,7 +199,7 @@ export function OrganizationPage() {
             {charterTemplates.isLoading ? <LocalizedLoadingState label={t('organizationPage.loadingCharterTemplates')} />
               : charterTemplates.error ? <LocalizedErrorState error={charterTemplates.error} onRetry={() => void charterTemplates.refetch()} />
                 : <Stack direction="row" wrap spacing={1.5} alignItems="center">
-                  <Stack sx={{ flex: '1 1 220px' }}>
+                  <Stack flex="1 1 220px">
                     <Select label={t('organizationPage.charterTemplate')} value={charterTemplate} onChange={setCharterTemplate} options={(charterTemplates.data ?? []).map(template => ({ value: template.id ?? '', label: template.name ?? '' }))} disabled={!canWriteTenant} />
                   </Stack>
                   <Button tone="secondary" disabled={!canWriteTenant || !charterTemplates.data?.some(template => template.id === charterTemplate)} onClick={() => { if (canWriteTenant) setCharterDraft(charterTemplates.data?.find(template => template.id === charterTemplate)?.charter ?? null); }}>{t('organizationPage.applyTemplate')}</Button>

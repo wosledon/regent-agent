@@ -70,7 +70,7 @@ export function CoordinationPanel({ employees }: CoordinationPanelProps) {
           handoffs: localizedCount(t, format, 'collaborationPage.handoffCount', counts.handoff),
           interrupts: localizedCount(t, format, 'collaborationPage.interruptCount', counts.interrupt)
         })}</Text>}>
-          <Stack sx={{ width: { xs: '100%', sm: 220 } }}>
+          <Stack width={{ xs: '100%', sm: 220 }}>
             <Select label={t('collaborationPage.coordinationKind')} value={kind} onChange={setKind} options={[
               { value: 'all', label: t('collaborationPage.allKinds') },
               { value: 'Delegation', label: t('collaborationPage.delegations') },
@@ -79,7 +79,7 @@ export function CoordinationPanel({ employees }: CoordinationPanelProps) {
               { value: 'Interrupt', label: t('collaborationPage.interrupts') }
             ]} />
           </Stack>
-          <Stack sx={{ width: { xs: '100%', sm: 220 } }}>
+          <Stack width={{ xs: '100%', sm: 220 }}>
             <Select label={t('collaborationPage.coordinationStatus')} value={status} onChange={setStatus} options={[
               { value: 'all', label: t('collaborationPage.allStatuses') },
               { value: 'Proposed', label: t('collaborationPage.proposed') },
@@ -121,12 +121,12 @@ function CoordinationCard({ item, employeeName }: { item: TaskCoordination; empl
   const requester = employeeName(item.requesterEmployeeId);
   const target = employeeName(item.targetEmployeeId);
   return (
-    <Stack spacing={1.5} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 2, minWidth: 0, bgcolor: 'background.paper' }}>
+    <Stack spacing={1.5} padding={2} border="all" radius="medium" background="surface">
       <Stack direction="row" wrap spacing={1} alignItems="center">
         <Text variant="h3">{domainLabel(item.kind)}</Text>
         <StatusChip label={domainLabel(item.status)} tone={coordinationTone(item.status)} />
         <StatusChip label={domainLabel(item.priority)} tone={item.priority === 'P0' ? 'error' : 'info'} />
-        <Text variant="caption" sx={{ ml: 'auto' }}>{t('collaborationPage.v', { value0: format.dateTime(item.updatedAt), value1: format.number(toFiniteNumber(item.version)) })}</Text>
+        <Text variant="caption" push>{t('collaborationPage.v', { value0: format.dateTime(item.updatedAt), value1: format.number(toFiniteNumber(item.version)) })}</Text>
       </Stack>
       <Text variant="bodyStrong">{item.summary}</Text>
       <Stack direction="row" spacing={1.5} wrap alignItems="center">
@@ -134,7 +134,7 @@ function CoordinationCard({ item, employeeName }: { item: TaskCoordination; empl
           <Avatar name={requester} size="small" />
           <Text variant="caption">{requester}</Text>
         </Stack>
-        <Icon name="chevronRight" sx={{ color: 'text.disabled' }} />
+        <Icon name="chevronRight" color="disabled" />
         <Stack direction="row" spacing={1} alignItems="center">
           <Avatar name={target} size="small" />
           <Text variant="caption">{target}</Text>
@@ -144,14 +144,14 @@ function CoordinationCard({ item, employeeName }: { item: TaskCoordination; empl
         <Text variant="caption">{t('collaborationPage.task', { value0: requester, value1: target, value2: item.taskId })}</Text>
         {item.deadline ? <Text variant="caption">{t('collaborationPage.deadline', { value0: format.dateTime(item.deadline) })}</Text> : null}
       </Stack>
-      <Stack spacing={0.5} sx={{ p: 1.5, bgcolor: 'background.default', border: 1, borderColor: 'divider', borderRadius: 1 }}>
+      <Stack spacing={0.5} padding={1.5} background="canvas" border="all" radius="small">
         <Text variant="caption" color="text.secondary">{t('common.task')}</Text>
-        <Text component="pre" variant="mono" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', m: 0 }}>{details}</Text>
+        <Text component="pre" variant="mono" preserveLines wrapAnywhere margin={0}>{details}</Text>
       </Stack>
       {response ? (
-        <Stack spacing={0.5} sx={{ p: 1.5, bgcolor: 'background.default', border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Stack spacing={0.5} padding={1.5} background="canvas" border="all" radius="small">
           <Text variant="caption" color="text.secondary">{t('common.evidence')}</Text>
-          <Text component="pre" variant="mono" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', m: 0 }}>{response}</Text>
+          <Text component="pre" variant="mono" preserveLines wrapAnywhere margin={0}>{response}</Text>
         </Stack>
       ) : null}
     </Stack>

@@ -46,7 +46,7 @@ export function NotificationsPage() {
               id: 'actions',
               header: t('common.actions'),
               align: 'right',
-              render: item => <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+              render: item => <Stack direction="row" spacing={1} justifyContent="flex-end">
                 <Button tone="neutral" size="small" onClick={() => action.mutate({ id: item.id, verb: 'acknowledge' })} loading={action.isPending && action.variables?.id === item.id && action.variables.verb === 'acknowledge'}>{t('governancePage.acknowledge')}</Button>
                 <Button tone="neutral" size="small" onClick={() => action.mutate({ id: item.id, verb: 'archive' })} loading={action.isPending && action.variables?.id === item.id && action.variables.verb === 'archive'}>{t('common.archive')}</Button>
               </Stack>

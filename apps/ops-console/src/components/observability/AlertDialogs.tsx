@@ -31,8 +31,8 @@ export function AlertResolutionDialog({ alert, pending, error, onClose, onConfir
   return <OperationsDialog open title={t('observabilityPage.resolveAlertTitle', { slo: alert.sloName })}
     description={t('observabilityPage.resolveAlertImpact', { impact: alert.message })} loading={pending} onClose={onClose}
     actions={<>
-      <Button tone="neutral" onClick={onClose} disabled={pending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('common.cancel')}</Button>
-      <Button tone="danger" onClick={submit} disabled={Boolean(validation)} loading={pending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.confirmResolve')}</Button>
+      <Button tone="neutral" onClick={onClose} disabled={pending} fullWidthOnMobile>{t('common.cancel')}</Button>
+      <Button tone="danger" onClick={submit} disabled={Boolean(validation)} loading={pending} fullWidthOnMobile>{t('observabilityPage.confirmResolve')}</Button>
     </>}>
     <DetailList dense columns={2} items={[
       { label: t('observabilityPage.level'), value: domainLabel(alert.level) },
@@ -71,8 +71,8 @@ export function SilenceDialog({ alert, pending, error, onClose, onConfirm }: Sil
   return <OperationsDialog open title={t('observabilityPage.silenceTitle', { slo: alert.sloName })}
     description={t('observabilityPage.silenceConfirmation', { fingerprint: alert.fingerprint, duration: format.duration(Number(minutes), 'minute') })}
     loading={pending} onClose={onClose} actions={<>
-      <Button tone="neutral" onClick={onClose} disabled={pending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('common.cancel')}</Button>
-      <Button tone="primary" onClick={submit} disabled={Boolean(validation)} loading={pending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.confirmSilence')}</Button>
+      <Button tone="neutral" onClick={onClose} disabled={pending} fullWidthOnMobile>{t('common.cancel')}</Button>
+      <Button tone="primary" onClick={submit} disabled={Boolean(validation)} loading={pending} fullWidthOnMobile>{t('observabilityPage.confirmSilence')}</Button>
     </>}>
     <DetailList dense columns={2} items={[
       { label: t('observabilityPage.tenant'), value: alert.tenantId || t('common.notProvided') },
@@ -110,12 +110,12 @@ export function AlertDetailDialog({
   const format = useOpsFormatter();
   const nullable = (value: string | null) => value ?? t('common.notProvided');
   return <OperationsDialog open wide title={alert.sloName} onClose={onClose} actions={<>
-    <Button tone="neutral" onClick={onClose} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('common.cancel')}</Button>
+    <Button tone="neutral" onClick={onClose} fullWidthOnMobile>{t('common.cancel')}</Button>
     {canWrite && alert.status !== 'Resolved' ? <>
       <Button tone="secondary" onClick={onAcknowledge} disabled={alert.status === 'Acknowledged' || alert.status === 'Silenced' || acknowledgePending}
-        loading={acknowledgePending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.acknowledge')}</Button>
-      <Button tone="primary" onClick={onSilence} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.silence')}</Button>
-      <Button tone="danger" onClick={onResolve} disabled={resolvePending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.resolve')}</Button>
+        loading={acknowledgePending} fullWidthOnMobile>{t('observabilityPage.acknowledge')}</Button>
+      <Button tone="primary" onClick={onSilence} fullWidthOnMobile>{t('observabilityPage.silence')}</Button>
+      <Button tone="danger" onClick={onResolve} disabled={resolvePending} fullWidthOnMobile>{t('observabilityPage.resolve')}</Button>
     </> : null}
   </>}>
     <Stack direction="row" spacing={1} wrap>
@@ -140,7 +140,7 @@ export function AlertDetailDialog({
     ]} />
     <Stack spacing={1}>
       <Text variant="h3">{t('observabilityPage.historyTitle')}</Text>
-      {alert.history.length ? alert.history.map((entry, index) => <Stack key={`${entry.at}-${entry.action}-${index}`} spacing={0.5} sx={{ borderLeft: 2, borderColor: 'divider', pl: 1.5 }}>
+      {alert.history.length ? alert.history.map((entry, index) => <Stack key={`${entry.at}-${entry.action}-${index}`} spacing={0.5} border="left" paddingLeft={1.5}>
         <Text variant="caption">{format.dateTime(entry.at)} · {entry.actor} · {domainLabel(entry.action)} · {domainLabel(entry.status)}</Text>
         {entry.message ? <Text variant="body">{entry.message}</Text> : null}
         {entry.request_id ? <Text variant="caption">{t('observabilityPage.requestIdValue', { id: entry.request_id })}</Text> : null}

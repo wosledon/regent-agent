@@ -102,7 +102,7 @@ function ProjectTransitionCard({ projectId, projectName, currentStage }: { proje
     <Card title={t('projectsPage.projectState')} headingLevel="h2">
       <Stack spacing={2}>
         <Stack direction="row" spacing={2} wrap>
-          <Stack sx={{ flex: '1 1 220px' }}>
+          <Stack flex="1 1 220px">
             <Select
               label={t('common.stage')}
               value={stage}
@@ -113,7 +113,7 @@ function ProjectTransitionCard({ projectId, projectName, currentStage }: { proje
               ]}
             />
           </Stack>
-          <Stack sx={{ flex: '2 1 360px' }}>
+          <Stack flex="2 1 360px">
             <FormField label={t('common.evidence')}>
               <TextInput value={evidence} onChange={setEvidence} multiline minRows={2} />
             </FormField>

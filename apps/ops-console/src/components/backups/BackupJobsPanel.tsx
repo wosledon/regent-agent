@@ -27,7 +27,6 @@ export function BackupJobsPanel({ jobs, profileId, canRun, canWrite, isMobile, i
   const domainLabel = useDomainLabels();
   const format = useOpsFormatter();
   const rows = jobs.data?.items ?? [];
-  const actionStyle = isMobile ? { width: '100%', minHeight: 44 } : undefined;
   const snapshot = (value: string | null) => value && Number.isFinite(Date.parse(value)) ? format.dateTime(value) : t('common.notProvided');
   const columns = [
     { id: 'set', header: t('backupsPage.backupSet'), render: (row: typeof rows[number]) => row.backupSetId ?? t('common.notProvided') },
@@ -73,7 +72,7 @@ export function BackupJobsPanel({ jobs, profileId, canRun, canWrite, isMobile, i
   return <Card title={t('backupsPage.jobsTitle')} description={t('backupsPage.jobsProfileScope', { profile: profileId })}>
     <div data-testid="backup-jobs-panel">
       <Stack spacing={1.5}>
-        {canWrite ? <Button onClick={onRun} disabled={!canRun || jobs.isPlaceholderData || jobs.isFetching || isRunPending} loading={isRunPending} sx={actionStyle}>{t('backupsPage.runJobs')}</Button> : null}
+        {canWrite ? <Button onClick={onRun} disabled={!canRun || jobs.isPlaceholderData || jobs.isFetching || isRunPending} loading={isRunPending} fullWidth={isMobile}>{t('backupsPage.runJobs')}</Button> : null}
         {snapshotExpired ? <Text color="warning" variant="caption">{t('backupsPage.snapshotExpired')}</Text> : null}
         {jobs.isPlaceholderData ? <StatusChip label={t('backupsPage.updating')} tone="warning" /> : null}
         {jobs.error && jobs.data ? <LocalizedErrorState inline stale message={localizedOpsErrorMessage(jobs.error, t)} onRetry={() => void jobs.refetch()} /> : null}

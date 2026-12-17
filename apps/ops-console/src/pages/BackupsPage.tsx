@@ -238,7 +238,7 @@ function BackupsWorkspace({ operatorId, profile, canWrite, queryClient }: Backup
     <Grid columns={2}>
       <RestoreRequestCard operatorId={operatorId} profile={profile} coverage={coverage}
         canWrite={canWrite} isMobile={isMobile} isPending={request.isPending} error={request.error} success={request.isSuccess} onRequest={requestRestore} />
-      <Stack spacing={1} sx={{ minWidth: 0 }}>
+      <Stack spacing={1}>
         <RestoreJobsPanel restores={restores} profileId={profile.id} operatorId={operatorId} canWrite={canWrite} isMobile={isMobile}
           approvingId={approve.isPending ? approval?.job.id : undefined} snapshotExpired={restoresRecovery.snapshotExpired} onApprove={openApproval}
           pagination={{ page: restoresPagination.page, hasPrevious: restoresPagination.hasPrevious, onPrevious: previousRestoresPage, onNext: nextRestoresPage }} />

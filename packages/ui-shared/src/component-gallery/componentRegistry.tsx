@@ -27,8 +27,14 @@ import { TextInput } from '../components/TextInput';
 import { Timeline } from '../components/Timeline';
 import { TimelineEntry } from '../components/TimelineEntry';
 import { Tooltip } from '../components/Tooltip';
+import { CanvasSurface } from '../components/CanvasSurface';
+import { CheckboxField } from '../components/CheckboxField';
+import { FormGroup } from '../components/FormGroup';
+import { Surface } from '../components/Surface';
+import { AlertMessage, InlineLoading } from '../components/Feedback';
+import { ProgressBar, ScrollRegion, StatusDot } from '../components/DataVisuals';
 import { AuthLayoutDemo, LocaleSwitchDemo } from './authDemos';
-import { ConfirmDialogDemo, WorkspaceShellDemo } from './componentDemos';
+import { AppDialogDemo, ConfirmDialogDemo, DetailDrawerDemo, WorkspaceShellDemo } from './componentDemos';
 import type { ComponentRegistryEntry } from './registry';
 
 export const componentRegistry: ComponentRegistryEntry[] = [
@@ -68,5 +74,16 @@ export const componentRegistry: ComponentRegistryEntry[] = [
   { id: 'workspace-shell', name: 'WorkspaceShell', category: 'layout', description: 'Router-agnostic desktop sidebar, mobile drawer and top bar.', tags: ['layout', 'shell', 'navigation'], status: 'candidate', demo: WorkspaceShellDemo },
   { id: 'filter-bar', name: 'FilterBar', category: 'form-feedback', description: 'Responsive search and filter action row.', tags: ['filter', 'search', 'toolbar'], status: 'stable', demo: () => <FilterBar action={<Button tone="neutral">Reset</Button>}><TextInput placeholder="Search records" inputProps={{ 'aria-label': 'Search records' }} /><Select label="Status" value="all" options={[{ value: 'all', label: 'All' }, { value: 'active', label: 'Active' }]} onChange={() => undefined} /></FilterBar> },
   { id: 'confirm-dialog', name: 'ConfirmDialog', category: 'form-feedback', description: 'Accessible confirmation for risky or destructive actions.', tags: ['dialog', 'confirm', 'danger'], status: 'stable', demo: ConfirmDialogDemo },
-  { id: 'form-field', name: 'FormField', category: 'form-feedback', description: 'Label, input and hint wrapper.', tags: ['form', 'label'], status: 'stable', demo: () => <FormField label="Company name" hint="Visible to tenant members"><TextInput placeholder="Regent Company" /></FormField> }
+  { id: 'form-field', name: 'FormField', category: 'form-feedback', description: 'Label, input and hint wrapper.', tags: ['form', 'label'], status: 'stable', demo: () => <FormField label="Company name" hint="Visible to tenant members"><TextInput placeholder="Regent Company" /></FormField> },
+  { id: 'app-dialog', name: 'AppDialog', category: 'form-feedback', description: 'Consistent responsive dialog body and action area.', tags: ['dialog', 'modal', 'actions'], status: 'stable', demo: AppDialogDemo },
+  { id: 'detail-drawer', name: 'DetailDrawer', category: 'layout', description: 'Responsive evidence and detail drawer.', tags: ['drawer', 'details', 'evidence'], status: 'stable', demo: DetailDrawerDemo },
+  { id: 'checkbox-field', name: 'CheckboxField', category: 'form-feedback', description: 'Labeled acknowledgement checkbox with shared focus and touch styles.', tags: ['checkbox', 'form', 'acknowledgement'], status: 'stable', demo: () => <CheckboxField label="I saved the recovery codes" checked onChange={() => undefined} /> },
+  { id: 'form-group', name: 'FormGroup', category: 'form-feedback', description: 'Fieldset with shared spacing and atomic disabled state.', tags: ['form', 'fieldset', 'disabled'], status: 'stable', demo: () => <FormGroup><TextInput placeholder="Reason" inputProps={{ 'aria-label': 'Reason' }} /></FormGroup> },
+  { id: 'surface', name: 'Surface', category: 'layout', description: 'Semantic bounded panel with shared spacing, borders and backgrounds.', tags: ['surface', 'panel', 'layout'], status: 'stable', demo: () => <Surface padding={2} border="all" radius="medium" background="surface"><Text>Operational summary</Text></Surface> },
+  { id: 'alert-message', name: 'AlertMessage', category: 'form-feedback', description: 'Shared inline feedback with semantic tone and optional action.', tags: ['alert', 'feedback', 'error'], status: 'stable', demo: () => <AlertMessage tone="warning">Cached data is stale.</AlertMessage> },
+  { id: 'inline-loading', name: 'InlineLoading', category: 'form-feedback', description: 'Compact accessible loading feedback.', tags: ['loading', 'inline', 'feedback'], status: 'stable', demo: () => <InlineLoading label="Loading alerts" /> },
+  { id: 'scroll-region', name: 'ScrollRegion', category: 'layout', description: 'Bounded local scrolling for dense operational data.', tags: ['scroll', 'bounded', 'layout'], status: 'stable', demo: () => <ScrollRegion maxHeight={120} label="Recent activity"><Text>Alert one</Text><Text>Alert two</Text></ScrollRegion> },
+  { id: 'progress-bar', name: 'ProgressBar', category: 'data', description: 'Accessible normalized progress with semantic tone.', tags: ['progress', 'chart', 'status'], status: 'stable', demo: () => <ProgressBar label="Budget used" value={64} /> },
+  { id: 'status-dot', name: 'StatusDot', category: 'data', description: 'Consistent graph legend and live-status marker.', tags: ['status', 'legend', 'graph'], status: 'stable', demo: () => <Stack direction="row" alignItems="center" spacing={1}><StatusDot glow /><Text>Live</Text></Stack> },
+  { id: 'canvas-surface', name: 'CanvasSurface', category: 'data', description: 'Shared framed visualization with legend, toolbar and inspector footer.', tags: ['canvas', 'graph', 'toolbar'], status: 'stable', demo: () => <CanvasSurface label="Flow canvas" height={180} toolbar={<SemanticIconButton label="Refresh"><Icon name="refresh" /></SemanticIconButton>}><svg viewBox="0 0 320 180" width="100%" height="180" role="img" aria-label="Two connected steps"><path d="M70 90 H250" stroke="currentColor" /><circle cx="70" cy="90" r="28" fill="currentColor" /><circle cx="250" cy="90" r="28" fill="currentColor" /></svg></CanvasSurface> }
 ];

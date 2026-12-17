@@ -32,12 +32,12 @@ export function OverviewCard({ title, icon, tone = 'default', to, linkLabel, loa
       title={title}
       padding="small"
       tone={resolvedTone}
-      footer={<OperationsLink to={to} sx={{ minHeight: 44, width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{linkLabel} <Icon name="chevronRight" sx={{ fontSize: 14 }} /></OperationsLink>}
-      sx={{ height: '100%' }}
+      footer={<OperationsLink to={to} variant="action">{linkLabel} <Icon name="chevronRight" size={14} /></OperationsLink>}
+      fill
     >
       <Stack spacing={1.25}>
         <Stack direction="row" spacing={1} alignItems="center">
-          <Icon name={icon} sx={{ color: resolvedTone === 'default' ? 'text.secondary' : `${resolvedTone}.main` }} />
+          <Icon name={icon} tone={resolvedTone === 'default' ? 'secondary' : resolvedTone} />
           {loading ? <LocalizedLoadingState inline /> : <Text variant="metric">{value}</Text>}
         </Stack>
         {failed ? <LocalizedErrorState inline stale={Boolean(freshness.timestamp)}

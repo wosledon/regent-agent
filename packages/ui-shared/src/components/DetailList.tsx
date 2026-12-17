@@ -26,7 +26,8 @@ export function DetailList({ items, columns = 1, dense = false }: DetailListProp
         <Stack
           key={`${item.label}-${index}`}
           spacing={0.25}
-          sx={{ flex: columns === 4 ? '1 1 180px' : columns === 3 ? '1 1 220px' : columns === 2 ? '1 1 240px' : '1 1 100%', minWidth: 0, py: dense ? 1 : 1.5, borderBottom: index < items.length - 1 ? 1 : 0, borderColor: 'divider' }}
+          data-mobile-layout={columns > 1 ? 'natural-height' : undefined}
+          sx={{ flex: { xs: '0 0 auto', sm: columns === 4 ? '1 1 180px' : columns === 3 ? '1 1 220px' : columns === 2 ? '1 1 240px' : '1 1 100%' }, minWidth: 0, py: dense ? 1 : 1.5, borderBottom: index < items.length - 1 ? 1 : 0, borderColor: 'divider' }}
         >
           <Text variant="caption" color="text.secondary">{item.label}</Text>
           {typeof item.value === 'string' || typeof item.value === 'number'

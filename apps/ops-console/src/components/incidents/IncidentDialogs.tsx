@@ -86,8 +86,8 @@ export function IncidentResolutionDialog({ incident, pending, error, onClose, on
       loading={pending}
       onClose={onClose}
       actions={<>
-        <Button tone="neutral" onClick={onClose} disabled={pending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('common.cancel')}</Button>
-        <Button tone="danger" onClick={submit} disabled={!valid} loading={pending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('statusPage.confirmResolve')}</Button>
+        <Button tone="neutral" onClick={onClose} disabled={pending} fullWidthOnMobile>{t('common.cancel')}</Button>
+        <Button tone="danger" onClick={submit} disabled={!valid} loading={pending} fullWidthOnMobile>{t('statusPage.confirmResolve')}</Button>
       </>}
     >
       <DetailList dense columns={2} items={[
@@ -132,11 +132,11 @@ export function IncidentDetailDialog({
       title={incident.title}
       onClose={onClose}
       actions={<>
-        <Button tone="neutral" onClick={onClose} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('common.cancel')}</Button>
+        <Button tone="neutral" onClick={onClose} fullWidthOnMobile>{t('common.cancel')}</Button>
         {canWrite && incident.status !== 'Resolved' ? <>
           <Button tone="secondary" onClick={onAcknowledge} disabled={incident.status === 'Acknowledged' || acknowledgePending} loading={acknowledgePending}
-            sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('statusPage.acknowledge')}</Button>
-          <Button tone="danger" onClick={onResolve} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('statusPage.resolve')}</Button>
+            fullWidthOnMobile>{t('statusPage.acknowledge')}</Button>
+          <Button tone="danger" onClick={onResolve} fullWidthOnMobile>{t('statusPage.resolve')}</Button>
         </> : null}
       </>}
     >
@@ -159,7 +159,7 @@ export function IncidentDetailDialog({
       <Stack spacing={1}>
         <Text variant="h3">{t('statusPage.timelineTitle')}</Text>
         {incident.timeline.length ? incident.timeline.map((entry, index) => (
-          <Stack key={`${entry.at}-${entry.action}-${index}`} spacing={0.5} sx={{ borderLeft: 2, borderColor: 'divider', pl: 1.5 }}>
+          <Stack key={`${entry.at}-${entry.action}-${index}`} spacing={0.5} border="left" paddingLeft={1.5}>
             <Text variant="caption">{format.dateTime(entry.at)} · {entry.actor} · {domainLabel(entry.action)}</Text>
             <Text variant="body">{entry.message}</Text>
             {entry.request_id ? <Text variant="caption">{t('statusPage.requestIdValue', { id: entry.request_id })}</Text> : null}

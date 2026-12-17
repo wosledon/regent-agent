@@ -156,7 +156,7 @@ export function TenantsPage({ operatorId, canWrite = false }: { operatorId: stri
           placeholder={t('tenantsPage.search')}
           startAdornment={<Icon name="search" />}
           inputProps={{ 'aria-label': t('tenantsPage.search') }}
-          sx={{ width: { xs: '100%', sm: 280 } }}
+          width={{ xs: '100%', sm: 280 }}
         />
         <Select label={t('tenantsPage.status')} value={statusFilter} options={statusOptions} onChange={value => updateParams({ status: value || null })} />
         <Select label={t('tenantsPage.sort')} value={sort} options={sortOptions} onChange={value => updateParams({ sort: value })} />
@@ -188,7 +188,7 @@ export function TenantsPage({ operatorId, canWrite = false }: { operatorId: stri
                   </Stack>
                   <Text variant="caption">{t('tenantsPage.employees')} · {format.number(tenant.employees)} · {t('tenantsPage.runners')} · {format.number(tenant.runnerCount)}</Text>
                   <Stack spacing={1}>
-                    <Button tone="neutral" onClick={() => openTenantDetail(tenant.id)} sx={{ width: '100%', minHeight: 44 }}>
+                    <Button tone="neutral" onClick={() => openTenantDetail(tenant.id)} fullWidth>
                       {t('tenantsPage.details')}
                     </Button>
                     {canWrite ? (
@@ -197,7 +197,7 @@ export function TenantsPage({ operatorId, canWrite = false }: { operatorId: stri
                         disabled={tenantsUpdating || update.isPending}
                         loading={update.isPending && update.variables?.tenant.id === tenant.id}
                         onClick={() => openStatusChange(tenant, suspending ? 'Suspended' : 'Active')}
-                        sx={{ width: '100%', minHeight: 44 }}
+                        fullWidth
                       >
                         {suspending ? t('tenantsPage.suspend') : t('tenantsPage.activate')}
                       </Button>
@@ -260,7 +260,7 @@ export function TenantsPage({ operatorId, canWrite = false }: { operatorId: stri
         </Card>
       )}
 
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ justifyContent: 'space-between' }}>
+      <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
         <Button tone="neutral" disabled={!pagination.hasPrevious || tenants.isFetching} onClick={pagination.previousPage}>{t('tenantsPage.previous')}</Button>
         <Text variant="caption">{t('tenantsPage.page', { page: pagination.page })}</Text>
         <Button tone="neutral" disabled={!tenants.data?.next_cursor || tenants.isFetching} onClick={() => pagination.nextPage(tenants.data?.next_cursor ?? null)}>{t('tenantsPage.next')}</Button>

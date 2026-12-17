@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, Card, ConfirmDialog, ContentContainer, FormField, Grid, MetricCard,
+  Button, Card, ConfirmDialog, ContentContainer, FormField, FormGroup, Grid, MetricCard,
   PageHeader, SectionHeader, Select, SemanticLink, Stack, StatusChip, Text, TextInput, type ChipTone
 } from '@regent/ui-shared';
 import { LocalizedDataTable } from '../common/LocalizedDataTable';
@@ -149,7 +148,7 @@ export function PerformanceActionsPage() {
         {canReadEmployees && employees.error ? <LocalizedErrorState error={employees.error} onRetry={() => void employees.refetch()} /> : null}
         <Grid columns={2}>
           <Card title={t('performancePage.performAction')} description={t('performancePage.aIAssistedNonTerminationActionsHumanApprovedTerminationAndAppeals')} headingLevel="h2" padding="small" action={<StatusChip label={domainLabel(actionType)} tone={actionTone(actionType)} />}>
-            <Box component="fieldset" disabled={actionFormDisabled} sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}>
+            <FormGroup disabled={actionFormDisabled}>
               <Grid columns={2}>
                 <Select label={t('common.employeeID')} value={actionEmployeeId} onChange={setActionEmployeeId} disabled={actionFormDisabled || perform.isPending} options={employeeOptions} searchable />
                 <Select label={t('common.action')} value={actionType} onChange={setActionType} disabled={actionFormDisabled || perform.isPending} options={['Coaching', 'Transfer', 'Demotion', 'Freeze', 'Terminate', 'Reinstate'].map(value => ({ value, label: domainLabel(value) }))} />
@@ -160,10 +159,10 @@ export function PerformanceActionsPage() {
                 <Button tone={actionType === 'Terminate' ? 'danger' : 'primary'} onClick={() => { if (canPerformAction) setActionConfirmOpen(true); }} disabled={executeDisabled} loading={perform.isPending}>{t('performancePage.executeAction')}</Button>
                 {actionConfirmOpen ? null : performFeedback}
               </Stack>
-            </Box>
+            </FormGroup>
           </Card>
           <Card title={t('performancePage.employeeImprovementProposal')} headingLevel="h2" padding="small" action={<StatusChip label={domainLabel(category)} tone="info" />}>
-            <Box component="fieldset" disabled={improvementFormDisabled} sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}>
+            <FormGroup disabled={improvementFormDisabled}>
               <Grid columns={2}>
                 <Select label={t('common.employeeID')} value={improvementEmployeeId} onChange={setImprovementEmployeeId} disabled={improvementFormDisabled || propose.isPending} options={employeeOptions} searchable />
                 <Select label={t('common.category')} value={category} onChange={setCategory} disabled={improvementFormDisabled || propose.isPending} options={['process', 'skill', 'tool', 'model', 'organization'].map(value => ({ value, label: domainLabel(value) }))} />
@@ -174,7 +173,7 @@ export function PerformanceActionsPage() {
                 <Button tone="secondary" onClick={() => { if (canWriteTenant) propose.mutate(); }} disabled={!canWriteTenant || !validImprovementEmployee || !summary.trim() || !benefit.trim() || propose.isPending} loading={propose.isPending}>{t('performancePage.submitProposal')}</Button>
                 <LocalizedMutationFeedback mutation={propose} successMessage={t('performancePage.improvementProposed')} />
               </Stack>
-            </Box>
+            </FormGroup>
           </Card>
         </Grid>
         <SectionHeader title={t('performancePage.actionsAndAppeals')} action={<StatusChip label={format.number(actionRows.length)} tone="neutral" />} />
@@ -188,7 +187,7 @@ export function PerformanceActionsPage() {
             columns={[
               { id: 'employee', header: t('performancePage.employee'), render: row => <SemanticLink href={`/organization/employees/${row.employeeId}`}><Text variant="bodyStrong">{row.employeeId}</Text></SemanticLink> },
               { id: 'action', header: t('common.action'), render: row => <StatusChip label={domainLabel(row.actionType)} tone={actionTone(row.actionType)} /> },
-              { id: 'reason', header: t('common.reason'), render: row => <Text sx={{ minWidth: 220, whiteSpace: 'pre-wrap' }}>{row.reason}</Text> },
+              { id: 'reason', header: t('common.reason'), render: row => <Text minWidth={220} preserveLines>{row.reason}</Text> },
               { id: 'approval', header: t('performancePage.bossApprovalID'), render: row => row.approvalId ? <Text variant="mono">{row.approvalId}</Text> : t('common.notAvailable') },
               { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone={row.status === 'Completed' ? 'success' : 'info'} /> },
               { id: 'appeal', header: t('common.appeal'), render: row => <StatusChip label={domainLabel(row.appealStatus)} tone={appealTone(row.appealStatus)} /> },
@@ -213,8 +212,8 @@ export function PerformanceActionsPage() {
             columns={[
               { id: 'employee', header: t('performancePage.employee'), render: row => <SemanticLink href={`/organization/employees/${row.employeeId}`}><Text variant="bodyStrong">{row.employeeId}</Text></SemanticLink> },
               { id: 'category', header: t('common.category'), render: row => domainLabel(row.category) },
-              { id: 'summary', header: t('common.summary'), render: row => <Text sx={{ minWidth: 240, whiteSpace: 'pre-wrap' }}>{row.summary}</Text> },
-              { id: 'benefit', header: t('performancePage.expectedBenefit'), render: row => <Text sx={{ minWidth: 200, whiteSpace: 'pre-wrap' }}>{row.expectedBenefit}</Text> },
+              { id: 'summary', header: t('common.summary'), render: row => <Text minWidth={240} preserveLines>{row.summary}</Text> },
+              { id: 'benefit', header: t('performancePage.expectedBenefit'), render: row => <Text minWidth={200} preserveLines>{row.expectedBenefit}</Text> },
               { id: 'status', header: t('common.status'), render: row => <StatusChip label={domainLabel(row.status)} tone={improvementTone(row.status)} /> },
               { id: 'actions', header: t('common.actions'), render: row => row.status === 'Proposed' ? <Stack direction="row" spacing={1}>
                 <Button size="small" tone="secondary" disabled={!canWriteTenant || reviewImprovement.isPending} onClick={() => { if (canWriteTenant) { setImprovementReview({ id: row.id, employeeId: row.employeeId, approved: true }); setImprovementNote(''); } }}>{t('common.approve')}</Button>
@@ -227,7 +226,7 @@ export function PerformanceActionsPage() {
         <ConfirmDialog
           open={actionConfirmOpen && canPerformAction}
           title={t('performancePage.executeAction')}
-          description={actionType === 'Terminate' ? <Text component="span" sx={{ whiteSpace: 'pre-line' }}>{t('performancePage.confirmTerminate', { employeeId: actionEmployeeId, approvalId, reason: reason.trim() })}</Text> : `${domainLabel(actionType)} · ${actionEmployeeId}\n${reason.trim()}`}
+          description={actionType === 'Terminate' ? <Text component="span" preserveLines>{t('performancePage.confirmTerminate', { employeeId: actionEmployeeId, approvalId, reason: reason.trim() })}</Text> : `${domainLabel(actionType)} · ${actionEmployeeId}\n${reason.trim()}`}
           confirmLabel={t('performancePage.executeAction')}
           cancelLabel={t('common.cancel')}
           tone={actionType === 'Terminate' || actionType === 'Demotion' ? 'danger' : 'primary'}

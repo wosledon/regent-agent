@@ -246,7 +246,7 @@ export function RuntimePolicyPage() {
         {view === 'budget' ? (
         <>
         <Stack direction="row" spacing={3} wrap alignItems="flex-start">
-          <Stack sx={{ flex: '2 1 620px', minWidth: 0 }}>
+          <Stack flex="2 1 620px">
             <Card title={t('runtimePolicyPage.costLedger')} padding="small">
               <Grid columns={2}>
                 <FormField label={t('runtimePolicyPage.sourceEventID')}>
@@ -287,7 +287,7 @@ export function RuntimePolicyPage() {
               />
             </Card>
           </Stack>
-          <Stack sx={{ flex: '1 1 320px', minWidth: 0 }}>
+          <Stack flex="1 1 320px">
             <Card title={t('runtimePolicyPage.originalCurrencyTotals')} padding="small">
               <LocalizedDataTable
                 rows={summary.data?.totals ?? []}

@@ -3,8 +3,9 @@ import { IconButton as MuiIconButton } from '@mui/material';
 
 export interface SemanticIconButtonProps extends IconButtonProps {
   label: string;
+  tooltip?: string;
 }
 
-export function SemanticIconButton({ label, children, ...props }: SemanticIconButtonProps) {
-  return <MuiIconButton aria-label={label} {...props}>{children}</MuiIconButton>;
+export function SemanticIconButton({ label, tooltip, children, ...props }: SemanticIconButtonProps) {
+  return <MuiIconButton aria-label={label} title={tooltip} {...props}>{children}</MuiIconButton>;
 }

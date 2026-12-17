@@ -284,7 +284,7 @@ describe('OverviewPage', () => {
     expect(screen.getByRole('link', { name: /Platform/ })).toHaveAttribute('href', '/platform#incidents');
     expect(screen.getByRole('link', { name: /Observability/ })).toHaveAttribute('href', '/observability#alerts');
     for (const testId of ['overview-platform', 'overview-alerts', 'overview-approvals', 'overview-backups', 'overview-tenants']) {
-      expect(screen.getByTestId(testId).parentElement).toHaveClass('MuiGrid-grid-xs-12');
+      expect(screen.getByTestId(testId).parentElement).toHaveStyle({ display: 'grid' });
       for (const link of within(screen.getByTestId(testId)).getAllByRole('link')) expect(link).toHaveStyle({ minHeight: '44px', width: '100%' });
     }
     expect(screen.queryByRole('link', { name: /Resources/i })).not.toBeInTheDocument();

@@ -25,7 +25,7 @@ export function AuditList({ rows, isMobile, updating, hasFilters, onOpen }: Audi
     size={mobile ? 'medium' : 'small'}
     disabled={updating}
     onClick={() => onOpen(row.id)}
-    sx={mobile ? { width: '100%', minHeight: 44 } : undefined}
+    fullWidth={mobile}
   >
     {t('auditPage.details')}
   </Button>;
@@ -41,7 +41,7 @@ export function AuditList({ rows, isMobile, updating, hasFilters, onOpen }: Audi
   if (isMobile) {
     return <div data-testid="audit-mobile-list">
       <Stack spacing={1.5}>
-        {rows.map(row => <Card key={row.id} padding="small" sx={{ minWidth: 0 }}>
+        {rows.map(row => <Card key={row.id} padding="small">
         <Stack spacing={1.25}>
           <DetailList dense columns={1} items={[
             { label: t('auditPage.time'), value: format.dateTime(row.created_at) },
@@ -68,10 +68,10 @@ export function AuditList({ rows, isMobile, updating, hasFilters, onOpen }: Audi
     minWidth={1180}
     columns={[
       { id: 'time', header: t('auditPage.time'), render: row => format.dateTime(row.created_at) },
-      { id: 'operator', header: t('auditPage.operator'), render: row => <Text variant="mono" sx={{ overflowWrap: 'anywhere' }}>{value(row.operator_id)}</Text> },
-      { id: 'action', header: t('auditPage.action'), render: row => <Text variant="mono" sx={{ overflowWrap: 'anywhere' }}>{value(row.action)}</Text> },
-      { id: 'target', header: t('auditPage.target'), render: row => <Text variant="mono" sx={{ overflowWrap: 'anywhere' }}>{value(row.target)}</Text> },
-      { id: 'request', header: t('auditPage.requestId'), render: row => <Text variant="mono" sx={{ overflowWrap: 'anywhere' }}>{value(row.request_id)}</Text> },
+      { id: 'operator', header: t('auditPage.operator'), render: row => <Text variant="mono" wrapAnywhere>{value(row.operator_id)}</Text> },
+      { id: 'action', header: t('auditPage.action'), render: row => <Text variant="mono" wrapAnywhere>{value(row.action)}</Text> },
+      { id: 'target', header: t('auditPage.target'), render: row => <Text variant="mono" wrapAnywhere>{value(row.target)}</Text> },
+      { id: 'request', header: t('auditPage.requestId'), render: row => <Text variant="mono" wrapAnywhere>{value(row.request_id)}</Text> },
       { id: 'transition', header: t('auditPage.transition'), render: row => transition(row) },
       { id: 'reason', header: t('auditPage.reasonRecorded'), render: row => row.reason_recorded ? t('common.yes') : t('common.no') },
       { id: 'actions', header: t('auditPage.actions'), align: 'right', render: row => detailButton(row) }

@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Drawer } from '@mui/material';
 import {
-  Avatar, Card, DetailList, EmptyState, Icon, SemanticIconButton, SemanticLink,
+  Avatar, Card, DetailDrawer, DetailList, EmptyState, Icon, SemanticIconButton, SemanticLink,
   Stack, StatusChip, Text, Timeline
 } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
@@ -53,18 +52,13 @@ export function TracePanel({ node: sourceNode, employees, onClose }: TracePanelP
   const traceFreshness = collaborationFreshness(trace.data?.generatedAt);
 
   return (
-    <Drawer
-      anchor="right"
-      open={Boolean(node)}
-      onClose={onClose}
-      slotProps={{ paper: { sx: { width: { xs: '100%', sm: 640 }, p: 0, borderLeft: 1, borderColor: 'divider' } } }}
-    >
+    <DetailDrawer open={Boolean(node)} onClose={onClose} label={t('collaborationPage.traceableProcess')}>
       {node ? (
-        <Stack spacing={0} sx={{ minHeight: '100%' }}>
-          <Stack spacing={2} sx={{ p: 3, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <Stack spacing={0} minHeight="100%">
+          <Stack spacing={2} padding={3} border="bottom" background="surface">
             <Stack direction="row" spacing={2} alignItems="flex-start">
               <Avatar name={node.label} status={node.status} size="large" />
-              <Stack spacing={0.5} sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Stack spacing={0.5} flex="1">
                 <Text variant="h2">{node.label}</Text>
                 <Text variant="caption">{node.subtitle}</Text>
                 <Stack direction="row" spacing={1} wrap>
@@ -80,7 +74,7 @@ export function TracePanel({ node: sourceNode, employees, onClose }: TracePanelP
               {node.conversationId && canReadChat ? <SemanticLink href={`/messages?conversation=${node.conversationId}`}>{t('collaborationPage.openMessages')}</SemanticLink> : null}
             </Stack>
           </Stack>
-          <Stack spacing={3} sx={{ p: 3 }}>
+          <Stack spacing={3} padding={3}>
             <Card padding="small">
               <DetailList
                 columns={2}
@@ -153,7 +147,7 @@ export function TracePanel({ node: sourceNode, employees, onClose }: TracePanelP
           </Stack>
         </Stack>
       ) : null}
-    </Drawer>
+    </DetailDrawer>
   );
 }
 
@@ -162,7 +156,7 @@ function TraceMessageItem({ message, employeeName }: { message: ChatMessage; emp
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   return (
-    <Stack spacing={1} sx={{ p: 1.5, borderLeft: 3, borderColor: message.priority === 'P0' ? 'error.main' : 'primary.main', bgcolor: 'background.default', borderRadius: 1 }}>
+    <Stack spacing={1} padding={1.5} border="left" borderTone={message.priority === 'P0' ? 'error' : 'primary'} background="canvas" radius="small">
       <Stack direction="row" spacing={1} wrap alignItems="center">
         <Avatar name={message.sender} size="small" />
         <Text variant="h3">{message.sender}</Text>
@@ -173,7 +167,7 @@ function TraceMessageItem({ message, employeeName }: { message: ChatMessage; emp
       <Stack spacing={0.25}>
         {message.replyToMessageId ? <Text variant="caption">{t('collaborationPage.replyTo', { value0: message.replyToMessageId })}</Text> : null}
         {message.mentionedEmployeeIds.length ? <Text variant="caption">{t('collaborationPage.mentions', { value0: message.mentionedEmployeeIds.map(employeeName).join(', ') })}</Text> : null}
-        {message.evidenceRefs.length ? <Text variant="mono" sx={{ overflowWrap: 'anywhere' }}>{t('collaborationPage.evidence', { value0: message.evidenceRefs.join(', ') })}</Text> : null}
+        {message.evidenceRefs.length ? <Text variant="mono" wrapAnywhere>{t('collaborationPage.evidence', { value0: message.evidenceRefs.join(', ') })}</Text> : null}
       </Stack>
     </Stack>
   );

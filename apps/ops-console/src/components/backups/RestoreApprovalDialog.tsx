@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
+
 import { useTranslation } from 'react-i18next';
-import { Button, DetailList, FormField, Stack, Text, TextInput } from '@regent/ui-shared';
+import { AppDialog, Button, DetailList, FormField, Text, TextInput } from '@regent/ui-shared';
 import type { BackupJob, RestoreJob, RestoreVerificationMode } from '../../lib/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { localizedOpsErrorMessage } from '../../lib/errorMessages';
@@ -33,7 +33,7 @@ function hasNonBlankText(value: string | null | undefined): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-export function RestoreApprovalDialog({ approval, jobs, operatorId, isMobile, pending, evidencePending, evidenceError, error, onClose, onConfirm }: RestoreApprovalDialogProps) {
+export function RestoreApprovalDialog({ approval, jobs, operatorId, pending, evidencePending, evidenceError, error, onClose, onConfirm }: RestoreApprovalDialogProps) {
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   const format = useOpsFormatter();
@@ -64,7 +64,6 @@ export function RestoreApprovalDialog({ approval, jobs, operatorId, isMobile, pe
   const errorMessage = errorCode === 'SELF_APPROVAL_FORBIDDEN' ? t('backupsPage.selfApprovalExplanation')
     : errorCode === 'IDEMPOTENCY_CONFLICT' ? t('backupsPage.approvalAttemptConflict') : localizedOpsErrorMessage(error, t);
   const evidenceBlocked = !evidence.complete || evidencePending || Boolean(evidenceError);
-  const actionStyle = isMobile ? { width: '100%', minHeight: 44 } : undefined;
   const confirm = () => {
     if (!canConfirm) return;
     if (reconciliation) {
@@ -75,10 +74,10 @@ export function RestoreApprovalDialog({ approval, jobs, operatorId, isMobile, pe
     onConfirm({ resolution: resolution.trim(), evidenceRef: evidenceRef.trim(), verificationMode: 'isolated-manifest' });
   };
 
-  return <Dialog open onClose={pending ? undefined : onClose} fullWidth maxWidth="sm" aria-labelledby="restore-approval-title" data-testid="restore-approval-dialog">
-    <DialogTitle id="restore-approval-title">{t(reconciliation ? 'backupsPage.reconcileRestore' : 'backupsPage.approveRestore')}</DialogTitle>
-    <DialogContent>
-      <Stack spacing={2} sx={{ pt: 0.5 }}>
+  return <AppDialog open title={t(reconciliation ? 'backupsPage.reconcileRestore' : 'backupsPage.approveRestore')} onClose={onClose} loading={pending} width="medium" testId="restore-approval-dialog" actions={<>
+    <Button tone="neutral" onClick={onClose} disabled={pending}>{t('common.cancel')}</Button>
+    <Button tone="danger" onClick={confirm} disabled={!canConfirm} loading={pending}>{t(reconciliation ? 'backupsPage.reconcileRestore' : 'backupsPage.approveRestore')}</Button>
+  </>}>
         <DetailList dense columns={2} items={[
           { label: t('backupsPage.requester'), value: approval.requester },
           { label: t('backupsPage.approver'), value: approval.approver || t('common.notProvided') },
@@ -110,13 +109,5 @@ export function RestoreApprovalDialog({ approval, jobs, operatorId, isMobile, pe
           <TextInput value={!reconciliation || originalVerificationMode === 'isolated-manifest' ? t('backupsPage.verificationModeValue') : t('common.notProvided')} disabled inputProps={{ 'aria-label': t('backupsPage.verificationMode') }} />
         </FormField>
         {error ? <LocalizedErrorState inline message={errorMessage} /> : null}
-      </Stack>
-    </DialogContent>
-    <DialogActions sx={{ px: 3, pb: 2.5 }}>
-      <Stack direction={isMobile ? 'column' : 'row'} spacing={1} sx={{ width: isMobile ? '100%' : 'auto' }}>
-        <Button tone="neutral" onClick={onClose} disabled={pending} sx={actionStyle}>{t('common.cancel')}</Button>
-        <Button tone="danger" onClick={confirm} disabled={!canConfirm} loading={pending} sx={actionStyle}>{t(reconciliation ? 'backupsPage.reconcileRestore' : 'backupsPage.approveRestore')}</Button>
-      </Stack>
-    </DialogActions>
-  </Dialog>;
+  </AppDialog>;
 }

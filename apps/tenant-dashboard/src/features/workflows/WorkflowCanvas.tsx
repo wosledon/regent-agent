@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Box, IconButton, Stack, Tooltip } from '@mui/material';
-import { Icon, Text, designTokens } from '@regent/ui-shared';
+import { Icon, SemanticIconButton, Stack, Surface, Text, Tooltip, designTokens } from '@regent/ui-shared';
 import { useTranslation } from 'react-i18next';
 import { useDomainLabels } from '../../lib/domainLabels';
 
@@ -37,22 +36,17 @@ export function WorkflowCanvas({ steps, currentStep }: WorkflowCanvasProps) {
 
   return (
     <Stack spacing={1.5}>
-      <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+      <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between" wrap>
         <Text variant="caption" color="text.secondary">{t('workflowsPage.canvasHint')}</Text>
         <Stack direction="row" spacing={0.5}>
-          <Tooltip title={t('common.zoomOut')}><IconButton aria-label={t('common.zoomOut')} onClick={() => setZoom(value => Math.max(0.6, value - 0.15))}><Box component="span" aria-hidden="true" sx={{ fontSize: 20, lineHeight: 1 }}>−</Box></IconButton></Tooltip>
-          <Tooltip title={t('common.zoomIn')}><IconButton aria-label={t('common.zoomIn')} onClick={() => setZoom(value => Math.min(1.6, value + 0.15))}><Icon name="plus" /></IconButton></Tooltip>
-          <Tooltip title={t('common.fit')}><IconButton aria-label={t('common.fit')} onClick={() => setZoom(1)}><Icon name="overview" /></IconButton></Tooltip>
+          <Tooltip title={t('common.zoomOut')}><SemanticIconButton label={t('common.zoomOut')} onClick={() => setZoom(value => Math.max(0.6, value - 0.15))}><Text component="span" variant="h3" aria-hidden="true">−</Text></SemanticIconButton></Tooltip>
+          <Tooltip title={t('common.zoomIn')}><SemanticIconButton label={t('common.zoomIn')} onClick={() => setZoom(value => Math.min(1.6, value + 0.15))}><Icon name="plus" /></SemanticIconButton></Tooltip>
+          <Tooltip title={t('common.fit')}><SemanticIconButton label={t('common.fit')} onClick={() => setZoom(1)}><Icon name="overview" /></SemanticIconButton></Tooltip>
         </Stack>
       </Stack>
-      <Box sx={{ overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.default' }}>
-        <svg
-          viewBox={`0 0 ${width / zoom} ${height / zoom}`} width="100%" height={Math.max(260, height / zoom)}
-          role="group" aria-label={t('workflowsPage.canvas')} style={{ minWidth: 680 / zoom, display: 'block' }}
-        >
-          <defs>
-            <marker id="workflow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill={designTokens.color.borderControl} /></marker>
-          </defs>
+      <Surface overflow="auto" border="all" radius="medium" background="canvas">
+        <svg viewBox={`0 0 ${width / zoom} ${height / zoom}`} width="100%" height={Math.max(260, height / zoom)} role="group" aria-label={t('workflowsPage.canvas')} style={{ minWidth: 680 / zoom, display: 'block' }}>
+          <defs><marker id="workflow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill={designTokens.color.borderControl} /></marker></defs>
           {steps.slice(0, -1).map((step, index) => {
             const from = position(index);
             const to = position(index + 1);
@@ -68,14 +62,9 @@ export function WorkflowCanvas({ steps, currentStep }: WorkflowCanvasProps) {
             const palette = colors[state];
             const active = index === selectedIndex || index === focused;
             return (
-              <g
-                key={`${step}-${index}`} role="button" tabIndex={0}
-                aria-label={`${index + 1}. ${step}. ${domainLabel(state)}`} aria-pressed={active}
-                onClick={() => setSelected(index)}
-                onFocus={() => setFocused(index)} onBlur={() => setFocused(null)}
-                onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(index); } }}
-                style={{ cursor: 'pointer' }}
-              >
+              <g key={`${step}-${index}`} role="button" tabIndex={0} aria-label={`${index + 1}. ${step}. ${domainLabel(state)}`} aria-pressed={active}
+                onClick={() => setSelected(index)} onFocus={() => setFocused(index)} onBlur={() => setFocused(null)}
+                onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(index); } }} style={{ cursor: 'pointer' }}>
                 <title>{`${index + 1}. ${step} · ${domainLabel(state)}`}</title>
                 <rect x={x} y={y} width={nodeWidth} height={nodeHeight} rx="14" fill={palette.fill} stroke={active ? designTokens.color.primary : palette.stroke} strokeWidth={active ? 2.5 : 1.5} />
                 <circle cx={x + 24} cy={y + 26} r="10" fill={palette.stroke} />
@@ -87,13 +76,13 @@ export function WorkflowCanvas({ steps, currentStep }: WorkflowCanvasProps) {
             );
           })}
         </svg>
-      </Box>
-      <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }} aria-live="polite">
+      </Surface>
+      <Surface padding={2} border="all" radius="medium" background="surface" aria-live="polite">
         <Stack direction="row" spacing={1.5} alignItems="center">
-          <Icon name={stateFor(selectedIndex) === 'Completed' ? 'check' : stateFor(selectedIndex) === 'Running' ? 'clock' : 'workflow'} sx={{ color: stateFor(selectedIndex) === 'Running' ? 'primary.main' : 'text.secondary' }} />
-          <Box><Text variant="bodyStrong">{selectedIndex + 1}. {steps[selectedIndex]}</Text><Text variant="caption" color="text.secondary">{t('workflowsPage.canvasStep', { index: selectedIndex + 1, total: steps.length })} · {domainLabel(stateFor(selectedIndex))}</Text></Box>
+          <Icon name={stateFor(selectedIndex) === 'Completed' ? 'check' : stateFor(selectedIndex) === 'Running' ? 'clock' : 'workflow'} tone={stateFor(selectedIndex) === 'Running' ? 'primary' : 'secondary'} />
+          <Stack spacing={0.25}><Text variant="bodyStrong">{selectedIndex + 1}. {steps[selectedIndex]}</Text><Text variant="caption" color="text.secondary">{t('workflowsPage.canvasStep', { index: selectedIndex + 1, total: steps.length })} · {domainLabel(stateFor(selectedIndex))}</Text></Stack>
         </Stack>
-      </Box>
+      </Surface>
     </Stack>
   );
 }

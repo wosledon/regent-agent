@@ -1,8 +1,7 @@
-import { useId, useState, type ReactNode } from 'react';
-import { Dialog, DialogActions, DialogContent, DialogTitle, Stack } from '@mui/material';
+import { useState, type ReactNode } from 'react';
+import { AppDialog } from './Dialog';
 import { Button as RegentButton } from './Button';
 import { FormField } from './Layout';
-import { Text } from './Text';
 import { TextInput } from './TextInput';
 
 export interface ConfirmDialogProps {
@@ -20,74 +19,27 @@ export interface ConfirmDialogProps {
   children?: ReactNode;
 }
 
-interface ConfirmDialogBodyProps extends Omit<ConfirmDialogProps, 'open'> {
-  titleId: string;
-  descriptionId: string;
-}
-
-function ConfirmDialogBody({
-  title,
-  description,
-  confirmLabel,
-  cancelLabel = 'Cancel',
-  tone = 'primary',
-  loading = false,
-  requireText,
-  requireTextLabel,
-  onConfirm,
-  onClose,
-  children,
-  titleId,
-  descriptionId
-}: ConfirmDialogBodyProps) {
+function OpenConfirmDialog(props: ConfirmDialogProps) {
   const [confirmation, setConfirmation] = useState('');
-  const blocked = Boolean(requireText && confirmation.trim() !== requireText);
-  const close = () => {
-    if (loading) return;
-    onClose();
-  };
-  return (
-    <>
-      <DialogTitle id={titleId}>{title}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 0.5 }}>
-          {description ? <Text id={descriptionId} variant="secondary">{description}</Text> : null}
-          {children}
-          {requireText ? (
-            <FormField label={requireTextLabel ?? requireText} required>
-              <TextInput
-                autoFocus
-                fullWidth
-                size="small"
-                value={confirmation}
-                onChange={setConfirmation}
-                disabled={loading}
-              />
-            </FormField>
-          ) : null}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <RegentButton tone="neutral" onClick={close} disabled={loading}>{cancelLabel}</RegentButton>
-        <RegentButton tone={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} loading={loading} disabled={blocked}>{confirmLabel}</RegentButton>
-      </DialogActions>
-    </>
-  );
+  const blocked = Boolean(props.requireText && confirmation.trim() !== props.requireText);
+  const close = () => { if (!props.loading) props.onClose(); };
+  return <AppDialog
+    open
+    title={props.title}
+    description={props.description}
+    loading={props.loading}
+    onClose={close}
+    actions={<>
+      <RegentButton tone="neutral" onClick={close} disabled={props.loading}>{props.cancelLabel ?? 'Cancel'}</RegentButton>
+      <RegentButton tone={props.tone === 'danger' ? 'danger' : 'primary'} onClick={props.onConfirm} loading={props.loading} disabled={blocked}>{props.confirmLabel}</RegentButton>
+    </>}
+  >
+    {props.children}
+    {props.requireText ? <FormField label={props.requireTextLabel ?? props.requireText} required><TextInput autoFocus fullWidth size="small" value={confirmation} onChange={setConfirmation} disabled={props.loading} /></FormField> : null}
+  </AppDialog>;
 }
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
-  const titleId = useId();
-  const descriptionId = useId();
-  return (
-    <Dialog
-      open={props.open}
-      onClose={props.loading ? undefined : props.onClose}
-      maxWidth="xs"
-      fullWidth
-      aria-labelledby={titleId}
-      aria-describedby={props.description ? descriptionId : undefined}
-    >
-      {props.open ? <ConfirmDialogBody {...props} titleId={titleId} descriptionId={descriptionId} /> : null}
-    </Dialog>
-  );
+  if (!props.open) return <AppDialog open={false} title={props.title} onClose={props.onClose}>{null}</AppDialog>;
+  return <OpenConfirmDialog {...props} />;
 }

@@ -1,25 +1,59 @@
-import { Children, Fragment, createContext, isValidElement, useContext, useId, type ElementType, type PropsWithChildren, type ReactNode } from 'react';
-import { Box, Stack as MuiStack, Grid as MuiGrid, type SxProps, type Theme } from '@mui/material';
+import { Children, Fragment, createContext, isValidElement, useContext, useId, type ElementType, type HTMLAttributes, type PropsWithChildren, type ReactNode } from 'react';
+import { Box, Stack as MuiStack, type SxProps, type Theme } from '@mui/material';
 import { Text } from './Text';
 import { FormFieldContext } from './formFieldContext';
 import { designTokens } from '../theme/theme';
 
-export interface StackProps extends PropsWithChildren {
-  direction?: 'row' | 'column';
-  spacing?: number;
+type Responsive<T> = T | { xs?: T; sm?: T; md?: T; lg?: T; xl?: T };
+type Alignment = 'flex-start' | 'center' | 'flex-end' | 'stretch' | 'baseline';
+type Justification = 'flex-start' | 'center' | 'flex-end' | 'space-between' | 'space-around';
+
+export interface StackProps extends PropsWithChildren, Omit<HTMLAttributes<HTMLDivElement>, 'color'> {
+  component?: ElementType;
+  direction?: Responsive<'row' | 'column'>;
+  spacing?: Responsive<number>;
   wrap?: boolean;
-  alignItems?: 'flex-start' | 'center' | 'flex-end' | 'stretch';
+  alignItems?: Responsive<Alignment>;
+  justifyContent?: Responsive<Justification>;
+  disabled?: boolean;
+  flex?: Responsive<string>;
+  gridColumn?: Responsive<string>;
+  display?: Responsive<'flex' | 'none' | 'block' | 'grid'>;
+  width?: Responsive<number | string>;
+  minWidth?: Responsive<number | string>;
+  maxWidth?: Responsive<number | string>;
+  height?: Responsive<number | string>;
+  minHeight?: Responsive<number | string>;
+  padding?: Responsive<number>;
+  paddingX?: Responsive<number>;
+  paddingY?: Responsive<number>;
+  paddingTop?: Responsive<number>;
+  paddingBottom?: Responsive<number>;
+  paddingLeft?: Responsive<number>;
+  margin?: Responsive<number | string>;
+  marginX?: Responsive<number | string>;
+  marginTop?: Responsive<number>;
+  background?: 'canvas' | 'surface' | 'transparent';
+  border?: 'none' | 'all' | 'top' | 'bottom' | 'left' | 'right';
+  borderTone?: 'default' | 'primary' | 'error';
+  radius?: 'none' | 'small' | 'medium';
+  overflow?: 'visible' | 'hidden' | 'auto';
+  textAlign?: 'left' | 'center' | 'right';
+  hideScrollbar?: boolean;
   sx?: SxProps<Theme>;
 }
 
-export function Stack({ direction = 'column', spacing = 2, wrap = false, alignItems, sx, children }: StackProps) {
+export function Stack({ component = 'div', direction = 'column', spacing = 2, wrap = false, alignItems, justifyContent, flex, gridColumn, display, width, minWidth = 0, maxWidth, height, minHeight, padding, paddingX, paddingY, paddingTop, paddingBottom, paddingLeft, margin, marginX, marginTop, background = 'transparent', border = 'none', borderTone = 'default', radius = 'none', overflow, textAlign, hideScrollbar = false, sx, children, ...props }: StackProps) {
   const styles = Array.isArray(sx) ? sx : sx ? [sx] : [];
-  return <MuiStack direction={direction} spacing={spacing} useFlexGap={wrap} alignItems={alignItems} sx={[{ minWidth: 0 }, wrap ? { flexWrap: 'wrap' } : {}, ...styles]}>{children}</MuiStack>;
+  const borderColor = borderTone === 'default' ? 'divider' : `${borderTone}.main`;
+  return <MuiStack component={component} direction={direction} spacing={spacing} useFlexGap={wrap} alignItems={alignItems} justifyContent={justifyContent} sx={[{ minWidth, flex, gridColumn, display, width, maxWidth, height, minHeight, p: padding, px: paddingX, py: paddingY, pt: paddingTop, pb: paddingBottom, pl: paddingLeft, m: margin, mx: marginX, mt: marginTop, bgcolor: background === 'surface' ? 'background.paper' : background === 'canvas' ? 'background.default' : 'transparent', overflow, textAlign, ...(hideScrollbar ? { scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } } : {}), borderRadius: radius === 'small' ? 1 : radius === 'medium' ? 2 : 0, ...(border === 'all' ? { border: 1, borderColor } : {}), ...(border === 'top' ? { borderTop: 1, borderColor } : {}), ...(border === 'bottom' ? { borderBottom: 1, borderColor } : {}), ...(border === 'left' ? { borderLeft: 3, borderColor } : {}), ...(border === 'right' ? { borderRight: 1, borderColor } : {}) }, wrap ? { flexWrap: 'wrap' } : {}, ...styles]} {...props}>{children}</MuiStack>;
 }
 
 export interface GridProps extends PropsWithChildren {
   columns?: number;
   spacing?: number;
+  template?: Responsive<string>;
+  alignItems?: 'start' | 'stretch' | 'center';
 }
 
 function visibleChildren(children: ReactNode, parentKey = 'grid'): Array<{ node: ReactNode; key: string }> {
@@ -32,14 +66,13 @@ function visibleChildren(children: ReactNode, parentKey = 'grid'): Array<{ node:
   });
 }
 
-export function Grid({ columns = 2, spacing = 2, children }: GridProps) {
+export function Grid({ columns = 2, spacing = 2, template, alignItems = 'stretch', children }: GridProps) {
   const items = visibleChildren(children);
+  const gridTemplateColumns = template ?? { xs: columns === 4 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', md: `repeat(${columns}, minmax(0, 1fr))` };
   return (
-    <MuiGrid container spacing={spacing}>
-      {items.map(item => (
-        <MuiGrid key={item.key} size={{ xs: columns === 4 ? 6 : 12, md: 12 / columns }}>{item.node}</MuiGrid>
-      ))}
-    </MuiGrid>
+    <Box sx={{ display: 'grid', gridTemplateColumns, gap: spacing, alignItems, width: '100%', minWidth: 0, '& > *': { minWidth: 0 } }}>
+      {items.map(item => <Fragment key={item.key}>{item.node}</Fragment>)}
+    </Box>
   );
 }
 
@@ -89,7 +122,7 @@ export function PageHeader({ title, description, actions, eyebrow, meta }: PageH
         {description ? <Text variant="secondary" sx={{ maxWidth: '76ch' }}>{description}</Text> : null}
         {meta ? <MuiStack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', pt: 0.5 }}>{meta}</MuiStack> : null}
       </MuiStack>
-      {actions ? <MuiStack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: { xs: '100%', sm: 'auto' }, flexShrink: 0, pb: { sm: 0.5 } }}>{actions}</MuiStack> : null}
+      {actions ? <MuiStack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: { xs: '100%', sm: 'auto' }, flexShrink: 0, pb: { sm: 0.5 }, '& > .MuiButton-root': { width: { xs: '100%', sm: 'auto' }, minHeight: { xs: 44, sm: 40 } }, '& > .MuiLink-root': { display: { xs: 'flex', sm: 'inline-flex' }, alignItems: 'center', minHeight: { xs: 44, sm: 40 } } }}>{actions}</MuiStack> : null}
     </MuiStack>
   );
 }

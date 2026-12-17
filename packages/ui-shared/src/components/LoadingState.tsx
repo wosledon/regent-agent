@@ -1,13 +1,16 @@
 import { CircularProgress, Skeleton, Stack } from '@mui/material';
 import { Text } from './Text';
+import { InlineLoading } from './Feedback';
 
 export interface LoadingStateProps {
   label?: string;
   variant?: 'spinner' | 'skeleton';
   rows?: number;
+  inline?: boolean;
 }
 
-export function LoadingState({ label = 'Loading', variant = 'spinner', rows = 3 }: LoadingStateProps) {
+export function LoadingState({ label = 'Loading', variant = 'spinner', rows = 3, inline = false }: LoadingStateProps) {
+  if (inline) return <InlineLoading label={label} />;
   if (variant === 'skeleton') {
     return (
       <Stack spacing={2} role="status" aria-label={label} aria-busy="true">

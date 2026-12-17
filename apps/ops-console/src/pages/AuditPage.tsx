@@ -62,7 +62,6 @@ export function AuditPage({ operatorId }: { operatorId: string }) {
   const invalidCursor = isInvalidCursorError(auditError);
   const listRequestId = auditError ? getApiErrorRequestId(auditError) : null;
   const stale = filtersValid && (Boolean(audit.error && audit.data) || Boolean(audit.data && audit.isStale) || audit.isPlaceholderData);
-  const actionStyle = { width: { xs: '100%', sm: 'auto' }, minHeight: { xs: 44 } };
 
   const updateListParams = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -115,8 +114,8 @@ export function AuditPage({ operatorId }: { operatorId: string }) {
       title={t('auditPage.title')}
       description={t('auditPage.description')}
       actions={<>
-        <Button tone="neutral" onClick={() => void audit.refetch()} loading={filtersValid && audit.isFetching} disabled={!filtersValid} sx={actionStyle}>{t('auditPage.refresh')}</Button>
-        <Button tone="secondary" onClick={exportCurrentPage} disabled={!filtersValid || !audit.data || listUpdating} sx={actionStyle}>
+        <Button tone="neutral" onClick={() => void audit.refetch()} loading={filtersValid && audit.isFetching} disabled={!filtersValid} fullWidthOnMobile>{t('auditPage.refresh')}</Button>
+        <Button tone="secondary" onClick={exportCurrentPage} disabled={!filtersValid || !audit.data || listUpdating} fullWidthOnMobile>
           {t('auditPage.exportCurrentPage')}
         </Button>
       </>}
@@ -136,9 +135,9 @@ export function AuditPage({ operatorId }: { operatorId: string }) {
       requestId={listRequestId}
       onRetry={invalidCursor ? resetPagination : () => void audit.refetch()}
     /> : null}
-    {invalidCursor ? <Button tone="neutral" onClick={resetPagination} sx={actionStyle}>{t('auditPage.resetToFirstPage')}</Button> : null}
+    {invalidCursor ? <Button tone="neutral" onClick={resetPagination} fullWidthOnMobile>{t('auditPage.resetToFirstPage')}</Button> : null}
 
-    {!filtersValid || initialError ? null : <Card title={t('auditPage.cardTitle')} padding="small" footer={audit.data ? <Stack spacing={1} sx={{ minWidth: 0 }}>
+    {!filtersValid || initialError ? null : <Card title={t('auditPage.cardTitle')} padding="small" footer={audit.data ? <Stack spacing={1}>
       <Stack direction="row" spacing={1} wrap alignItems="center">
         <FreshnessBadge freshness={stale ? 'stale' : 'fresh'} label={stale ? t('common.domain.stale') : t('auditPage.fresh')} />
         <Text variant="caption">{t('auditPage.snapshotAt', { time: format.dateTime(audit.data.snapshot_at) })}</Text>
@@ -159,12 +158,12 @@ export function AuditPage({ operatorId }: { operatorId: string }) {
       /> : null}
     </Card>}
 
-    {filtersValid && audit.data ? <Stack direction={isMobile ? 'column' : 'row'} spacing={1} alignItems={isMobile ? 'stretch' : 'center'} sx={{ justifyContent: 'space-between' }}>
-      <Button tone="neutral" disabled={!pagination.hasPrevious || listUpdating} onClick={pagination.previousPage} sx={isMobile ? actionStyle : undefined}>
+    {filtersValid && audit.data ? <Stack direction={isMobile ? 'column' : 'row'} spacing={1} alignItems={isMobile ? 'stretch' : 'center'} justifyContent="space-between">
+      <Button tone="neutral" disabled={!pagination.hasPrevious || listUpdating} onClick={pagination.previousPage} fullWidth={isMobile}>
         {t('auditPage.previous')}
       </Button>
       <Text variant="caption">{t('auditPage.page', { page: pagination.page })}</Text>
-      <Button tone="neutral" disabled={!audit.data.next_cursor || listUpdating} onClick={() => pagination.nextPage(audit.data.next_cursor)} sx={isMobile ? actionStyle : undefined}>
+      <Button tone="neutral" disabled={!audit.data.next_cursor || listUpdating} onClick={() => pagination.nextPage(audit.data.next_cursor)} fullWidth={isMobile}>
         {t('auditPage.next')}
       </Button>
     </Stack> : null}

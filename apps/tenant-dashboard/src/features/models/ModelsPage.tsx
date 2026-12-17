@@ -365,14 +365,14 @@ export function ModelsPage() {
         {view === 'catalog' ? (
         <Stack spacing={3}>
         <Stack direction="row" spacing={3} wrap alignItems="flex-start">
-          <Stack sx={{ flex: '1 1 580px', minWidth: 0 }}>
+          <Stack flex="1 1 580px">
             <SectionHeader title={t('modelsPage.modelCatalog')} />
             <Card padding="small">
               <FilterBar>
-                <Stack sx={{ flex: '1 1 260px' }}>
+                <Stack flex="1 1 260px">
                   <TextInput value={catalogSearch} onChange={value => { setCatalogSearch(value); setCatalogPage(0); }} placeholder={t('modelsPage.searchCatalog')} startAdornment={<Icon name="search" />} inputProps={{ 'aria-label': t('modelsPage.searchCatalog') }} />
                 </Stack>
-                <Stack sx={{ flex: '1 1 220px' }}>
+                <Stack flex="1 1 220px">
                   <Select
                     label={t('common.provider')}
                     value={catalogProviderFilter}
@@ -387,7 +387,7 @@ export function ModelsPage() {
                     options={[{ value: 'all', label: t('modelsPage.allProviders') }, ...importedProviders]}
                   />
                 </Stack>
-                <Stack sx={{ flex: '1 1 240px' }}>
+                <Stack flex="1 1 240px">
                   <Select
                     label={t('common.model')}
                     value={selectedModelOption}
@@ -411,7 +411,7 @@ export function ModelsPage() {
                 emptyTitle={t('modelsPage.noModelsYet')}
                 emptyDescription={t('modelsPage.noModelsDescription')}
                 footer={visibleModels.length > catalogPageSize ? (
-                  <Stack direction="row" spacing={1.5} alignItems="center" wrap sx={{ justifyContent: 'flex-end', width: '100%' }}>
+                  <Stack direction="row" spacing={1.5} alignItems="center" wrap justifyContent="flex-end" width="100%">
                     <Text variant="caption">
                       {t('modelsPage.pageRange', {
                         start: safeCatalogPage * catalogPageSize + 1,
@@ -492,7 +492,7 @@ export function ModelsPage() {
             </Card>
           </Stack>
 
-          <Stack sx={{ flex: '1 1 400px', minWidth: 0 }}>
+          <Stack flex="1 1 400px">
             <Card
               title={selected ? `${domainLabel(selected.provider)} / ${selected.modelId ?? ''}` : t('modelsPage.priceAndTier')}
               headingLevel="h3"
@@ -599,7 +599,7 @@ export function ModelsPage() {
               emptyTitle={t('modelsPage.noProviders')}
               emptyDescription={t('modelsPage.noProvidersDescription')}
               columns={[
-                { id: 'provider', header: t('common.provider'), render: row => <Stack spacing={0.25} sx={{ minWidth: 0 }}><Text variant="bodyStrong">{row.provider}</Text><Text variant="mono" sx={{ overflowWrap: 'anywhere' }}>{row.baseUrl ?? ''}</Text></Stack> },
+                { id: 'provider', header: t('common.provider'), render: row => <Stack spacing={0.25}><Text variant="bodyStrong">{row.provider}</Text><Text variant="mono" wrapAnywhere>{row.baseUrl ?? ''}</Text></Stack> },
                 { id: 'protocol', header: t('modelsPage.protocol'), render: row => row.protocol ? domainLabel(row.protocol) : t('common.notAvailable') },
                 { id: 'models', header: t('modelsPage.models'), render: row => format.number(row.modelCount), numeric: true },
                 { id: 'status', header: t('common.status'), render: row => <StatusChip label={row.connected ? domainLabel(row.status) : t('modelsPage.modelsOnly')} tone={row.connected ? (row.status === 'Failed' ? 'warning' : 'success') : 'neutral'} /> },

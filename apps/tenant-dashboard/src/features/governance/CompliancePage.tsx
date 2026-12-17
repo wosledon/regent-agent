@@ -54,8 +54,8 @@ export function CompliancePage() {
       <Stack spacing={3}>
         <PageHeader title={t('governancePage.compliance')} />
         {writeDisabled ? <LocalizedReadOnlyNotice /> : null}
-        <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <Stack sx={{ flex: '1 1 620px', minWidth: 0 }}>
+        <Stack direction="row" spacing={2} wrap alignItems="flex-start">
+          <Stack flex="1 1 620px">
             <Card
               title={t('governancePage.policy')}
               action={<StatusChip label={domainLabel(profile.status)} tone={complianceStatusTone(profile.status)} />}
@@ -80,7 +80,7 @@ export function CompliancePage() {
               <LocalizedMutationFeedback mutation={save} successMessage={t('governancePage.compliancePolicySaved')} />
             </Card>
           </Stack>
-          <Stack sx={{ flex: '0 1 360px', minWidth: 280 }}>
+          <Stack flex="0 1 360px" minWidth={280}>
             <Card title={t('common.evidence')} padding="small">
               <DetailList dense items={[
                 { label: t('governancePage.auditProfile'), value: domainLabel(profile.auditProfile) },

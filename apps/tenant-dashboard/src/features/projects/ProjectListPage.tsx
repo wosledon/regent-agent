@@ -107,12 +107,12 @@ export function ProjectListPage() {
           <Card title={t('projectsPage.createProject')} headingLevel="h2">
             <Stack spacing={2}>
               <Stack direction="row" spacing={2} wrap>
-                <Stack sx={{ flex: '1 1 240px' }}>
+                <Stack flex="1 1 240px">
                   <FormField label={t('common.name')} required>
                     <TextInput value={name} onChange={setName} />
                   </FormField>
                 </Stack>
-                <Stack sx={{ flex: '1 1 240px' }}>
+                <Stack flex="1 1 240px">
                   <FormField label={t('projectsPage.owner')} required>
                     <TextInput value={owner} onChange={setOwner} />
                   </FormField>
@@ -122,17 +122,17 @@ export function ProjectListPage() {
                 <TextInput value={mission} onChange={setMission} multiline minRows={2} />
               </FormField>
               <Stack direction="row" spacing={2} wrap>
-                <Stack sx={{ flex: '1 1 180px' }}>
+                <Stack flex="1 1 180px">
                   <FormField label={t('projectsPage.targetDays')} required>
                     <TextInput value={targetDays} onChange={setTargetDays} />
                   </FormField>
                 </Stack>
-                <Stack sx={{ flex: '1 1 180px' }}>
+                <Stack flex="1 1 180px">
                   <FormField label={t('projectsPage.budgetMinorUnits')} required>
                     <TextInput value={budgetMinor} onChange={setBudgetMinor} />
                   </FormField>
                 </Stack>
-                <Stack sx={{ flex: '1 1 140px' }}>
+                <Stack flex="1 1 140px">
                   <FormField label={t('common.currency')} required>
                     <TextInput value={currency} onChange={setCurrency} />
                   </FormField>
@@ -154,17 +154,17 @@ export function ProjectListPage() {
           </Card>
         ) : null}
         {projects.length > 0 ? <FilterBar>
-          <Stack sx={{ flex: '1 1 260px' }}>
+          <Stack flex="1 1 260px">
             <TextInput value={search} onChange={setSearch} placeholder={t('projectsPage.projects')} startAdornment={<Icon name="search" />} inputProps={{ 'aria-label': t('projectsPage.projects') }} />
           </Stack>
-          <Stack sx={{ width: { xs: '100%', sm: 220 } }}>
+          <Stack width={{ xs: '100%', sm: 220 }}>
             <Select label={t('common.status')} value={healthFilter} onChange={setHealthFilter} options={[
               { value: 'all', label: t('common.all') },
               ...Array.from(new Set(projects.map(project => project.health))).map(value => ({ value, label: domainLabel(value) }))
             ]} />
           </Stack>
         </FilterBar> : null}
-        {projects.length ? <Stack direction="row" sx={{ justifyContent: 'flex-end' }}><SegmentedControl ariaLabel={t('projectsPage.view')} value={view} onChange={setView} options={[{ value: 'table', label: t('projectsPage.tableView') }, { value: 'roadmap', label: t('projectsPage.roadmapView') }]} /></Stack> : null}
+        {projects.length ? <Stack direction="row" justifyContent="flex-end"><SegmentedControl ariaLabel={t('projectsPage.view')} value={view} onChange={setView} options={[{ value: 'table', label: t('projectsPage.tableView') }, { value: 'roadmap', label: t('projectsPage.roadmapView') }]} /></Stack> : null}
         {!projects.length ? (
           <EmptyState
             title={t('projectsPage.noProjects')}

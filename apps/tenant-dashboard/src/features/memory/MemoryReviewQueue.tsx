@@ -68,7 +68,7 @@ export function MemoryReviewQueue({ onChanged }: MemoryReviewQueueProps) {
             padding="small"
             title={t('memoryPage.claimVersion', { scope: domainLabel(claim.scope), version: format.number(toFiniteNumber(claim.version)) })}
             description={t('memoryPage.sourceAuthorConfidence', { value0: claim.sourceRef, value1: claim.author ?? t('common.unknown'), value2: format.number(toFiniteNumber(claim.confidence)) })}
-            action={<Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            action={<Stack direction="row" spacing={0.5} wrap justifyContent="flex-end">
               <StatusChip label={domainLabel(claim.scope)} tone="info" />
               <StatusChip label={domainLabel(claim.verified ? 'Validated' : 'ReadyForReview')} tone={claim.verified ? 'success' : 'warning'} />
               <FreshnessBadge freshness="unknown" label={t('common.freshness.unknown')} />

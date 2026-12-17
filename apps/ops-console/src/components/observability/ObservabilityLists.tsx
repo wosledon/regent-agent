@@ -5,7 +5,6 @@ import { useDomainLabels } from '../../lib/domainLabels';
 import { useOpsFormatter } from '../../lib/formatting';
 import { alertTone, isActiveSilence } from '../../lib/observabilityPresentation';
 
-const mobileAction = { width: '100%', minHeight: 44 };
 
 export interface SloDefinitionListProps {
   definitions: readonly SloDefinition[];
@@ -21,8 +20,8 @@ export function SloDefinitionList({ definitions, canWrite, isMobile, pendingName
   const format = useOpsFormatter();
   if (!definitions.length) return <EmptyState title={t('observabilityPage.noSlosTitle')} description={t('observabilityPage.noSlosDescription')} />;
   const actions = (definition: SloDefinition, mobile = false) => canWrite ? <Stack direction={mobile ? 'column' : 'row'} spacing={0.75} wrap>
-    <Button size="small" tone="secondary" onClick={() => onEdit(definition)} disabled={Boolean(pendingName)} sx={mobile ? mobileAction : undefined}>{t('observabilityPage.edit')}</Button>
-    <Button size="small" tone="danger" onClick={() => onDelete(definition)} disabled={Boolean(pendingName)} sx={mobile ? mobileAction : undefined}>{t('observabilityPage.delete')}</Button>
+    <Button size="small" tone="secondary" onClick={() => onEdit(definition)} disabled={Boolean(pendingName)} fullWidth={mobile}>{t('observabilityPage.edit')}</Button>
+    <Button size="small" tone="danger" onClick={() => onDelete(definition)} disabled={Boolean(pendingName)} fullWidth={mobile}>{t('observabilityPage.delete')}</Button>
   </Stack> : null;
   if (isMobile) return <div data-testid="slo-mobile-list"><Stack spacing={1.5}>
     {definitions.map(definition => <Card key={definition.name} padding="small"><Stack spacing={1}>
@@ -68,15 +67,15 @@ export function AlertList({
   const domainLabel = useDomainLabels();
   const format = useOpsFormatter();
   const actions = (alert: AlertRecord, mobile = false) => <Stack direction={mobile ? 'column' : 'row'} spacing={0.75} wrap>
-    <Button size="small" tone="neutral" onClick={() => onDetails(alert)} sx={mobile ? mobileAction : undefined}>{t('observabilityPage.details')}</Button>
+    <Button size="small" tone="neutral" onClick={() => onDetails(alert)} fullWidth={mobile}>{t('observabilityPage.details')}</Button>
     {canWrite && alert.status !== 'Resolved' ? <>
       <Button size="small" tone="secondary" onClick={() => onAcknowledge(alert)}
         disabled={alert.status === 'Acknowledged' || alert.status === 'Silenced' || Boolean(acknowledgePendingId) || Boolean(resolvePendingId)}
-        loading={acknowledgePendingId === alert.id} sx={mobile ? mobileAction : undefined}>{t('observabilityPage.acknowledge')}</Button>
+        loading={acknowledgePendingId === alert.id} fullWidth={mobile}>{t('observabilityPage.acknowledge')}</Button>
       <Button size="small" tone="primary" onClick={() => onSilence(alert)} disabled={silencedFingerprints.includes(alert.fingerprint) || Boolean(resolvePendingId)}
-        sx={mobile ? mobileAction : undefined}>{t('observabilityPage.silence')}</Button>
+        fullWidth={mobile}>{t('observabilityPage.silence')}</Button>
       <Button size="small" tone="danger" onClick={() => onResolve(alert)} disabled={Boolean(resolvePendingId)} loading={resolvePendingId === alert.id}
-        sx={mobile ? mobileAction : undefined}>{t('observabilityPage.resolve')}</Button>
+        fullWidth={mobile}>{t('observabilityPage.resolve')}</Button>
     </> : null}
   </Stack>;
   if (isMobile) return <div data-testid="alerts-mobile-list"><Stack spacing={1.5}>
@@ -120,7 +119,7 @@ export function SilenceList({ silences, canWrite, isMobile, hasNext = false, pen
   if (!active.length) return <EmptyState title={t(hasNext ? 'observabilityPage.noSilencesLoadedTitle' : 'observabilityPage.noSilencesTitle')}
     description={t(hasNext ? 'observabilityPage.noSilencesLoadedDescription' : 'observabilityPage.noSilencesDescription')} />;
   const revoke = (silence: AlertSilenceRecord, mobile = false) => canWrite ? <Button size="small" tone="danger" onClick={() => onRevoke(silence)}
-    disabled={Boolean(pendingId)} loading={pendingId === silence.id} sx={mobile ? mobileAction : undefined}>{t('observabilityPage.revokeSilence')}</Button> : null;
+    disabled={Boolean(pendingId)} loading={pendingId === silence.id} fullWidth={mobile}>{t('observabilityPage.revokeSilence')}</Button> : null;
   if (isMobile) return <div data-testid="silences-mobile-list"><Stack spacing={1.5}>
     {active.map(silence => <Card key={silence.id} padding="small"><Stack spacing={1}>
       <Text variant="mono">{silence.fingerprint}</Text>

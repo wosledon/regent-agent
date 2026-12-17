@@ -69,11 +69,8 @@ export function MessagesPage() {
         <Stack direction="row" wrap spacing={2} alignItems="flex-start">
           <Stack
             spacing={2}
-            sx={{
-              flex: '1 1 300px',
-              minWidth: 0,
-              display: mobileThreadOpen ? { xs: 'none', md: 'flex' } : 'flex'
-            }}
+            flex="1 1 300px"
+            display={mobileThreadOpen ? { xs: 'none', md: 'flex' } : 'flex'}
           >
             <Card
               title={t('messagesPage.conversations')}
@@ -83,7 +80,7 @@ export function MessagesPage() {
             >
               {conversations.data?.length ? (
                 <FilterBar>
-                  <Stack sx={{ width: '100%' }}>
+                  <Stack width="100%">
                     <TextInput
                       value={query}
                       onChange={setQuery}
@@ -111,9 +108,9 @@ export function MessagesPage() {
                     }}
                     aria-pressed={item.id === selectedId}
                     startIcon={<Icon name="messages" />}
-                    sx={{ justifyContent: 'flex-start', textAlign: 'left', width: '100%', height: 'auto', minHeight: 64, p: 1.25 }}
+                    align="start" multiline fullWidth
                   >
-                    <Stack spacing={0.25} alignItems="flex-start" sx={{ minWidth: 0 }}>
+                    <Stack spacing={0.25} alignItems="flex-start">
                       <Text variant="h3">{item.title}</Text>
                       <Text variant="caption">{localizedCount(t, format, 'messagesPage.members', item.memberEmployeeIds.length, { kind: domainLabel(item.kind) })}</Text>
                       <StatusChip label={domainLabel(item.scopeType)} tone="neutral" />
@@ -125,18 +122,15 @@ export function MessagesPage() {
           </Stack>
           <Stack
             spacing={2}
-            sx={{
-              flex: '2 1 620px',
-              minWidth: 0,
-              display: mobileThreadOpen ? 'flex' : { xs: 'none', md: 'flex' }
-            }}
+            flex="2 1 620px"
+            display={mobileThreadOpen ? 'flex' : { xs: 'none', md: 'flex' }}
           >
             {conversation ? (
               <Card
                 title={conversation.title}
                 headingLevel="h2"
                 action={<Stack direction="row" spacing={1} wrap>
-                  <Button size="small" tone="neutral" onClick={() => setMobileThreadOpen(false)} sx={{ display: { xs: 'inline-flex', md: 'none' }, minWidth: 0 }} startIcon={<Icon name="arrowLeft" />}>
+                  <Button size="small" tone="neutral" onClick={() => setMobileThreadOpen(false)} mobileOnly startIcon={<Icon name="arrowLeft" />}>
                     {t('messagesPage.conversations')}
                   </Button>
                   <StatusChip label={domainLabel(conversation.kind)} tone="warning" />
@@ -176,7 +170,7 @@ export function MessagesPage() {
             </Card>
             <Card tone="info" padding="small">
               <Stack direction="row" spacing={1.5} alignItems="flex-start">
-                <Icon name="info" sx={{ mt: 0.25, color: 'info.main' }} />
+                <Icon name="info" tone="info" offsetTop />
                 <Stack spacing={0.25}>
                   <Text variant="bodyStrong">{t('messagesPage.agentOperatedConversation')}</Text>
                   <Text variant="secondary">{t('messagesPage.agentOperatedDescription', { endpoint: '/agent/v1/conversations' })}</Text>
@@ -195,7 +189,7 @@ function MessageEvidenceItem({ message, employeeName }: { message: ChatMessage; 
   const { t } = useTranslation();
   const domainLabel = useDomainLabels();
   return (
-    <Stack spacing={1} sx={{ p: 1.5, borderLeft: 3, borderColor: message.priority === 'P0' ? 'error.main' : 'primary.main', bgcolor: 'background.default', borderRadius: 1 }}>
+    <Stack spacing={1} padding={1.5} border="left" borderTone={message.priority === 'P0' ? 'error' : 'primary'} background="canvas" radius="small">
       <Stack direction="row" spacing={1} wrap alignItems="center">
         <Avatar name={message.sender} size="small" />
         <Text variant="h3">{message.sender}</Text>
@@ -206,7 +200,7 @@ function MessageEvidenceItem({ message, employeeName }: { message: ChatMessage; 
       <Stack spacing={0.25}>
         {message.replyToMessageId ? <Text variant="caption">{t('messagesPage.replyTo', { value0: message.replyToMessageId })}</Text> : null}
         {message.mentionedEmployeeIds.length ? <Text variant="caption">{t('messagesPage.mentions', { value0: message.mentionedEmployeeIds.map(employeeName).join(', ') })}</Text> : null}
-        {message.evidenceRefs.length ? <Text variant="mono" sx={{ overflowWrap: 'anywhere' }}>{t('messagesPage.evidence', { value0: message.evidenceRefs.join(', ') })}</Text> : null}
+        {message.evidenceRefs.length ? <Text variant="mono" wrapAnywhere>{t('messagesPage.evidence', { value0: message.evidenceRefs.join(', ') })}</Text> : null}
       </Stack>
     </Stack>
   );

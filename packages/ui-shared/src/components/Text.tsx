@@ -20,6 +20,15 @@ export type TextVariant =
 export interface TextProps extends Omit<TypographyProps, 'variant'> {
   variant?: TextVariant;
   htmlFor?: string;
+  wrapAnywhere?: boolean;
+  preserveLines?: boolean;
+  truncate?: boolean;
+  selectable?: boolean;
+  block?: boolean;
+  numeric?: boolean;
+  minWidth?: number | string;
+  margin?: number | string;
+  push?: boolean;
 }
 
 const variantMap: Record<TextVariant, TypographyProps['variant']> = {
@@ -39,12 +48,12 @@ const variantMap: Record<TextVariant, TypographyProps['variant']> = {
   mono: 'caption'
 };
 
-export function Text({ variant = 'body', children, sx, ...props }: TextProps) {
+export function Text({ variant = 'body', wrapAnywhere = false, preserveLines = false, truncate = false, selectable = false, block = false, numeric = false, minWidth, margin, push = false, children, sx, ...props }: TextProps) {
   const mapped = variantMap[variant];
   const variantStyles = variant === 'display'
     ? { fontFamily: designTokens.font.display, fontSize: { xs: '2.5rem', md: '4rem' }, lineHeight: { xs: 1.04, md: 0.98 }, letterSpacing: '-0.045em', fontWeight: 600 }
     : variant === 'metric'
-      ? { fontFamily: designTokens.font.sans, fontSize: '1.625rem', lineHeight: 1.1, fontWeight: 600, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }
+      ? { fontFamily: designTokens.font.sans, fontSize: { xs: '1.375rem', sm: '1.625rem' }, lineHeight: 1.1, fontWeight: 600, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }
       : variant === 'bodyStrong'
         ? { fontWeight: 600 }
         : variant === 'secondary'
@@ -54,5 +63,5 @@ export function Text({ variant = 'body', children, sx, ...props }: TextProps) {
             : variant === 'label'
               ? { fontWeight: 600 }
               : {};
-  return <Typography variant={mapped} component={variant === 'label' ? 'span' : undefined} sx={[variantStyles, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]} {...props}>{children}</Typography>;
+  return <Typography variant={mapped} component={block ? 'div' : variant === 'label' ? 'span' : undefined} sx={[variantStyles, { overflowWrap: wrapAnywhere ? 'anywhere' : undefined, whiteSpace: preserveLines ? 'pre-wrap' : truncate ? 'nowrap' : undefined, overflow: truncate ? 'hidden' : undefined, textOverflow: truncate ? 'ellipsis' : undefined, userSelect: selectable ? 'text' : undefined, fontVariantNumeric: numeric ? 'tabular-nums' : undefined, minWidth, m: margin, ml: push ? 'auto' : undefined }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]} {...props}>{children}</Typography>;
 }

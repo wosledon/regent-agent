@@ -43,7 +43,7 @@ export function RestoreJobsPanel({ restores, profileId, operatorId, canWrite, is
     const originalApprover = isOriginalApprover(job, operatorId);
     const wrongApprover = reconciliation && !selfApproval && !originalApprover;
     return <Stack spacing={0.5} alignItems={mobile ? 'stretch' : 'flex-end'}>
-      <Button size="small" tone="secondary" disabled={selfApproval || wrongApprover || Boolean(approvingId)} loading={approvingId === job.id} onClick={() => onApprove(job)} sx={mobile ? { width: '100%', minHeight: 44 } : undefined}>{t(reconciliation ? 'backupsPage.reconcileRestore' : 'backupsPage.approveRestore')}</Button>
+      <Button size="small" tone="secondary" disabled={selfApproval || wrongApprover || Boolean(approvingId)} loading={approvingId === job.id} onClick={() => onApprove(job)} fullWidth={mobile}>{t(reconciliation ? 'backupsPage.reconcileRestore' : 'backupsPage.approveRestore')}</Button>
       {reconciliation ? <Text variant="caption" color="text.secondary">{t('backupsPage.approvalAttemptedExplanation')}</Text> : null}
       {wrongApprover ? <Text variant="caption" color="text.secondary">{t('backupsPage.approvalReconcilerRequired')}</Text> : null}
       {selfApproval ? <Text variant="caption" color="text.secondary">{t('backupsPage.selfApprovalExplanation')}</Text> : null}

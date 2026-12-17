@@ -15,7 +15,7 @@
 - Ops Console 已提供六卡片运营总览、公开状态页、运营状态刷新、租户列表/详情与启停、支持访问审批/撤销、备份、审计和可观测性页面；租户状态写操作带必填原因和版本条件，支持授权展示完整生命周期并禁止自批准。备份页提供完整版本化 Profile、共享校验、Profile 作用域分页、Full/Tenant 恢复范围校验、双人审批证据、RPO/RTO 证据状态和移动端卡片操作。状态页区分健康快照、最近真实检查与响应生成时间，匿名公开页保持脱敏只读；运营页支持事件发布预览、确认、证据绑定解决和时间线详情。可观测性页覆盖 Elasticsearch 集群健康、版本、数据流文档数、SLO 定义与显式评估、告警历史和静默生命周期；遥测 Profile 对具备写能力的 Operator 也只读展示，并明确提示修改外部配置后重启 Operations。
 - 运营总览的六张卡片为部署配置、整体状态、活跃告警、待审批、备份覆盖和租户；只将已确认的 `Degraded`/`Down` 组件计入异常，`Unknown` 组件单独以中性未知文案展示。待审批摘要缺失或无效时使用未知/default tone，只有校验后的正数或零分别使用警告或成功。规范锚点为 `/platform#incidents`、`/observability#alerts` 和 `/observability#slos`。
 - Tenant Dashboard 已提供招聘面试/申诉/公平审计、绩效动作/员工改进、Agent 运行时、任务治理、Prompt/Skill 和 Tool 披露页面。
-- `UI.Shared` 已提供 `WorkspaceShell`、`CommandPalette`、`ContentContainer`、`PageHeader`、`SectionHeader`、`Stack`、`Grid`、`FormField`、`Card`、`MetricCard`、`DetailList`、`DataTable`、`FilterBar`、`ConfirmDialog`、`DonutChart`、`ComparisonBarChart`、`ActivityChart`、`ProjectRoadmap`、`CommandCanvas` 以及按钮、文本、输入、选择、状态、头像、分段视图控制器、SVG 图 canvas 和时间线组件，并进入组件注册表；`AuthLayout` 与 `LocaleSwitch` 作为 Candidate 组件提供可交互默认 Demo。
+- `UI.Shared` 已提供 `WorkspaceShell`、`CommandPalette`、`ContentContainer`、`PageHeader`、`SectionHeader`、`Stack`、`Grid`、`Surface`、`FormField`、`FormGroup`、`CheckboxField`、`Card`、`MetricCard`、`DetailList`、`DataTable`、`FilterBar`、`AppDialog`、`ConfirmDialog`、`DetailDrawer`、`AlertMessage`、`ScrollRegion`、`ProgressBar`、`CanvasSurface`、`DonutChart`、`ComparisonBarChart`、`ActivityChart`、`ProjectRoadmap`、`CommandCanvas` 以及按钮、文本、输入、选择、状态、头像、分段视图控制器、SVG 图 canvas 和时间线组件，并进入组件注册表；`AuthLayout` 与 `LocaleSwitch` 作为 Candidate 组件提供可交互默认 Demo。
 - 两个应用使用同一套 Regent Cockpit 深色设计令牌和 `createAppTheme({ appKind })` 主题工厂，但创建独立 Theme 实例；桌面共享深色持久导航，移动端共享临时抽屉，业务权限和导航数据仍由各应用提供。顶栏提供 `Ctrl/Cmd + K` 命令面板，只搜索当前会话已授权的导航项。
 - Tenant 首屏以状态轨、Agent 无限画布、决策队列、活动面积图和项目阶段流组成；画布支持节点拖动、空白区平移、指针中心缩放、类型筛选、关系高亮、缩略图和键盘节点检查。Ops 总览使用真实组件健康拓扑；可观测性长列表使用有界区内滚动，避免整页无限增长。
 - 两个应用的 Funnel Display、Funnel Sans 与 DM Mono 字体及 OFL 许可证均自托管，运行时不请求 Google Fonts，符合同源 CSP 和离线部署要求。
@@ -52,7 +52,7 @@
 | UI 框架 | React 19 | 组件、并发渲染和 Server/Client Component 之外的常规 SPA |
 | 语言 | TypeScript strict | 类型安全和 API 契约 |
 | 设计系统 | MUI（Material Design） | 组件、主题、图标和交互基线 |
-| 样式 | MUI `ThemeProvider`、`sx`、Emotion | 主题令牌和局部样式 |
+| 样式 | MUI `ThemeProvider`、共享组件内部 `sx`、Emotion | 主题令牌和共享实现；业务页面使用语义属性 |
 | 路由 | React Router | 页面、嵌套路由和权限守卫 |
 | 服务端状态 | TanStack Query | 请求、缓存、失效、重试和分页 |
 | 本地状态 | React State/Context | 仅主题、locale、弹层和短期 UI 状态 |
@@ -273,7 +273,7 @@ WorkspaceShell（UI.Shared，路由无关）
 - 两个应用共享 `designTokens` 和 `createAppTheme({ appKind })` 工厂，但各自创建独立 Theme 实例；Tenant 与 Ops 可在密度和组件覆盖上演进而不共享运行时状态。
 - 当前默认使用深色主题；字体加载失败时回退系统无衬线栈，不阻塞应用启动。
 - 展示标题使用 Funnel Display，操作界面使用 Funnel Sans，ID、哈希和版本使用 DM Mono/系统等宽字体；金额、数量和表格使用 tabular numerals。
-- 组件优先使用 `sx` 和主题语义令牌，避免大面积全局 CSS 和硬编码颜色。
+- MUI 和 `sx` 只留在 `UI.Shared` 实现内部；业务页面和 feature 通过组件显式属性调整方向、间距、宽度、弹性和状态，不直接导入框架原语、不写原生表单控件或页面级 `sx`。ESLint 对业务源码强制执行该边界，测试夹具除外。
 
 ### 6.2 国际化
 
@@ -465,17 +465,21 @@ WorkspaceShell（UI.Shared，路由无关）
 | 组件 | 封装内容 | 关键属性/行为 |
 |---|---|---|
 | `WorkspaceShell` | 路由无关的桌面侧栏、移动抽屉、顶栏和内容容器 | `brand`、`navigation`、`currentPath`、`onNavigate`、`user`、`headerActions`、`userActions` |
-| `ContentContainer` | 页面最大宽度、响应式 gutter 和垂直节奏 | `maxWidth`、`sx` |
+| `ContentContainer` | 页面最大宽度、响应式 gutter 和垂直节奏 | `maxWidth` |
 | `PageHeader` | 页面唯一 h1、说明、eyebrow、meta 和操作 | `title`、`description`、`eyebrow`、`meta`、`actions` |
 | `SectionHeader` | 分区标题、说明和行内操作 | `title`、`description`、`action` |
-| `Card` | 统一表面、标题、说明、状态 rail、页脚和语义标题级别 | `title`、`description`、`action`、`footer`、`tone`、`padding`、`headingLevel` |
-| `DetailList` | 只读键值详情，支持文本和复杂 ReactNode | `items`、`columns`、`dense` |
+| `Card` | 统一表面、响应式标题/操作、状态 rail、页脚和语义标题级别 | `title`、`description`、`action`、`footer`、`tone`、`padding`、`headingLevel`、`fill`、`clipped` |
+| `DetailList` | 只读键值详情；移动端纵向内容使用自然高度，桌面才应用列 basis | `items`、`columns`、`dense` |
+| `Surface` | 无业务语义的分区表面、边界、背景和间距 | `padding`、`background`、`border`、`radius`、`interactive` |
+| `ScrollRegion` | 长数据区的有界局部滚动 | `maxHeight`、`label` |
+| `CanvasSurface` | 图形画布的图例、悬浮工具栏和检查器页脚 | `label`、`legend`、`toolbar`、`footer`、`height` |
 
 ### 9.3 数据展示组件
 
 | 组件 | 封装内容 | 关键属性/行为 |
 |---|---|---|
-| `MetricCard` | 指标、提示、语义 tone、图标和操作 | `label`、`value`、`hint`、`icon`、`tone`、`action` |
+| `MetricCard` | 响应式指标字号、提示、语义 tone、图标和操作 | `label`、`value`、`hint`、`icon`、`tone`、`action` |
+| `ProgressBar` | 可访问的归一化进度和语义状态色 | `label`、`value`、`maximum`、`tone` |
 | `StatusChip` | 语义状态、图标和文本，默认 soft/outlined | `tone`、`soft`、`icon`、`label` |
 | `FreshnessBadge` | Live/Fresh/Stale/Unknown，可注入本地化 label | `freshness`、`label` |
 | `DataTable` | typed 表格、toolbar、density、loading/error/empty、sticky header | `rows`、`columns`、`getRowId`、`toolbar`、`density`、`loading`、`loadingLabel`、`error`、`ariaLabel` |
@@ -495,7 +499,11 @@ WorkspaceShell（UI.Shared，路由无关）
 | 组件 | 封装内容 | 关键属性/行为 |
 |---|---|---|
 | `FormDialog` | MUI Dialog + 表单提交状态 | `open`、`title`、`onSubmit` |
-| `ConfirmDialog` | 危险动作二次确认、pending 防重复、可选输入确认文本 | `open`、`title`、`description`、`confirmLabel`、`cancelLabel`、`tone`、`loading`、`requireText` |
+| `AppDialog` | 通用模态框、焦点、Escape、响应式正文与全宽移动操作区 | `open`、`title`、`description`、`actions`、`loading`、`width` |
+| `ConfirmDialog` | 基于 AppDialog 的危险动作确认、pending 防重复、关闭后重置输入确认 | `open`、`title`、`description`、`confirmLabel`、`cancelLabel`、`tone`、`loading`、`requireText` |
+| `FormGroup` | 统一字段组间距与 fieldset 原子禁用 | `disabled` |
+| `CheckboxField` | 共享复选框、可见标签、焦点和触控状态 | `label`、`checked`、`onChange`、`disabled` |
+| `AlertMessage` / `InlineLoading` | 统一行内反馈、请求重试和紧凑加载状态 | `tone`、`action`、`compact` / `label` |
 | `ApprovalPanel` | 审批选项、影响、SLA 和证据 | `approval`、`onDecision` |
 | `SecretRefInput` | 只输入 `secret_ref` | `value`、`onChange` |
 | `ProviderRegionSelect` | Provider/模型/区域选择 | `providers`、`allowedRegions` |

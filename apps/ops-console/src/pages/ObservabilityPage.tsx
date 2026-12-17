@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
-import { Box } from '@mui/material';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, FreshnessBadge,
-  Grid, MetricCard, PageHeader, Stack, StatusChip, Text
+  Grid, MetricCard, PageHeader, ScrollRegion, Stack, StatusChip, Text
 } from '@regent/ui-shared';
 import { LocalizedErrorState, LocalizedLoadingState } from '../components/LocalizedStates';
 import { OperationsDialog } from '../components/OperationsDialog';
@@ -365,7 +364,7 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
   return <Stack spacing={2.5}>
     <PageHeader title={t('observabilityPage.title')} description={t('observabilityPage.description')}
       meta={!canWrite ? <Text variant="caption">{t('observabilityPage.readOnly')}</Text> : undefined} />
-    {successMessages.length || mutationError ? <Stack direction="row" spacing={1} wrap sx={{ alignItems: 'center' }}>
+    {successMessages.length || mutationError ? <Stack direction="row" spacing={1} wrap alignItems="center">
       {successMessages.map(message => <StatusChip key={message} label={message} tone="success" />)}
       {mutationError && !evaluateOpen && !sloEditor && !deleteTarget && !resolutionTarget && !silenceTarget && !revokeTarget
         ? <LocalizedErrorState inline message={localizedOpsErrorMessage(mutationError, t)} /> : null}
@@ -392,35 +391,35 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
       {alerts.isLoading && !alerts.data ? <LocalizedLoadingState /> : null}
       {alerts.data && !activeAlerts.length ? <EmptyState title={t(alertsHaveNext ? 'observabilityPage.noActiveAlertsLoadedTitle' : 'observabilityPage.noActiveAlertsTitle')}
         description={t(alertsHaveNext ? 'observabilityPage.noActiveAlertsLoadedDescription' : 'observabilityPage.noActiveAlertsDescription')} /> : null}
-      {activeAlerts.length ? <Box sx={{ maxHeight: 720, overflowY: 'auto', overscrollBehavior: 'contain' }}><AlertList alerts={activeAlerts} canWrite={canWrite} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
+      {activeAlerts.length ? <ScrollRegion maxHeight={720}><AlertList alerts={activeAlerts} canWrite={canWrite} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
         acknowledgePendingId={acknowledge.isPending ? acknowledge.variables?.alert.id : undefined}
         resolvePendingId={resolve.isPending ? resolve.variables?.alert.id : undefined}
-        onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /></Box> : null}
+        onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /></ScrollRegion> : null}
     </Card>
     </div>
 
     <Card title={t('observabilityPage.resolvedAlertsTitle')} description={t('observabilityPage.resolvedAlertsDescription')}>
-      {resolvedAlerts.length ? <Box sx={{ maxHeight: 560, overflowY: 'auto', overscrollBehavior: 'contain' }}><AlertList alerts={resolvedAlerts} canWrite={false} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
-        onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /></Box> :
+      {resolvedAlerts.length ? <ScrollRegion maxHeight={560}><AlertList alerts={resolvedAlerts} canWrite={false} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
+        onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /></ScrollRegion> :
         <EmptyState title={t(alertsHaveNext ? 'observabilityPage.noResolvedAlertsLoadedTitle' : 'observabilityPage.noResolvedAlertsTitle')}
           description={t(alertsHaveNext ? 'observabilityPage.noResolvedAlertsLoadedDescription' : 'observabilityPage.noResolvedAlertsDescription')} />}
     </Card>
 
     <div id="slos">
     <Card title={t('observabilityPage.sloTitle')} action={canWrite ? <Button tone="secondary" onClick={() => openSloEditor()}
-      sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.createSlo')}</Button> : undefined}
+      fullWidthOnMobile>{t('observabilityPage.createSlo')}</Button> : undefined}
       footer={slos.data ? <ObservabilityLoadMore summary={t('observabilityPage.loadedPagesSummary', { shown: format.number(definitions.length), matched: format.number(slosTotal) })}
         hasNext={slosHaveNext} isFetching={slos.isFetching} isMobile={isMobile} onLoadMore={() => void slos.fetchNextPage()} /> : undefined}>
       {slos.error ? <LocalizedErrorState inline stale={Boolean(slos.data)} message={localizedOpsErrorMessage(slos.error, t)} onRetry={() => void slos.refetch()} /> : null}
       {slos.isLoading && !slos.data ? <LocalizedLoadingState /> : null}
-      {slos.data || (!slos.isLoading && !slos.error) ? <Box sx={{ maxHeight: 640, overflowY: 'auto', overscrollBehavior: 'contain' }}><SloDefinitionList definitions={definitions} canWrite={canWrite} isMobile={isMobile}
+      {slos.data || (!slos.isLoading && !slos.error) ? <ScrollRegion maxHeight={640}><SloDefinitionList definitions={definitions} canWrite={canWrite} isMobile={isMobile}
         pendingName={saveSlo.isPending || deleteSlo.isPending ? sloEditor?.definition?.name ?? deleteTarget?.name : undefined}
-        onEdit={openSloEditor} onDelete={openDelete} /></Box> : null}
+        onEdit={openSloEditor} onDelete={openDelete} /></ScrollRegion> : null}
     </Card>
     </div>
 
     <Card title={t('observabilityPage.evaluationsTitle')} action={canWrite ? <Button tone="primary" onClick={() => { evaluate.reset(); setEvaluateOpen(true); }}
-      sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('observabilityPage.evaluate')}</Button> : undefined}
+      fullWidthOnMobile>{t('observabilityPage.evaluate')}</Button> : undefined}
       footer={evaluations.data ? <Stack spacing={1}>
         <Stack direction="row" spacing={1} wrap>
           <FreshnessBadge freshness={timestampFreshness(evaluations.data.pages[0].snapshot_at)} label={t(`observabilityPage.freshness.${timestampFreshness(evaluations.data.pages[0].snapshot_at)}`)} />
@@ -430,7 +429,7 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
           hasNext={evaluationsHaveNext} isFetching={evaluations.isFetching} isMobile={isMobile} onLoadMore={() => void evaluations.fetchNextPage()} />
       </Stack> : undefined}>
       {evaluations.error && evaluations.data ? <LocalizedErrorState inline stale message={localizedOpsErrorMessage(evaluations.error, t)} onRetry={() => void evaluations.refetch()} /> : null}
-      <Box sx={{ maxHeight: 640, overflowY: 'auto', overscrollBehavior: 'contain' }}>{evaluationsContent()}</Box>
+      <ScrollRegion maxHeight={640}>{evaluationsContent()}</ScrollRegion>
     </Card>
 
     <Grid columns={2}>
@@ -483,8 +482,8 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
     </Stack> : undefined}>
       {silences.error ? <LocalizedErrorState inline stale={Boolean(silences.data)} message={localizedOpsErrorMessage(silences.error, t)} onRetry={() => void silences.refetch()} /> : null}
       {silences.isLoading && !silences.data ? <LocalizedLoadingState /> : null}
-      {silences.data || (!silences.isLoading && !silences.error) ? <Box sx={{ maxHeight: 560, overflowY: 'auto', overscrollBehavior: 'contain' }}><SilenceList silences={silenceRows} canWrite={canWrite} isMobile={isMobile} hasNext={silencesHaveNext}
-        pendingId={revokeSilence.isPending ? revokeSilence.variables?.silence.id : undefined} onRevoke={openRevoke} /></Box> : null}
+      {silences.data || (!silences.isLoading && !silences.error) ? <ScrollRegion maxHeight={560}><SilenceList silences={silenceRows} canWrite={canWrite} isMobile={isMobile} hasNext={silencesHaveNext}
+        pendingId={revokeSilence.isPending ? revokeSilence.variables?.silence.id : undefined} onRevoke={openRevoke} /></ScrollRegion> : null}
     </Card>
 
     <ConfirmDialog open={evaluateOpen} title={t('observabilityPage.evaluateTitle')} description={t('observabilityPage.evaluateConfirmation')}

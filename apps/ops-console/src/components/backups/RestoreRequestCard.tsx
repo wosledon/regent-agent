@@ -138,7 +138,7 @@ export function RestoreRequestCard({ operatorId, profile, coverage, canWrite, is
         {scope === 'Tenant' && tenants.error ? <LocalizedErrorState inline stale={Boolean(tenants.data)} message={localizedOpsErrorMessage(tenants.error, t)} onRetry={() => void tenants.refetch()} /> : null}
         {issueText ? <Text color="error" variant="caption">{issueText}</Text> : null}
         <Button onClick={() => selectedSet && onRequest({ backupIds: selectedSet.jobs.map(job => job.id), scope, tenantId: scope === 'Tenant' ? selectedTenant?.id : undefined })}
-          disabled={!canRequest} loading={isPending} sx={isMobile ? { width: '100%', minHeight: 44 } : undefined}>{t('backupsPage.requestRestore')}</Button>
+          disabled={!canRequest} loading={isPending} fullWidth={isMobile}>{t('backupsPage.requestRestore')}</Button>
       </Stack> : null}
       {success ? <StatusChip label={t('backupsPage.requestSuccess')} tone="success" /> : null}
       {error ? <LocalizedErrorState inline message={localizedOpsErrorMessage(error, t)} /> : null}

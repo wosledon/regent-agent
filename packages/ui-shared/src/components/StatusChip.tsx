@@ -8,6 +8,7 @@ export type ChipTone = 'neutral' | 'success' | 'warning' | 'error' | 'info';
 export interface StatusChipProps extends Omit<ChipProps, 'color'> {
   tone?: ChipTone;
   soft?: boolean;
+  alignStart?: boolean;
 }
 
 const toneStyles: Record<ChipTone, { color: string; background: string; border: string }> = {
@@ -18,7 +19,7 @@ const toneStyles: Record<ChipTone, { color: string; background: string; border: 
   info: { color: designTokens.color.info, background: designTokens.color.infoSoft, border: designTokens.color.borderDefault }
 };
 
-export function StatusChip({ tone = 'neutral', soft = true, icon, sx, ...props }: StatusChipProps) {
+export function StatusChip({ tone = 'neutral', soft = true, alignStart = false, icon, sx, ...props }: StatusChipProps) {
   const style = toneStyles[tone];
   return (
     <MuiChip
@@ -27,6 +28,7 @@ export function StatusChip({ tone = 'neutral', soft = true, icon, sx, ...props }
       icon={icon ?? <CircleIcon sx={{ fontSize: 7 }} />}
       sx={[{
         height: 24,
+        alignSelf: alignStart ? 'flex-start' : undefined,
         borderRadius: designTokens.radius.pill,
         fontSize: '.75rem',
         fontWeight: 600,

@@ -166,13 +166,12 @@ export function StatusPage({ operational = false, canWrite = false, operatorId =
     setDraft(current => ({ ...current, [key]: value }));
   const operationalActions = (incident: PlatformIncident, mobile = false) => {
     if (!canWrite || incident.status === 'Resolved') return null;
-    const actionStyle = mobile ? { width: '100%', minHeight: 44 } : undefined;
     return <Stack direction={mobile ? 'column' : 'row'} spacing={0.75} wrap alignItems={mobile ? 'stretch' : 'center'}>
-      <Button size="small" tone="neutral" onClick={() => setDetailId(incident.id)} sx={actionStyle}>{t('statusPage.details')}</Button>
+      <Button size="small" tone="neutral" onClick={() => setDetailId(incident.id)} fullWidth={mobile}>{t('statusPage.details')}</Button>
       <Button size="small" tone="secondary" onClick={() => acknowledgeIncident(incident)}
         disabled={incident.status === 'Acknowledged' || acknowledge.isPending}
-        loading={acknowledge.isPending && acknowledge.variables?.id === incident.id} sx={actionStyle}>{t('statusPage.acknowledge')}</Button>
-      <Button size="small" tone="danger" onClick={() => openResolution(incident)} disabled={resolve.isPending} sx={actionStyle}>{t('statusPage.resolve')}</Button>
+        loading={acknowledge.isPending && acknowledge.variables?.id === incident.id} fullWidth={mobile}>{t('statusPage.acknowledge')}</Button>
+      <Button size="small" tone="danger" onClick={() => openResolution(incident)} disabled={resolve.isPending} fullWidth={mobile}>{t('statusPage.resolve')}</Button>
     </Stack>;
   };
 
@@ -194,7 +193,7 @@ export function StatusPage({ operational = false, canWrite = false, operatorId =
       actions={operational && canWrite ? <Button onClick={() => {
         refreshIntent.current = intentFor(refreshIntent.current, 'refresh');
         refreshStatus.mutate();
-      }} loading={refreshStatus.isPending} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('statusPage.refreshHealth')}</Button> : undefined} />
+      }} loading={refreshStatus.isPending} fullWidthOnMobile>{t('statusPage.refreshHealth')}</Button> : undefined} />
     {status.error ? <LocalizedErrorState stale={stale} message={stale
       ? t('statusPage.staleSnapshot', { message: localizedOpsErrorMessage(status.error, t) })
       : localizedOpsErrorMessage(status.error, t)} onRetry={() => void status.refetch()} /> : null}
@@ -265,10 +264,10 @@ export function StatusPage({ operational = false, canWrite = false, operatorId =
           { id: 'owner', header: t('statusPage.ownerLabel'), render: row => row.owner },
           ...(canWrite ? [{ id: 'actions', header: t('statusPage.actions'), render: (row: PlatformIncident) => operationalActions(row) }] : [])
         ]} /> : null}
-        {operational ? <Stack direction={isMobile ? 'column' : 'row'} spacing={1} sx={{ justifyContent: 'space-between', pt: 1 }}>
-          <Button tone="neutral" disabled={!pagination.hasPrevious || incidents.isFetching} onClick={pagination.previousPage} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('statusPage.previous')}</Button>
+        {operational ? <Stack direction={isMobile ? 'column' : 'row'} spacing={1} justifyContent="space-between" paddingTop={1}>
+          <Button tone="neutral" disabled={!pagination.hasPrevious || incidents.isFetching} onClick={pagination.previousPage} fullWidthOnMobile>{t('statusPage.previous')}</Button>
           <Text variant="caption">{t('statusPage.page', { page: pagination.page })}</Text>
-          <Button tone="neutral" disabled={!incidents.data?.next_cursor || incidents.isFetching} onClick={() => pagination.nextPage(incidents.data?.next_cursor ?? null)} sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('statusPage.next')}</Button>
+          <Button tone="neutral" disabled={!incidents.data?.next_cursor || incidents.isFetching} onClick={() => pagination.nextPage(incidents.data?.next_cursor ?? null)} fullWidthOnMobile>{t('statusPage.next')}</Button>
         </Stack> : null}
       </Card>
       </div>
@@ -297,7 +296,7 @@ export function StatusPage({ operational = false, canWrite = false, operatorId =
       </Grid>
       <Button tone="danger" onClick={openPublishPreview}
         disabled={!draft.title.trim() || !draft.message.trim() || !draft.public_impact.trim() || !draft.commander.trim() || !draft.owner.trim() || createIncident.isPending}
-        sx={{ width: { xs: '100%', md: 'auto' }, minHeight: { xs: 44 } }}>{t('statusPage.previewPublish')}</Button>
+        fullWidthOnMobile>{t('statusPage.previewPublish')}</Button>
     </Card> : null}
     {publishOpen ? <IncidentPublishPreview draft={draft} pending={createIncident.isPending} error={createIncident.error} onClose={() => setPublishOpen(false)} onConfirm={confirmPublish} /> : null}
     {resolutionTarget ? <IncidentResolutionDialog incident={resolutionTarget} pending={resolve.isPending} error={resolve.error} onClose={() => setResolutionTarget(null)} onConfirm={confirmResolution} /> : null}
