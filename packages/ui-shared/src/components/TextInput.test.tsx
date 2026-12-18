@@ -17,6 +17,14 @@ describe('TextInput', () => {
     expect(input).toHaveValue('Grace');
   });
 
+  it('renders a visible external label for standalone search inputs', () => {
+    render(<TextInput inputProps={{ 'aria-label': 'Search tenants' }} placeholder="Search tenants" />);
+    const input = screen.getByRole('textbox', { name: 'Search tenants' });
+    const label = screen.getByText('Search tenants', { selector: 'label' });
+    expect(label).toHaveAttribute('for', input.id);
+    expect(input).toHaveAttribute('aria-labelledby', label.id);
+  });
+
   it('supports uncontrolled values', () => {
     render(<TextInput inputProps={{ 'aria-label': 'Name' }} defaultValue="Ada" />);
     const input = screen.getByRole('textbox', { name: 'Name' });

@@ -234,6 +234,9 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
           input: { color: designTokens.color.textPrimary, '&.Mui-disabled': { color: designTokens.color.textDisabled, WebkitTextFillColor: designTokens.color.textDisabled } }
         }
       },
+      MuiInputAdornment: {
+        styleOverrides: { root: { color: designTokens.color.textTertiary } }
+      },
       MuiInputLabel: {
         styleOverrides: { root: { fontSize: '.8125rem', fontWeight: 500, color: designTokens.color.textSecondary, '&.Mui-focused': { color: designTokens.color.primary } } }
       },
