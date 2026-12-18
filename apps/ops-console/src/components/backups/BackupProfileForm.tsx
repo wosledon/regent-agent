@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, ConfirmDialog, FormField, Grid, Select, Stack, StatusChip, Text, TextInput } from '@regent/ui-shared';
+import { Button, Card, ConfirmDialog, FormField, Grid, ScrollRegion, Select, Stack, StatusChip, Text, TextInput } from '@regent/ui-shared';
 import { api, createWriteIntent, type BackupProfile, type BackupProfileValidationIssue, type WriteIntent } from '../../lib/api';
 import { useDomainLabels } from '../../lib/domainLabels';
 import { localizedOpsErrorMessage } from '../../lib/errorMessages';
@@ -186,6 +186,7 @@ export function BackupProfileForm({ operatorId, profile, canWrite, isMobile, onS
   const visibleComponents = profileComponentTokens(visibleDraft).map(component => domainLabel(component));
 
   return <Card title={t('backupsPage.profileTitle')} description={t('backupsPage.profileDescription')}>
+    <ScrollRegion maxHeight={isMobile ? 400 : 460} label={t('backupsPage.profileTitle')}>
     <Grid columns={2}>
       <FormField label={t('backupsPage.profileId')}><TextInput value={visibleDraft.id} disabled inputProps={{ 'aria-label': t('backupsPage.profileId') }} /></FormField>
       <FormField label={t('backupsPage.deploymentId')}><TextInput value={visibleDraft.deploymentId} disabled inputProps={{ 'aria-label': t('backupsPage.deploymentId') }} /></FormField>
@@ -200,6 +201,7 @@ export function BackupProfileForm({ operatorId, profile, canWrite, isMobile, onS
     <FormField label={t('backupsPage.changeReason')} hint={t('backupsPage.changeReasonHint')} required>
       <TextInput value={reason} onChange={setReason} disabled={fieldsDisabled} multiline minRows={2} inputProps={{ maxLength: 500, 'aria-label': t('backupsPage.changeReason') }} />
     </FormField>
+    </ScrollRegion>
     {profileStale ? <Text color="error" variant="caption">{t('backupsPage.profileStale')}</Text> : null}
     {dirty && validation.data ? <BackupProfileValidationIssues issues={validation.data.issues} /> : null}
     {validation.error ? <Text color="error" variant="caption">{localizedOpsErrorMessage(validation.error, t)}</Text> : null}

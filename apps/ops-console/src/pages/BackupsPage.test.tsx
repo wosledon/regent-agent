@@ -92,7 +92,10 @@ function LocationProbe() {
 }
 function renderPage(canWrite = true, initialEntry = '/backups') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[initialEntry]}><AppThemeProvider><BackupsPage operatorId="operator-1" canWrite={canWrite} /><LocationProbe /></AppThemeProvider></MemoryRouter></QueryClientProvider>);
+  const url = new URL(initialEntry, 'http://localhost');
+  if (!url.searchParams.has('workspace')) url.searchParams.set('workspace', 'all');
+  const entry = `${url.pathname}${url.search}${url.hash}`;
+  const view = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry]}><AppThemeProvider><BackupsPage operatorId="operator-1" canWrite={canWrite} /><LocationProbe /></AppThemeProvider></MemoryRouter></QueryClientProvider>);
   return { client, ...view };
 }
 function useMobileViewport() {
@@ -863,6 +866,15 @@ describe('BackupsPage restore contract', () => {
 });
 
 describe('BackupsPage paging, evidence and presentation', () => {
+  it('opens the profile workspace by default and switches to jobs', async () => {
+    renderPage(true, '/backups?workspace=profile');
+    expect(await screen.findByRole('textbox', { name: 'Profile version' })).toHaveValue('9');
+    expect(screen.queryByRole('heading', { name: 'Backup jobs' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Backup jobs' }));
+    expect(await screen.findByRole('heading', { name: 'Backup jobs' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Profile version' })).not.toBeInTheDocument();
+  });
+
   it('scopes paged job queries to the selected profile and supports next/previous', async () => {
     const secondProfile = { ...profile, id: 'second', deploymentId: 'custom-deployment' };
     apiMocks.backups.mockResolvedValue([profile, secondProfile]);
@@ -878,11 +890,11 @@ describe('BackupsPage paging, evidence and presentation', () => {
     await chooseSelect('Select backup profile', /default/);
     await screen.findByText('RustFS');
     expect(apiMocks.backupJobs).toHaveBeenCalledWith({ profile_id: 'default', limit: 20, cursor: undefined });
-    expect(screen.getByTestId('location')).toHaveTextContent('/backups?profileId=default');
+    expect(screen.getByTestId('location')).toHaveTextContent(/\/backups\?.*profileId=default/);
     await chooseSelect('Select backup profile', /second/);
     await waitFor(() => expect(apiMocks.backupJobs).toHaveBeenCalledWith({ profile_id: 'second', limit: 20, cursor: undefined }));
     expect(await screen.findByText('second-set')).toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent('/backups?profileId=second');
+    expect(screen.getByTestId('location')).toHaveTextContent(/\/backups\?.*profileId=second/);
     await chooseSelect('Select backup profile', /default/);
     const panel = await screen.findByTestId('backup-jobs-panel');
     fireEvent.click(within(panel).getByRole('button', { name: 'Next' }));
@@ -1250,11 +1262,11 @@ describe('BackupsPage paging, evidence and presentation', () => {
   it('localizes profile, coverage and approval copy in both locales', async () => {
     apiMocks.restoreJobs.mockResolvedValue(restorePage([{ ...pending, requester: 'operator-1' }]));
     renderPage();
-    expect(await screen.findByText('Backup profile')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Backup profile' })).toBeInTheDocument();
     expect(await screen.findByText('Target RPO: 15 min')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Components' })).toHaveValue('Postgres full backup, Postgres PITR, RustFS, KeyVault, Offsite copy, and Restore drills');
     await act(async () => { await i18n.changeLanguage('zh-CN'); });
-    expect(screen.getByText('备份配置')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '备份配置' })).toBeInTheDocument();
     expect(screen.getByText('目标 RPO：15分钟')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: '组件' })).toHaveValue('Postgres 全量备份、Postgres PITR、RustFS、KeyVault、异地副本和恢复演练');
     expect(screen.getByText('申请者不能批准自己的恢复请求；需要另一位 Operator 批准。')).toBeInTheDocument();

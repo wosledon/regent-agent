@@ -55,6 +55,14 @@ function renderDeliveryPage() {
   );
 }
 
+async function openResearchRecords() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Evidence summary' }));
+}
+
+async function openResearchFindings() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Research finding' }));
+}
+
 async function openAcceptance() {
   fireEvent.click(await screen.findByRole('button', { name: 'Acceptance & release' }));
 }
@@ -90,7 +98,9 @@ describe('DeliveryPage write permissions', () => {
     renderDeliveryPage();
 
     expect(await screen.findByRole('heading', { name: 'Research findings' })).toBeInTheDocument();
+    await openResearchRecords();
     expect(screen.getAllByText('Requirement 1').length).toBeGreaterThan(0);
+    await openResearchFindings();
     expect(screen.getByText(/Your current role can view this data but does not have permission to make changes/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add finding' })).toBeDisabled();
     expect(field('Claim')).toBeDisabled();
@@ -123,7 +133,9 @@ describe('DeliveryPage write permissions', () => {
     renderDeliveryPage();
 
     expect(await screen.findByRole('heading', { name: 'Research findings' })).toBeInTheDocument();
+    await openResearchRecords();
     expect(screen.getAllByText('Requirement 1').length).toBeGreaterThan(0);
+    await openResearchFindings();
     expect(screen.getByRole('button', { name: 'Add finding' })).toBeDisabled();
     expect(field('Claim')).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Add finding' }));

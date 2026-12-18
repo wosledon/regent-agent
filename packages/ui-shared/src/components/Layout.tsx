@@ -68,7 +68,7 @@ function visibleChildren(children: ReactNode, parentKey = 'grid'): Array<{ node:
 
 export function Grid({ columns = 2, spacing = 2, template, alignItems = 'stretch', children }: GridProps) {
   const items = visibleChildren(children);
-  const gridTemplateColumns = template ?? { xs: columns === 4 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', md: `repeat(${columns}, minmax(0, 1fr))` };
+  const gridTemplateColumns = template ?? { xs: columns >= 3 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', md: `repeat(${columns}, minmax(0, 1fr))` };
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns, gap: spacing, alignItems, width: '100%', minWidth: 0, '& > *': { minWidth: 0 } }}>
       {items.map(item => <Fragment key={item.key}>{item.node}</Fragment>)}

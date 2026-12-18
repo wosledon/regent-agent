@@ -12,7 +12,7 @@
 - Tenant Dashboard 已提供组织管理、项目交付闭环、管家问答与报告、安全治理、数据生命周期、模型池、成本调度、评测 QA、合规、通知、消息、工作流、记忆、绩效和设置页面。
 - `/organization/collaboration` 提供办公室、组织图、协作网络和过程时间线四种可切换视图；员工、群聊和项目可下钻到工作、消息、回复、@、证据与审计哈希，并只读展示委派、交接、求助和打断状态及检查点包。当前数据库 Owner/CoOwner 无 employee identity 时以 `observer` 范围只读观察 Company/Project/Topic 共享内容；Direct/private 内容不进入页面。
 - 消息页只读展示 Agent 群成员、创建信息、回复、@ 和证据引用；群聊创建、成员管理和消息发送由员工 Agent 通过 `/agent/v1` 完成，控制面不代行。消息选中项只能从当前授权会话列表派生，未知 URL 会话 ID 不触发消息请求。
-- Ops Console 已提供六卡片运营总览、公开状态页、运营状态刷新、租户列表/详情与启停、支持访问审批/撤销、备份、审计和可观测性页面；租户状态写操作带必填原因和版本条件，支持授权展示完整生命周期并禁止自批准。备份页提供完整版本化 Profile、共享校验、Profile 作用域分页、Full/Tenant 恢复范围校验、双人审批证据、RPO/RTO 证据状态和移动端卡片操作。状态页区分健康快照、最近真实检查与响应生成时间，匿名公开页保持脱敏只读；运营页支持事件发布预览、确认、证据绑定解决和时间线详情。可观测性页覆盖 Elasticsearch 集群健康、版本、数据流文档数、SLO 定义与显式评估、告警历史和静默生命周期；遥测 Profile 对具备写能力的 Operator 也只读展示，并明确提示修改外部配置后重启 Operations。
+- Ops Console 已提供六卡片运营总览、公开状态页、运营状态刷新、租户列表/详情与启停、支持访问审批/撤销、备份、审计和可观测性页面；租户状态写操作带必填原因和版本条件，支持授权展示完整生命周期并禁止自批准。备份页默认进入 Profile 工作区，恢复审批与组件作业通过标签切换，`workspace=all` 保留完整审阅模式；Profile 长表单使用有界区内滚动，保存、启停和恢复操作保持可见。支持授权在桌面分屏展示申请与历史，移动端拆分申请、历史和审批工作区，长列表使用区内滚动。状态页区分健康快照、最近真实检查与响应生成时间，匿名公开页保持脱敏只读；运营页支持事件发布预览、确认、证据绑定解决和时间线详情。可观测性默认进入活跃告警，SLO、遥测和历史通过标签切换，`workspace=all` 保留完整审阅模式；页面覆盖 Elasticsearch 集群健康、版本、数据流文档数、SLO 定义与显式评估、告警历史和静默生命周期，遥测 Profile 对具备写能力的 Operator 也只读展示，并明确提示修改外部配置后重启 Operations。
 - 运营总览的六张卡片为部署配置、整体状态、活跃告警、待审批、备份覆盖和租户；只将已确认的 `Degraded`/`Down` 组件计入异常，`Unknown` 组件单独以中性未知文案展示。待审批摘要缺失或无效时使用未知/default tone，只有校验后的正数或零分别使用警告或成功。规范锚点为 `/platform#incidents`、`/observability#alerts` 和 `/observability#slos`。
 - Tenant Dashboard 已提供招聘面试/申诉/公平审计、绩效动作/员工改进、Agent 运行时、任务治理、Prompt/Skill 和 Tool 披露页面。
 - `UI.Shared` 已提供 `WorkspaceShell`、`CommandPalette`、`ContentContainer`、`PageHeader`、`SectionHeader`、`Stack`、`Grid`、`Surface`、`FormField`、`FormGroup`、`CheckboxField`、`Card`、`MetricCard`、`DetailList`、`DataTable`、`FilterBar`、`AppDialog`、`ConfirmDialog`、`DetailDrawer`、`AlertMessage`、`ScrollRegion`、`ProgressBar`、`CanvasSurface`、`DonutChart`、`ComparisonBarChart`、`ActivityChart`、`ProjectRoadmap`、`CommandCanvas` 以及按钮、文本、输入、选择、状态、头像、分段视图控制器、SVG 图 canvas 和时间线组件，并进入组件注册表；`AuthLayout` 与 `LocaleSwitch` 作为 Candidate 组件提供可交互默认 Demo。
@@ -22,7 +22,7 @@
 - API 类型从 `contracts/openapi/controlplane.json` 生成；新增页面使用 TanStack Query 和共享加载、错误、空状态组件。
 - Playwright 覆盖登录、项目、员工、工作流、消息、评测、合规、运营台、审批幂等，以及组织/交付/安全/生命周期/模型/成本页面；协作专项覆盖四种视图切换、员工下钻、Agent 建群/发消息、非成员拒绝和移动端无横向溢出。
 - 知识页提供 claim 捕获、混合召回分数、冲突/待复核提示、投毒 Finding、隔离/申诉/解封、独立纠错和影响图操作。
-- 交付页提供缺陷修复证据、复测轮次和两轮上限状态；验收、发布、回滚与复盘操作继续使用同一份权威交付状态。
+- 交付页提供缺陷修复证据、复测轮次和两轮上限状态；研究阶段拆分研究发现、产品简报和证据记录子步骤，不再同时堆叠四张表单与记录表。验收、发布、回滚与复盘操作继续使用同一份权威交付状态。
 - 工作流页提供个人捕获、提名、采纳/试点/拒绝和运行；绩效页提供改进审查及申诉维持/反转操作。
 - 知识页增加候选发布复核队列和归档操作，个人记忆仅作者可见。
 - Agent 治理页提供带审批记录的任务改派操作，以及 Prompt 类型、入职基线和公共资产发布。

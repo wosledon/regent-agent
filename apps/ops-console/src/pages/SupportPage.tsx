@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import {
   Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, FormField, Grid, Icon,
-  MetricCard, PageHeader, Select, Stack, StatusChip, Text, TextInput
+  MetricCard, PageHeader, ScrollRegion, SegmentedControl, Select, Stack, StatusChip, Text, TextInput
 } from '@regent/ui-shared';
 import { LocalizedErrorState, LocalizedLoadingState } from '../components/LocalizedStates';
 import { api, createWriteIntent, type SupportGrant, type TenantAccount, type WriteIntent } from '../lib/api';
@@ -28,6 +29,13 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
   const domainLabel = useDomainLabels();
   const format = useOpsFormatter();
   const isMobile = useIsMobile();
+  const [workspaceParams, setWorkspaceParams] = useSearchParams();
+  const requestedWorkspace = workspaceParams.get('workspace');
+  const workspace = requestedWorkspace === 'history' || requestedWorkspace === 'approvals' || requestedWorkspace === 'all' ? requestedWorkspace : 'requests';
+  const showAll = workspace === 'all';
+  const showRequest = showAll || workspace === 'requests';
+  const showHistory = showAll || workspace === 'history' || (workspace === 'requests' && !isMobile);
+  const showPending = showAll || workspace === 'approvals';
   const queryClient = useQueryClient();
   const pagination = useUrlCursorPage();
   const grantsKey = opsQueryKeys.grants(operatorId);
@@ -225,8 +233,18 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
           hint={t('supportPage.description')}
         />
       </Grid>
+      <SegmentedControl value={workspace} ariaLabel={t('supportPage.title')} onChange={value => {
+        const next = new URLSearchParams(workspaceParams);
+        next.set('workspace', value);
+        setWorkspaceParams(next);
+      }} options={[
+        { value: 'requests', label: t('supportPage.requestTitle') },
+        { value: 'history', label: t('supportPage.accessRequests') },
+        { value: 'approvals', label: t('overviewPage.pendingApprovalsTitle') },
+        { value: 'all', label: t('common.all') }
+      ]} />
 
-      {pendingGrants.length ? (
+      {showPending && pendingGrants.length ? (
         <Card title={t('overviewPage.pendingApprovalsTitle')} description={t('supportPage.description')} padding="small">
           {isMobile ? (
             <Stack spacing={1.5} data-testid="support-mobile-pending">
@@ -267,13 +285,13 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
         </Card>
       ) : null}
 
-      {!grantRows.length ? (
+      {showHistory && !grantRows.length ? (
         <Card padding="small"><EmptyState title={t('supportPage.noGrantsTitle')} description={t('supportPage.noGrantsDescription')} compact /></Card>
       ) : null}
 
-      {canWrite || otherGrants.length ? (
-        <Grid columns={canWrite && otherGrants.length ? 2 : 1} spacing={1.5} alignItems="start">
-          {canWrite ? (
+      {(showRequest && canWrite) || (showHistory && otherGrants.length) ? (
+        <Grid columns={showRequest && canWrite && showHistory && otherGrants.length ? 2 : 1} spacing={1.5} alignItems="start">
+          {showRequest && canWrite ? (
             <Card title={t('supportPage.requestTitle')} padding="small">
               {tenants.error ? <LocalizedErrorState inline stale={Boolean(tenants.data)} message={localizedOpsErrorMessage(tenants.error, t)} onRetry={() => void tenants.refetch()} /> : null}
               {tenants.isLoading ? <LocalizedLoadingState inline /> : null}
@@ -311,8 +329,9 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
             </Card>
           ) : null}
 
-          {otherGrants.length ? (
+          {showHistory && otherGrants.length ? (
             <Card title={t('supportPage.accessRequests')} padding="small">
+              <ScrollRegion maxHeight={isMobile ? 360 : 400} label={t('supportPage.accessRequests')}>
               {isMobile ? (
                 <Stack spacing={1.5} data-testid="support-mobile-other">
                   {otherGrants.map(grant => (
@@ -363,17 +382,18 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
                   ]}
                 />
               )}
+              </ScrollRegion>
               <Text variant="caption">{t('supportPage.auditHint')}</Text>
             </Card>
           ) : null}
         </Grid>
       ) : null}
 
-      <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+      {showHistory ? <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
         <Button tone="neutral" disabled={!pagination.hasPrevious || grants.isFetching} onClick={pagination.previousPage}>{t('supportPage.previous')}</Button>
         <Text variant="caption">{t('supportPage.page', { page: pagination.page })}</Text>
         <Button tone="neutral" disabled={!grants.data?.next_cursor || grants.isFetching} onClick={() => pagination.nextPage(grants.data?.next_cursor ?? null)}>{t('supportPage.next')}</Button>
-      </Stack>
+      </Stack> : null}
 
       <ConfirmDialog
         open={Boolean(confirmation)}

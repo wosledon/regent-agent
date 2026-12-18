@@ -78,6 +78,7 @@ export function DeliveryPage() {
     queryFn: () => api.delivery(projectId)
   });
   const [view, setView] = useState<'research' | 'plan' | 'acceptance'>('research');
+  const [researchStep, setResearchStep] = useState<'findings' | 'brief' | 'records'>('findings');
   const [claim, setClaim] = useState('');
   const [sourceA, setSourceA] = useState('');
   const [sourceB, setSourceB] = useState('');
@@ -391,7 +392,7 @@ export function DeliveryPage() {
           description={t('deliveryPage.evidenceGatedResearchRequirementsReviewsAcceptanceAndRelease')}
         />
         {writeDisabled ? <LocalizedReadOnlyNotice /> : null}
-        <Card title={t('deliveryPage.evidenceSummary')} headingLevel="h2">
+        {view === 'research' && researchStep === 'records' ? <Card title={t('deliveryPage.evidenceSummary')} headingLevel="h2">
           <DetailList
             columns={2}
             dense
@@ -424,7 +425,7 @@ export function DeliveryPage() {
               }
             ]}
           />
-        </Card>
+        </Card> : null}
         <SegmentedControl
           value={view}
           onChange={setView}
@@ -435,9 +436,19 @@ export function DeliveryPage() {
             { value: 'acceptance', label: t('deliveryPage.acceptanceRelease') }
           ]}
         />
-        {view === 'research' ? (
+        {view === 'research' ? <SegmentedControl
+          value={researchStep}
+          onChange={setResearchStep}
+          ariaLabel={t('deliveryPage.workspaceSections')}
+          options={[
+            { value: 'findings', label: t('deliveryPage.researchFinding') },
+            { value: 'brief', label: t('deliveryPage.productBrief') },
+            { value: 'records', label: t('deliveryPage.evidenceSummary') }
+          ]}
+        /> : null}
+        {view === 'research' && researchStep === 'findings' ? (
         <>
-        <SectionHeader title={t('deliveryPage.researchFinding')} />
+        <SectionHeader title={t('deliveryPage.researchFindings')} />
         <Stack direction="row" spacing={2} wrap alignItems="stretch">
           <Stack flex="1 1 420px">
             <Card>
@@ -515,6 +526,9 @@ export function DeliveryPage() {
             </Card>
           </Stack>
         </Stack>
+        </> ) : null}
+        {view === 'research' && researchStep === 'brief' ? (
+        <>
         <SectionHeader title={t('deliveryPage.productBrief')} />
         <Stack direction="row" spacing={2} wrap alignItems="stretch">
           <Stack flex="1 1 420px">
@@ -590,6 +604,9 @@ export function DeliveryPage() {
             </Card>
           </Stack>
         </Stack>
+        </> ) : null}
+        {view === 'research' && researchStep === 'records' ? (
+        <>
         <SectionHeader title={t('deliveryPage.researchFindings')} />
         <Card>
           <LocalizedDataTable

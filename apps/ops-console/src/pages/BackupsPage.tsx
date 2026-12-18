@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { ConfirmDialog, EmptyState, FormField, Grid, PageHeader, Select, Stack, StatusChip, Text } from '@regent/ui-shared';
+import { ConfirmDialog, EmptyState, FormField, Grid, PageHeader, SegmentedControl, Select, Stack, StatusChip, Text } from '@regent/ui-shared';
 import { LocalizedErrorState, LocalizedLoadingState } from '../components/LocalizedStates';
 import { BackupCoveragePanel } from '../components/backups/BackupCoveragePanel';
 import { BackupJobsPanel } from '../components/backups/BackupJobsPanel';
@@ -232,8 +232,24 @@ function BackupsWorkspace({ operatorId, profile, canWrite, queryClient }: Backup
     restoresPagination.previousPage();
   };
 
+  const [workspaceParams, setWorkspaceParams] = useSearchParams();
+  const requestedWorkspace = workspaceParams.get('workspace');
+  const workspace = requestedWorkspace === 'recovery' || requestedWorkspace === 'jobs' || requestedWorkspace === 'all' ? requestedWorkspace : 'profile';
+  const showAll = workspace === 'all';
+
   return <Stack spacing={2.5}>
-    <BackupProfileForm operatorId={operatorId} profile={profile} canWrite={canWrite} isMobile={isMobile} onSaved={saveProfile} />
+    <SegmentedControl value={workspace} ariaLabel={t('backupsPage.title')} onChange={value => {
+      const next = new URLSearchParams(workspaceParams);
+      next.set('workspace', value);
+      setWorkspaceParams(next);
+    }} options={[
+      { value: 'profile', label: t('backupsPage.profileTitle') },
+      { value: 'recovery', label: t('backupsPage.restoresTitle') },
+      { value: 'jobs', label: t('backupsPage.jobsTitle') },
+      { value: 'all', label: t('common.all') }
+    ]} />
+    {workspace === 'profile' || showAll ? <BackupProfileForm operatorId={operatorId} profile={profile} canWrite={canWrite} isMobile={isMobile} onSaved={saveProfile} /> : null}
+    {workspace === 'recovery' || showAll ? <>
     <BackupCoveragePanel coverage={coverage} restores={restores} />
     <Grid columns={2}>
       <RestoreRequestCard operatorId={operatorId} profile={profile} coverage={coverage}
@@ -247,12 +263,15 @@ function BackupsWorkspace({ operatorId, profile, canWrite, queryClient }: Backup
         </div>
       </Stack>
     </Grid>
+    </> : null}
+    {workspace === 'jobs' || showAll ? <>
     <BackupJobsPanel jobs={jobs} profileId={profile.id} canRun={canRun} canWrite={canWrite} isMobile={isMobile}
       isRunPending={run.isPending} snapshotExpired={jobsRecovery.snapshotExpired} onRun={openRun}
       pagination={{ page: jobsPagination.page, hasPrevious: jobsPagination.hasPrevious, onPrevious: previousJobsPage, onNext: nextJobsPage }} />
     {runSucceeded ? <StatusChip label={t('backupsPage.runFinished')} tone="success" /> : null}
     {run.isSuccess && !runSucceeded ? <StatusChip tone={runHasBlockingFailure ? 'error' : 'warning'}
       label={t('backupsPage.runNeedsAttention', { components: runIncompleteComponents.length ? format.list(runIncompleteComponents.map(component => domainLabel(component))) : t('common.none') })} /> : null}
+    </> : null}
     <ConfirmDialog open={Boolean(runConfirmation)} title={t('backupsPage.runJobs')}
       description={t('backupsPage.confirmRun', { profile: profile.id, deployment: profile.deploymentId, components: runComponents.length ? format.list(runComponents.map(component => domainLabel(component))) : t('backupsPage.noConfiguredComponents') })}
       confirmLabel={t('backupsPage.runJobs')} cancelLabel={t('common.cancel')} loading={run.isPending}

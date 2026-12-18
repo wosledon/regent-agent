@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, FreshnessBadge,
-  Grid, MetricCard, PageHeader, ScrollRegion, Stack, StatusChip, Text
+  Grid, MetricCard, PageHeader, ScrollRegion, SegmentedControl, Stack, StatusChip, Text
 } from '@regent/ui-shared';
 import { LocalizedErrorState, LocalizedLoadingState } from '../components/LocalizedStates';
 import { OperationsDialog } from '../components/OperationsDialog';
@@ -43,6 +44,7 @@ function isVersionConflict(error: unknown): boolean {
 const listQuery = { limit: 100, sort: 'name', direction: 'asc' } as const;
 const alertQuery = { limit: 100, sort: 'updatedAt', direction: 'desc' } as const;
 const silenceQuery = { limit: 100, sort: 'expiresAt', direction: 'asc' } as const;
+type ObservabilityWorkspace = 'alerts' | 'slos' | 'telemetry' | 'history' | 'all';
 
 function loadedItems<T>(pages: readonly { items: readonly T[] }[] | undefined): T[] {
   return pages?.flatMap(page => page.items) ?? [];
@@ -54,6 +56,17 @@ function hasNextPage(pages: readonly { next_cursor: string | null }[] | undefine
 
 export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId: string; canWrite?: boolean }) {
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const requestedWorkspace = new URLSearchParams(location.search).get('workspace');
+  const hashWorkspace = location.hash === '#slos' ? 'slos' : location.hash === '#alerts' ? 'alerts' : location.hash === '#telemetry' ? 'telemetry' : location.hash === '#history' ? 'history' : undefined;
+  const workspace: ObservabilityWorkspace = hashWorkspace ?? (requestedWorkspace === 'slos' || requestedWorkspace === 'telemetry' || requestedWorkspace === 'history' || requestedWorkspace === 'all' || requestedWorkspace === 'alerts' ? requestedWorkspace : 'alerts');
+  const showAll = workspace === 'all';
+  const changeWorkspace = (value: ObservabilityWorkspace) => {
+    const next = new URLSearchParams(location.search);
+    next.set('workspace', value);
+    navigate({ pathname: location.pathname, search: next.toString(), hash: value === 'all' ? '' : `#${value}` }, { replace: true });
+  };
   const domainLabel = useDomainLabels();
   const format = useOpsFormatter();
   const isMobile = useIsMobile();
@@ -377,8 +390,15 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
         tone={elasticsearch.data ? elasticsearch.data.reachable ? 'success' : 'error' : 'default'} />
       <MetricCard label={t('observabilityPage.telemetryTitle')} value={profile.data ? domainLabel(profile.data.mode) : profile.isLoading ? t('common.loading') : t('common.unknown')} icon="observability" />
     </Grid>
+    <SegmentedControl value={workspace} ariaLabel={t('observabilityPage.title')} onChange={changeWorkspace} options={[
+      { value: 'alerts', label: t('observabilityPage.alertsTitle') },
+      { value: 'slos', label: t('observabilityPage.sloTitle') },
+      { value: 'telemetry', label: t('observabilityPage.telemetryTitle') },
+      { value: 'history', label: t('observabilityPage.resolvedAlertsTitle') },
+      { value: 'all', label: t('common.all') }
+    ]} />
 
-    <div id="alerts">
+    {workspace === 'alerts' || showAll ? <div id="alerts">
     <Card title={t('observabilityPage.alertsTitle')} footer={alerts.data ? <Stack spacing={1}>
       <Stack direction="row" spacing={1} wrap>
         <FreshnessBadge freshness={timestampFreshness(alerts.data.pages[0].snapshot_at)} label={t(`observabilityPage.freshness.${timestampFreshness(alerts.data.pages[0].snapshot_at)}`)} />
@@ -391,20 +411,21 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
       {alerts.isLoading && !alerts.data ? <LocalizedLoadingState /> : null}
       {alerts.data && !activeAlerts.length ? <EmptyState title={t(alertsHaveNext ? 'observabilityPage.noActiveAlertsLoadedTitle' : 'observabilityPage.noActiveAlertsTitle')}
         description={t(alertsHaveNext ? 'observabilityPage.noActiveAlertsLoadedDescription' : 'observabilityPage.noActiveAlertsDescription')} /> : null}
-      {activeAlerts.length ? <ScrollRegion maxHeight={720}><AlertList alerts={activeAlerts} canWrite={canWrite} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
+      {activeAlerts.length ? <ScrollRegion maxHeight={isMobile ? 360 : 400}><AlertList alerts={activeAlerts} canWrite={canWrite} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
         acknowledgePendingId={acknowledge.isPending ? acknowledge.variables?.alert.id : undefined}
         resolvePendingId={resolve.isPending ? resolve.variables?.alert.id : undefined}
         onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /></ScrollRegion> : null}
     </Card>
-    </div>
+    </div> : null}
 
-    <Card title={t('observabilityPage.resolvedAlertsTitle')} description={t('observabilityPage.resolvedAlertsDescription')}>
+    {workspace === 'history' || showAll ? <Card title={t('observabilityPage.resolvedAlertsTitle')} description={t('observabilityPage.resolvedAlertsDescription')}>
       {resolvedAlerts.length ? <ScrollRegion maxHeight={560}><AlertList alerts={resolvedAlerts} canWrite={false} isMobile={isMobile} silencedFingerprints={silencedFingerprints}
         onDetails={alert => setAlertDetailId(alert.id)} onAcknowledge={acknowledgeAlert} onResolve={openResolution} onSilence={openSilence} /></ScrollRegion> :
         <EmptyState title={t(alertsHaveNext ? 'observabilityPage.noResolvedAlertsLoadedTitle' : 'observabilityPage.noResolvedAlertsTitle')}
           description={t(alertsHaveNext ? 'observabilityPage.noResolvedAlertsLoadedDescription' : 'observabilityPage.noResolvedAlertsDescription')} />}
-    </Card>
+    </Card> : null}
 
+    {workspace === 'slos' || showAll ? <Grid columns={workspace === 'slos' ? 2 : 1} alignItems="start">
     <div id="slos">
     <Card title={t('observabilityPage.sloTitle')} action={canWrite ? <Button tone="secondary" onClick={() => openSloEditor()}
       fullWidthOnMobile>{t('observabilityPage.createSlo')}</Button> : undefined}
@@ -431,8 +452,9 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
       {evaluations.error && evaluations.data ? <LocalizedErrorState inline stale message={localizedOpsErrorMessage(evaluations.error, t)} onRetry={() => void evaluations.refetch()} /> : null}
       <ScrollRegion maxHeight={640}>{evaluationsContent()}</ScrollRegion>
     </Card>
+    </Grid> : null}
 
-    <Grid columns={2}>
+    {workspace === 'telemetry' || showAll ? <div id="telemetry"><Grid columns={2} alignItems="start">
       <Card title={t('observabilityPage.telemetryTitle')} footer={<Text variant="caption">{t('observabilityPage.profileLoadedAt', { time: profileLoadedAt })}</Text>}>
         {profile.error ? <LocalizedErrorState inline stale={Boolean(profile.data)} message={localizedOpsErrorMessage(profile.error, t)} onRetry={() => void profile.refetch()} /> : null}
         {profile.isLoading && !profile.data ? <LocalizedLoadingState /> : null}
@@ -473,9 +495,9 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
           ]} /> : null}
         </Stack> : null}
       </Card>
-    </Grid>
+    </Grid></div> : null}
 
-    <Card title={t('observabilityPage.silencesTitle')} footer={silences.data ? <Stack spacing={1}>
+    {workspace === 'history' || showAll ? <div id="history"><Card title={t('observabilityPage.silencesTitle')} footer={silences.data ? <Stack spacing={1}>
       <Text variant="caption">{t('observabilityPage.silencesSnapshotAt', { time: format.dateTime(silences.data.pages[0].snapshot_at) })}</Text>
       <ObservabilityLoadMore summary={t('observabilityPage.loadedSilenceSummary', { shown: format.number(activeSilences.length), matched: format.number(silencesTotal) })}
         hasNext={silencesHaveNext} isFetching={silences.isFetching} isMobile={isMobile} onLoadMore={() => void silences.fetchNextPage()} />
@@ -484,7 +506,7 @@ export function ObservabilityPage({ operatorId, canWrite = false }: { operatorId
       {silences.isLoading && !silences.data ? <LocalizedLoadingState /> : null}
       {silences.data || (!silences.isLoading && !silences.error) ? <ScrollRegion maxHeight={560}><SilenceList silences={silenceRows} canWrite={canWrite} isMobile={isMobile} hasNext={silencesHaveNext}
         pendingId={revokeSilence.isPending ? revokeSilence.variables?.silence.id : undefined} onRevoke={openRevoke} /></ScrollRegion> : null}
-    </Card>
+    </Card></div> : null}
 
     <ConfirmDialog open={evaluateOpen} title={t('observabilityPage.evaluateTitle')} description={t('observabilityPage.evaluateConfirmation')}
       confirmLabel={t('observabilityPage.confirmEvaluate')} cancelLabel={t('common.cancel')} tone="primary" loading={evaluate.isPending}

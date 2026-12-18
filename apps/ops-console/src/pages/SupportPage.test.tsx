@@ -44,9 +44,9 @@ function page(
   return { items, next_cursor: nextCursor, snapshot_at: '2026-11-27T10:00:00Z', matched_total: matchedTotal, summary };
 }
 
-function renderPage(canWrite = true, canReadTenants = true) {
+function renderPage(canWrite = true, canReadTenants = true, workspace = 'all') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter><AppThemeProvider><SupportPage operatorId="operator-1" canWrite={canWrite} canReadTenants={canReadTenants} /></AppThemeProvider></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/support-grants?workspace=${workspace}`]}><AppThemeProvider><SupportPage operatorId="operator-1" canWrite={canWrite} canReadTenants={canReadTenants} /></AppThemeProvider></MemoryRouter></QueryClientProvider>);
 }
 
 function useMobileViewport() {
@@ -243,6 +243,16 @@ describe('SupportPage', () => {
     expect(screen.getByText(createOpsFormatter('en-US').dateTime(activeGrant.createdAt))).toBeInTheDocument();
     expect(screen.getByText(createOpsFormatter('en-US').dateTime(activeGrant.approvedAt))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Revoke' })).toHaveStyle({ minHeight: '44px' });
+  });
+
+  it('separates request and history workspaces on mobile', async () => {
+    useMobileViewport();
+    renderPage(true, true, 'requests');
+    expect(await screen.findByRole('heading', { name: 'Request tenant access' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Access requests' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Access requests' }));
+    expect(await screen.findByRole('heading', { name: 'Access requests' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Request tenant access' })).not.toBeInTheDocument();
   });
 
   it('switches language while preserving tenant data and localizing scopes, counts and dates', async () => {

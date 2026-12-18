@@ -22,7 +22,7 @@ vi.mock('../lib/api', async () => {
   return { ...actual, api: apiMocks };
 });
 
-function renderPage(canWrite: boolean, client?: QueryClient, entry = '/observability') {
+function renderPage(canWrite: boolean, client?: QueryClient, entry = '/observability?workspace=all') {
   const queryClient = client ?? new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[entry]}><AppThemeProvider><ObservabilityPage operatorId="operator-1" canWrite={canWrite} /></AppThemeProvider></MemoryRouter></QueryClientProvider>);
 }
@@ -66,6 +66,15 @@ describe('ObservabilityPage', () => {
     await screen.findByRole('heading', { name: id === 'alerts' ? 'Active alerts' : 'SLO definitions' });
     expect(document.getElementById(id)).toBeInTheDocument();
     expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('opens active alerts by default and switches to the SLO workspace', async () => {
+    renderPage(true, undefined, '/observability');
+    expect(await screen.findByRole('heading', { name: 'Active alerts' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'SLO definitions' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'SLO definitions' }));
+    expect(await screen.findByRole('heading', { name: 'SLO definitions' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Active alerts' })).not.toBeInTheDocument();
   });
 
   it('loads subsequent cursor pages for alerts, SLOs, evaluations and active silences', async () => {
