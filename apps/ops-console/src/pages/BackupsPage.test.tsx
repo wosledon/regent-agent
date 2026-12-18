@@ -871,7 +871,7 @@ describe('BackupsPage paging, evidence and presentation', () => {
       query.cursor ? null : 'next-cursor', !query.cursor
     ));
     renderPage();
-    expect(await screen.findByText('Selection required')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Selection required' })).toBeInTheDocument();
     expect(apiMocks.backupCoverage).not.toHaveBeenCalled();
     expect(apiMocks.backupJobs).not.toHaveBeenCalled();
     expect(apiMocks.restoreJobs).not.toHaveBeenCalled();

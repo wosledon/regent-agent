@@ -206,10 +206,20 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
         styleOverrides: { root: { backgroundImage: 'none' }, outlined: { borderColor: designTokens.color.borderSubtle } }
       },
       MuiMenu: {
-        styleOverrides: { paper: { boxShadow: semanticShadows.menu, border: `1px solid ${designTokens.color.borderSubtle}` } }
+        styleOverrides: { paper: { boxShadow: semanticShadows.menu, border: `1px solid ${designTokens.color.borderSubtle}`, backgroundColor: designTokens.color.surface, color: designTokens.color.textPrimary } }
+      },
+      MuiMenuItem: {
+        styleOverrides: { root: { minHeight: 40, color: designTokens.color.textPrimary, [coarseMobileTarget]: { minHeight: 44 } } }
       },
       MuiPopover: {
-        styleOverrides: { paper: { boxShadow: semanticShadows.menu, border: `1px solid ${designTokens.color.borderSubtle}` } }
+        styleOverrides: { paper: { boxShadow: semanticShadows.menu, border: `1px solid ${designTokens.color.borderSubtle}`, backgroundColor: designTokens.color.surface, color: designTokens.color.textPrimary } }
+      },
+      MuiAutocomplete: {
+        styleOverrides: {
+          paper: { backgroundColor: designTokens.color.surface, color: designTokens.color.textPrimary },
+          listbox: { padding: 4, maxHeight: 320, '& .MuiAutocomplete-option': { minHeight: 40, borderRadius: designTokens.radius.sm, [coarseMobileTarget]: { minHeight: 44 } } },
+          noOptions: { color: designTokens.color.textSecondary }
+        }
       },
       MuiOutlinedInput: {
         styleOverrides: {
@@ -219,7 +229,10 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
         }
       },
       MuiInputBase: {
-        styleOverrides: { root: { [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } } }
+        styleOverrides: {
+          root: { color: designTokens.color.textPrimary, caretColor: designTokens.color.primary, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } },
+          input: { color: designTokens.color.textPrimary, '&.Mui-disabled': { color: designTokens.color.textDisabled, WebkitTextFillColor: designTokens.color.textDisabled } }
+        }
       },
       MuiInputLabel: {
         styleOverrides: { root: { fontSize: '.8125rem', fontWeight: 500, color: designTokens.color.textSecondary, '&.Mui-focused': { color: designTokens.color.primary } } }
@@ -229,7 +242,11 @@ export function createAppTheme(appKind: AppKind = 'tenant') {
       },
       MuiSelect: {
         defaultProps: { size: 'small' },
-        styleOverrides: { root: { borderRadius: designTokens.radius.sm, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } } }
+        styleOverrides: {
+          root: { borderRadius: designTokens.radius.sm, color: designTokens.color.textPrimary, [coarseMobileTarget]: { minWidth: 44, minHeight: 44 } },
+          icon: { color: designTokens.color.textSecondary },
+          select: { color: designTokens.color.textPrimary, '&.Mui-disabled': { color: designTokens.color.textDisabled, WebkitTextFillColor: designTokens.color.textDisabled } }
+        }
       },
       MuiTableCell: {
         styleOverrides: {

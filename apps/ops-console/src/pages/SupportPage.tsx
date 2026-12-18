@@ -272,9 +272,9 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
       ) : null}
 
       {canWrite || otherGrants.length ? (
-        <Grid columns={canWrite && otherGrants.length ? 2 : 1} spacing={1.5}>
+        <Grid columns={canWrite && otherGrants.length ? 2 : 1} spacing={1.5} alignItems="start">
           {canWrite ? (
-            <Card title={t('supportPage.requestTitle')} padding="small" fill>
+            <Card title={t('supportPage.requestTitle')} padding="small">
               {tenants.error ? <LocalizedErrorState inline stale={Boolean(tenants.data)} message={localizedOpsErrorMessage(tenants.error, t)} onRetry={() => void tenants.refetch()} /> : null}
               {tenants.isLoading ? <LocalizedLoadingState inline /> : null}
               {!tenants.isLoading && !tenants.error && !tenantRows.length && !tenantSearch && !selectedTenant ? (
@@ -312,7 +312,7 @@ export function SupportPage({ operatorId, canWrite = false, canReadTenants = fal
           ) : null}
 
           {otherGrants.length ? (
-            <Card title={t('supportPage.accessRequests')} padding="small" fill>
+            <Card title={t('supportPage.accessRequests')} padding="small">
               {isMobile ? (
                 <Stack spacing={1.5} data-testid="support-mobile-other">
                   {otherGrants.map(grant => (

@@ -24,6 +24,7 @@ export interface SelectProps<T extends string = string> {
   onClear?: () => void;
   loading?: boolean;
   noOptionsText?: string;
+  minWidth?: number;
 }
 
 export function Select<T extends string = string>({
@@ -40,7 +41,8 @@ export function Select<T extends string = string>({
   onSearchChange,
   onClear,
   loading = false,
-  noOptionsText
+  noOptionsText,
+  minWidth = 160
 }: SelectProps<T>) {
   const generatedId = useId();
   const field = useFormFieldContext();
@@ -78,9 +80,11 @@ export function Select<T extends string = string>({
         noOptionsText={noOptionsText}
         disabled={isDisabled}
         fullWidth
+        sx={{ minWidth: { xs: '100%', sm: minWidth } }}
         renderInput={params => <TextField
           {...params}
           size="small"
+          placeholder={value ? undefined : label}
           error={invalid}
           required={isRequired}
           inputProps={{
@@ -99,9 +103,11 @@ export function Select<T extends string = string>({
   }
 
   const control = (
-    <FormControl fullWidth size="small" disabled={isDisabled} error={invalid} required={isRequired}>
+    <FormControl fullWidth size="small" disabled={isDisabled} error={invalid} required={isRequired} sx={{ minWidth: { xs: '100%', sm: minWidth } }}>
       <MuiSelect
         id={controlId}
+        displayEmpty
+        renderValue={selected => options.find(option => option.value === selected)?.label ?? String(selected)}
         labelId={showLabel ? labelId : field?.labelId}
         value={value}
         onChange={(event: SelectChangeEvent<T>) => onChange(event.target.value as T)}

@@ -25,6 +25,11 @@ describe('Select', () => {
     expect(screen.getByRole('combobox', { name: '认证方式' })).toHaveAccessibleName('认证方式');
   });
 
+  it('renders the label for a selected empty-string option', () => {
+    render(<Select label="Status" value="" options={[{ value: '', label: 'Status' }, { value: 'Active', label: 'Active' }]} onChange={() => undefined} />);
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Status');
+  });
+
   it('supports server-side search without filtering options by their labels', () => {
     const onSearchChange = vi.fn();
     render(<Select
